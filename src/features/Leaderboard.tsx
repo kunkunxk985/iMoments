@@ -87,11 +87,11 @@ export function Leaderboard({
 
       <div className="g-strip-head" style={{ marginBottom: 0 }}>
         <TicketIcon width={16} height={16} />
-        <h2>实时荣誉排行榜</h2>
+        <h2>实时霸榜排行</h2>
         <span>{ranked.length} 幅作品 · 累计 {total} 票 · 每人 5 张选票</span>
       </div>
 
-      <div className="g-podium" data-count={podium.length}>
+      <div className="g-podium" data-count={podium.length} data-layout={podium.length >= 3 ? "hero-trio" : undefined}>
         {podium.map((moment, index) => (
           <button key={moment.id} type="button" className="g-podium-item" data-medal={index + 1} onClick={() => onOpen(moment.id)} style={{ animationDelay: `${index * 90}ms` }}>
             <div className="g-podium-media">

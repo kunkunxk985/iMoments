@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRightIcon, CameraIcon, CrownIcon, EyeOffIcon, HeartIcon, MapPinIcon, MessageCircleIcon, TicketIcon } from "lucide-react";
+import { ArrowUpRightIcon, CameraIcon, CheckIcon, CrownIcon, EyeOffIcon, HeartIcon, MapPinIcon, MessageCircleIcon, TicketIcon } from "lucide-react";
 import type { Moment } from "@/src/api";
 import { MODES, type ModeId } from "@/src/config/theme";
 import { Avatar, Medal } from "@/src/components/bits";
@@ -9,6 +9,9 @@ export type ShotActions = {
   onLike: (id: string) => void;
   onVote: (id: string, cast: boolean) => void;
   pending: Set<string>;
+  selecting?: boolean;
+  selectedIds?: Set<string>;
+  onToggleSelect?: (id: string) => void;
 };
 
 export function ShotCard({ moment, rank, mode, revealed, remaining, actions, index }: {
@@ -20,20 +23,29 @@ export function ShotCard({ moment, rank, mode, revealed, remaining, actions, ind
   const canVote = mode !== "gentle";
   const sealed = mode === "blind" && !revealed;
   const busy = actions.pending.has(moment.id);
+  const isSelected = Boolean(actions.selecting && actions.selectedIds?.has(moment.id));
   const pulse = (kind: "like" | "vote") => { setBump(kind); window.setTimeout(() => setBump(null), 460); };
   const plateNo = String(index + 1).padStart(2, "0");
   const voteLabel = sealed
     ? (moment.voted ? "已投" : "投票")
-    : (moment.voted ? `已投 · ${moment.votes ?? 0}` : `投票 · ${moment.votes ?? 0}`);
+    : (moment.voted ? `已投 ${moment.votes ?? 0}` : `${moment.votes ?? 0} 票`);
+
+  const handleCardClick = () => {
+    if (actions.selecting && actions.onToggleSelect) {
+      actions.onToggleSelect(moment.id);
+      return;
+    }
+    actions.onOpen(moment.id);
+  };
 
   return (
     <article
-      className="g-shot g-shot-plate"
+      className={`g-shot g-shot-plate${isSelected ? " g-shot-selected" : ""}`}
       style={{ animationDelay: `${Math.min(index, 10) * 50}ms` }}
-      onClick={() => actions.onOpen(moment.id)}
-      onKeyDown={event => { if (event.key === "Enter") actions.onOpen(moment.id); }}
+      onClick={handleCardClick}
+      onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleCardClick(); } }}
       tabIndex={0}
-      aria-label={`查看大图：${moment.author_name} 的瞬间`}
+      aria-label={actions.selecting ? `选择图片：${moment.author_name}` : `查看大图：${moment.author_name} 的瞬间`}
     >
       <div className="g-shot-media" data-loading={!loaded} data-loaded={loaded} style={{ aspectRatio: ratio }}>
         {!loaded ? <span className="g-shot-skeleton" /> : null}
@@ -46,14 +58,23 @@ export function ShotCard({ moment, rank, mode, revealed, remaining, actions, ind
             onLoad={() => setLoaded(true)}
           />
         ) : null}
-        {rank && rank <= 3 ? <Medal rank={rank} /> : null}
+        {actions.selecting ? (
+          <span className="g-shot-check" data-checked={isSelected} aria-hidden="true">
+            {isSelected ? <CheckIcon /> : null}
+          </span>
+        ) : rank && rank <= 3 ? (
+          <Medal rank={rank} />
+        ) : null}
         <span className="g-shot-cursor" aria-hidden="true">观展 <ArrowUpRightIcon /></span>
         {moment.story ? <div className="g-shot-overlay"><p className="g-shot-story">{moment.story}</p></div> : null}
       </div>
 
       <div className="g-shot-body">
         <div className="g-shot-placard">
-          <span className="g-plate-no">PLATE {plateNo}</span>
+          <span className="g-plate-no">
+            <span className="g-en-only">PLATE {plateNo}</span>
+            <span className="g-cn-mobile">#{plateNo}</span>
+          </span>
           <span className="g-shot-cat">{moment.tag}</span>
           {moment.place ? (
             <span className="g-shot-place"><MapPinIcon /><span>{moment.place}</span></span>
@@ -72,42 +93,44 @@ export function ShotCard({ moment, rank, mode, revealed, remaining, actions, ind
 
         <div className="g-shot-foot">
           <div className="g-shot-author">
-            <Avatar name={moment.author_name} src={moment.author_avatar} size={22} />
+            <Avatar name={moment.author_name} src={moment.author_avatar} size={20} />
             <b>{moment.author_name}</b>
           </div>
 
-          <div className="g-shot-actions">
-            <button
-              type="button" className="g-act" data-on={moment.liked} data-bump={bump === "like"} disabled={busy}
-              aria-pressed={moment.liked} aria-label={moment.liked ? "取消喜欢" : "喜欢这张作品"}
-              onClick={event => { event.stopPropagation(); pulse("like"); actions.onLike(moment.id); }}
-            >
-              <HeartIcon fill={moment.liked ? "currentColor" : "none"} />{moment.likes}
-            </button>
-            {canVote ? (
-              <>
-                <button
-                  type="button" className="g-act g-act-vote" data-on={moment.voted} data-bump={bump === "vote"}
-                  disabled={busy || (!moment.voted && remaining <= 0)}
-                  aria-pressed={moment.voted}
-                  title={moment.voted ? "撤回这张选票" : sealed ? "投出一票（征集期内票数封存）" : remaining > 0 ? `投出一张选票（剩 ${remaining} 张）` : "选票已用完"}
-                  onClick={event => { event.stopPropagation(); pulse("vote"); actions.onVote(moment.id, !moment.voted); }}
-                >
-                  {moment.voted ? <CrownIcon /> : <TicketIcon />}
-                  <span>{voteLabel}</span>
-                </button>
-                {sealed ? <span className="g-sealed-count"><EyeOffIcon />封存</span> : null}
-              </>
-            ) : null}
-            <button
-              type="button"
-              className="g-act g-act-comment"
-              aria-label="查看或发表短评"
-              onClick={event => { event.stopPropagation(); actions.onOpen(moment.id); }}
-            >
-              <MessageCircleIcon />{moment.comment_count}
-            </button>
-          </div>
+          {!actions.selecting ? (
+            <div className="g-shot-actions">
+              <button
+                type="button" className="g-act" data-on={moment.liked} data-bump={bump === "like"} disabled={busy}
+                aria-pressed={moment.liked} aria-label={moment.liked ? "取消喜欢" : "喜欢这张作品"}
+                onClick={event => { event.stopPropagation(); pulse("like"); actions.onLike(moment.id); }}
+              >
+                <HeartIcon fill={moment.liked ? "currentColor" : "none"} />{moment.likes}
+              </button>
+              {canVote ? (
+                <>
+                  <button
+                    type="button" className="g-act g-act-vote" data-on={moment.voted} data-bump={bump === "vote"}
+                    disabled={busy || (!moment.voted && remaining <= 0)}
+                    aria-pressed={moment.voted}
+                    title={moment.voted ? "撤回这张选票" : sealed ? "投出一票（征集期内票数封存）" : remaining > 0 ? `投出一张选票（剩 ${remaining} 张）` : "选票已用完"}
+                    onClick={event => { event.stopPropagation(); pulse("vote"); actions.onVote(moment.id, !moment.voted); }}
+                  >
+                    {moment.voted ? <CrownIcon /> : <TicketIcon />}
+                    <span>{voteLabel}</span>
+                  </button>
+                  {sealed ? <span className="g-sealed-count g-en-only"><EyeOffIcon />封存</span> : null}
+                </>
+              ) : null}
+              <button
+                type="button"
+                className="g-act g-act-comment g-en-only"
+                aria-label="查看或发表短评"
+                onClick={event => { event.stopPropagation(); actions.onOpen(moment.id); }}
+              >
+                <MessageCircleIcon />{moment.comment_count}
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
     </article>
@@ -117,7 +140,7 @@ export function ShotCard({ moment, rank, mode, revealed, remaining, actions, ind
 export function Gallery({ moments, ranks, mode, revealed, remaining, actions, onUpload }: {
   moments: Moment[]; ranks: Map<string, number>; mode: ModeId; revealed: boolean; remaining: number; actions: ShotActions; onUpload?: () => void;
 }) {
-  const showNextPlate = Boolean(onUpload && moments.length >= 1 && moments.length <= 3);
+  const showNextPlate = Boolean(onUpload && !actions.selecting && moments.length >= 1 && moments.length <= 3);
   const totalSlots = moments.length + (showNextPlate ? 1 : 0);
   const density = totalSlots === 1 ? "single" : totalSlots === 2 ? "pair" : "many";
   const nextPlateNo = String(moments.length + 1).padStart(2, "0");
@@ -140,16 +163,19 @@ export function Gallery({ moments, ranks, mode, revealed, remaining, actions, on
           aria-label="投递下一幅同题瞬间"
         >
           <div className="g-shot-invite-canvas">
-            <span className="g-mono-label">PLATE {nextPlateNo} · OPEN CALL</span>
+            <span className="g-mono-label">
+              <span className="g-en-only">PLATE {nextPlateNo} · OPEN CALL</span>
+              <span className="g-cn-mobile">#{nextPlateNo} · 虚位待展</span>
+            </span>
             <span className="g-shot-invite-icon"><CameraIcon /></span>
-            <b>下一幅展位留白待展</b>
+            <b>上传你的同题照片</b>
             <p>
               {mode === "gentle"
-                ? "从相册挑一张契合主题的照片挂上展墙，一起把这间画廊填满。"
-                : "从手机相册挑一张同题瞬间参与展示墙冲榜，每人还握有 5 张选票。"}
+                ? "从相册挑一张照片挂上展示墙，一起填满这间实时相册。"
+                : "从手机相册挑一张照片上墙冲榜，每人握有 5 张选票。"}
             </p>
             <span className="g-btn g-btn-sm g-btn-primary">
-              <CameraIcon />投递我的瞬间
+              <CameraIcon />上传照片
             </span>
           </div>
         </article>

@@ -5,39 +5,7 @@ import { api, type Comment, type Moment, type Room } from "@/src/api";
 import { medalName, MODES, themeClass } from "@/src/config/theme";
 import { copyText, shareLink } from "@/src/lib/copy";
 import { Avatar } from "@/src/components/bits";
-
-// Deterministic visual finder matrix badge keyed by room link so stage guests see a crisp scan emblem
-function MatrixBadge({ seed }: { seed: string }) {
-  const cells = useMemo(() => {
-    let h = 2166136261;
-    for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
-    const grid: boolean[][] = Array.from({ length: 15 }, () => Array(15).fill(false));
-    const finder = (ox: number, oy: number) => {
-      for (let y = 0; y < 5; y++) {
-        for (let x = 0; x < 5; x++) {
-          const border = x === 0 || x === 4 || y === 0 || y === 4;
-          const center = x === 2 && y === 2;
-          grid[oy + y][ox + x] = border || center;
-        }
-      }
-    };
-    finder(0, 0); finder(10, 0); finder(0, 10);
-    for (let y = 0; y < 15; y++) {
-      for (let x = 0; x < 15; x++) {
-        if ((x < 6 && y < 6) || (x > 8 && y < 6) || (x < 6 && y > 8)) continue;
-        h = Math.imul(h ^ (x * 31 + y * 17), 16777619);
-        grid[y][x] = (h >>> 3) % 2 === 0;
-      }
-    }
-    return grid;
-  }, [seed]);
-
-  return (
-    <svg viewBox="0 0 17 17" width="76" height="76" style={{ borderRadius: 10, background: "#fffaf2", padding: 4, flexShrink: 0 }} aria-hidden="true">
-      {cells.map((row, y) => row.map((on, x) => on ? <rect key={`${x}-${y}`} x={x + 1} y={y + 1} width="0.88" height="0.88" rx="0.18" fill="#18120c" /> : null))}
-    </svg>
-  );
-}
+import { QrCodeSvg } from "@/src/dialogs/QrDialog";
 
 export function StageScreen({
   room, moments, ranks, code, stats, onClose,
@@ -200,7 +168,7 @@ export function StageScreen({
         {/* Right Live Podium + Scan Join + Floating Comment Stream */}
         <aside className="g-stage-side">
           <div className="g-stage-join">
-            <MatrixBadge seed={link} />
+            <QrCodeSvg value={link} size={78} dark="#18120c" light="#fffaf2" />
             <div style={{ minWidth: 0, flex: 1 }}>
               <span className="g-stage-side-label">同场实时上墙与投票</span>
               {room.visibility === "private" && room.code ? (

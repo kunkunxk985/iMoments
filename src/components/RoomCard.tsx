@@ -23,7 +23,10 @@ export function RoomCard({ room, index = 0, catalogNo }: { room: Room; index?: n
       aria-label={`进入房间：${room.title}`}
     >
       <div className="g-card-plate-meta">
-        <span className="g-plate-no">NO. {numLabel}</span>
+        <span className="g-plate-no">
+          <span className="g-en-only">NO. {numLabel}</span>
+          <span className="g-cn-mobile">#{numLabel}</span>
+        </span>
         <span className="g-plate-mode">
           <i className="g-theme-dot" aria-hidden="true" />
           {MODES[room.mode].short} · {String(room.moment_count).padStart(2, "0")} 幅
@@ -49,7 +52,7 @@ export function RoomCard({ room, index = 0, catalogNo }: { room: Room; index?: n
           </div>
         ) : null}
         <span className="g-card-cursor" aria-hidden="true">
-          进入展厅 <ArrowUpRightIcon />
+          进入相册 <ArrowUpRightIcon />
         </span>
       </div>
 

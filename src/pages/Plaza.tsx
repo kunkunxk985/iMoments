@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowUpRightIcon, CompassIcon, KeyRoundIcon, LayoutGridIcon, ListIcon, LockIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react";
+import { ArrowUpRightIcon, CompassIcon, FlameIcon, HomeIcon, ImageIcon, KeyRoundIcon, LayoutGridIcon, ListIcon, LockIcon, PlusIcon, SearchIcon, TrophyIcon, UserIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, timeAgo, type Account, type Plaza as PlazaData, type Room } from "@/src/api";
 import { MODES, MODE_IDS, themeClass, type ModeId } from "@/src/config/theme";
@@ -31,12 +31,15 @@ function LeadExhibition({ room }: { room: Room }) {
         ) : (
           <div className="g-lead-empty"><span>{room.title.slice(0, 1)}</span></div>
         )}
-        <span className="g-lead-cursor" aria-hidden="true">进入主展厅 <ArrowUpRightIcon /></span>
+        <span className="g-lead-cursor" aria-hidden="true">步入照片墙 <ArrowUpRightIcon /></span>
       </div>
 
       <div className="g-lead-sheet">
         <div className="g-lead-kicker">
-          <span className="g-mono-label">FEATURED EXHIBITION · NO. 01</span>
+          <span className="g-mono-label">
+            <span className="g-en-only">FEATURED EXHIBITION · NO. 01</span>
+            <span className="g-cn-mobile">当前热门主展 · 第 01 期</span>
+          </span>
           <span className="g-lead-mode">
             <i className="g-theme-dot" aria-hidden="true" />
             {MODES[room.mode].name}
@@ -79,11 +82,11 @@ function ArchiveIndex({ rooms }: { rooms: Room[] }) {
     <div className="g-index-layout" data-dimmed={Boolean(activeId)}>
       <div className="g-index-list" role="list">
         <div className="g-index-head" aria-hidden="true">
-          <span>NO.</span>
-          <span>EXHIBITION / 展览主题</span>
+          <span>编号</span>
+          <span>活动主题</span>
           <span className="g-hide-sm">赛制</span>
           <span className="g-hide-xs">作品</span>
-          <span>策展人</span>
+          <span>主理人</span>
         </div>
         {rooms.map((room, idx) => {
           const isCurrent = active?.id === room.id;
@@ -131,7 +134,7 @@ function ArchiveIndex({ rooms }: { rooms: Room[] }) {
             )}
           </div>
           <div className="g-index-preview-meta">
-            <span className="g-mono-label">PREVIEW · {MODES[active.mode].name}</span>
+            <span className="g-mono-label">预览 · {MODES[active.mode].name}</span>
             <h4>{active.title}</h4>
             <p>{active.tagline}</p>
             <div className="g-lead-tags">
@@ -199,6 +202,27 @@ export function Plaza({ route, version, account }: { route: Route; version: numb
       : (b.moment_count - a.moment_count) || (Date.parse(b.created_at) - Date.parse(a.created_at)));
   }, [data, mode, sort, query]);
 
+  const allRooms = data?.rooms ?? [];
+  const topRoom = useMemo(() => {
+    if (!allRooms.length) return null;
+    return [...allRooms].sort((a, b) => (b.moment_count - a.moment_count) || (Date.parse(b.created_at) - Date.parse(a.created_at)))[0];
+  }, [allRooms]);
+  const topRankRoom = useMemo(() => {
+    const rankable = allRooms.filter(r => r.mode !== "gentle");
+    const pool = rankable.length ? rankable : allRooms;
+    if (!pool.length) return null;
+    return [...pool].sort((a, b) => (b.moment_count - a.moment_count) || (Date.parse(b.created_at) - Date.parse(a.created_at)))[0];
+  }, [allRooms]);
+
+  const openHotRoom = () => {
+    if (topRoom) navigate(`/r/${topRoom.slug}`);
+    else openCreate();
+  };
+  const openRankings = () => {
+    if (topRankRoom) navigate(`/r/${topRankRoom.slug}?view=rank`);
+    else toast("创建带投票的活动后即可查看实时排行榜");
+  };
+
   const showLead = display === "folio" && !query.trim() && mode === "all" && rooms.length >= 1;
   const leadRoom = showLead ? rooms[0] : null;
   const folioRooms = showLead ? rooms.slice(1) : rooms;
@@ -208,7 +232,7 @@ export function Plaza({ route, version, account }: { route: Route; version: numb
     <div className="g-wrap g-plaza">
       <header className="g-editorial-header">
         <div className="g-editorial-ruler">
-          <span className="g-mono-label">CURATED PHOTOGRAPHY EXHIBITIONS</span>
+          <span className="g-mono-label g-en-only">CURATED PHOTOGRAPHY EXHIBITIONS</span>
           <span className="g-mono-label">{clockText(now)} · {lightPhrase(now.getHours())}</span>
         </div>
 
@@ -219,36 +243,84 @@ export function Plaza({ route, version, account }: { route: Route; version: numb
               <span className="g-masthead-sub">策成一间展厅。</span>
             </h1>
             <p>
-              每一间拾光房间都是一场多人共创的摄影小展。自由定义空间边界与打榜机制，收集散落在不同经纬度的真实快门。
+              每一间拾光房间都是一场多人共创的实时相册与投票墙。自由创建主题与扫码分享，收集大家的精彩快门。
             </p>
           </div>
 
           <div className="g-ledger" aria-label="广场展陈概览">
             <div className="g-ledger-item">
-              <span className="g-mono-label">EXHIBITIONS</span>
+              <span className="g-mono-label">
+                <span className="g-en-only">EXHIBITIONS</span>
+                <span className="g-cn-mobile">公开活动</span>
+              </span>
               <b>{data ? String(data.stats.rooms).padStart(2, "0") : "—"}</b>
-              <em>间公开画廊</em>
+              <em>间正在征集</em>
             </div>
             <div className="g-ledger-item">
-              <span className="g-mono-label">ARCHIVE WORKS</span>
+              <span className="g-mono-label">
+                <span className="g-en-only">ARCHIVE WORKS</span>
+                <span className="g-cn-mobile">共创照片</span>
+              </span>
               <b>{data ? String(data.stats.moments).padStart(2, "0") : "—"}</b>
               <em>幅定格瞬间</em>
             </div>
             {data?.unlocked.length ? (
               <div className="g-ledger-item">
-                <span className="g-mono-label">PRIVATE KEYS</span>
+                <span className="g-mono-label">
+                  <span className="g-en-only">PRIVATE KEYS</span>
+                  <span className="g-cn-mobile">私密相册</span>
+                </span>
                 <b>{String(data.unlocked.length).padStart(2, "0")}</b>
-                <em>间私密已解锁</em>
+                <em>间已解锁</em>
               </div>
             ) : null}
           </div>
         </div>
+
+        {/* Mobile-Only 2x2 Clear Quick-Entry Cards (Inspired by Wu Yueqi's Mobile UX) */}
+        <section className="g-mobile-nav-grid" aria-label="快捷功能导航">
+          <button type="button" className="g-mnav-card g-mnav-primary" onClick={openHotRoom}>
+            <div className="g-mnav-top">
+              <span className="g-mnav-icon"><ImageIcon /></span>
+              <em className="g-mnav-badge">进行中</em>
+            </div>
+            <b>当前热门活动</b>
+            <span>{topRoom ? `${topRoom.title.slice(0, 10)} · ${topRoom.moment_count} 张` : "查看所有人上传的照片"}</span>
+          </button>
+
+          <button type="button" className="g-mnav-card" onClick={openCreate}>
+            <div className="g-mnav-top">
+              <span className="g-mnav-icon"><PlusIcon /></span>
+              <ArrowUpRightIcon className="g-mnav-arrow" />
+            </div>
+            <b>创建实时相册</b>
+            <span>主理人建项目 · 分享二维码</span>
+          </button>
+
+          <button type="button" className="g-mnav-card" onClick={openRankings}>
+            <div className="g-mnav-top">
+              <span className="g-mnav-icon"><TrophyIcon /></span>
+              <ArrowUpRightIcon className="g-mnav-arrow" />
+            </div>
+            <b>实时排行榜</b>
+            <span>查看霸榜前三与实时票数</span>
+          </button>
+
+          <button type="button" className="g-mnav-card" onClick={() => setParams({ gate: "1" })}>
+            <div className="g-mnav-top">
+              <span className="g-mnav-icon"><KeyRoundIcon /></span>
+              <ArrowUpRightIcon className="g-mnav-arrow" />
+            </div>
+            <b>口令进私密房</b>
+            <span>{data?.unlocked.length ? `已解锁 ${data.unlocked.length} 个私密项目` : "输入 4 位数字口令加入"}</span>
+          </button>
+        </section>
       </header>
 
       <div className="g-toolbar">
         <div className="g-toolbar-modes" role="group" aria-label="赛制筛选">
           <button type="button" className="g-chip" aria-pressed={mode === "all"} onClick={() => setParams({ mode: null })}>
-            全部展厅
+            全部活动
           </button>
           {MODE_IDS.map(id => (
             <button key={id} type="button" className="g-chip" aria-pressed={mode === id} onClick={() => setParams({ mode: id })}>
@@ -263,22 +335,22 @@ export function Plaza({ route, version, account }: { route: Route; version: numb
         <div className="g-toolbar-controls">
           <span className="g-search">
             <SearchIcon />
-            <input value={query} onChange={event => setQuery(event.target.value)} placeholder="检索展览、导语或分栏…" aria-label="搜索公开房间" />
+            <input value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索活动主题或分栏…" aria-label="搜索公开房间" />
             {query ? <button type="button" onClick={() => setQuery("")} aria-label="清空搜索"><XIcon /></button> : null}
           </span>
 
           <label className="g-sr" htmlFor="plaza-sort">排序方式</label>
           <select id="plaza-sort" className="g-select" value={sort} onChange={event => setSort(event.target.value as Sort)}>
             <option value="hot">按作品热度</option>
-            <option value="new">按策展时间</option>
+            <option value="new">按创建时间</option>
           </select>
 
           <div className="g-display-toggle" role="group" aria-label="浏览视图切换">
             <button type="button" aria-pressed={display === "folio"} onClick={() => setDisplay("folio")} title="画册视图">
               <LayoutGridIcon /><span>画册</span>
             </button>
-            <button type="button" aria-pressed={display === "index"} onClick={() => setDisplay("index")} title="目录索引视图">
-              <ListIcon /><span>目录</span>
+            <button type="button" aria-pressed={display === "index"} onClick={() => setDisplay("index")} title="项目列表视图">
+              <ListIcon /><span>列表</span>
             </button>
           </div>
         </div>
@@ -299,11 +371,14 @@ export function Plaza({ route, version, account }: { route: Route; version: numb
                 {leadRoom ? (
                   <div className="g-section-head">
                     <span className="g-mono-label">
-                      {folioRooms.length === 1
-                        ? "EXHIBITION CATALOGUE · NO. 02"
-                        : `EXHIBITION CATALOGUE · 02 — ${String(rooms.length).padStart(2, "0")}`}
+                      <span className="g-en-only">
+                        {folioRooms.length === 1
+                          ? "EXHIBITION CATALOGUE · NO. 02"
+                          : `EXHIBITION CATALOGUE · 02 — ${String(rooms.length).padStart(2, "0")}`}
+                      </span>
+                      <span className="g-cn-mobile">更多正在征集的项目</span>
                     </span>
-                    <span>正在展出的公开征集</span>
+                    <span>点击项目进入查看照片与投票结果</span>
                   </div>
                 ) : null}
                 <div className="g-grid" data-density={gridDensity}>
@@ -323,19 +398,23 @@ export function Plaza({ route, version, account }: { route: Route; version: numb
       ) : !error ? (
         <Empty
           icon={<CompassIcon />}
-          title={query.trim() ? `没有匹配「${query.trim()}」的展厅` : mode === "all" ? "第一间展厅正待揭幕" : `还没有「${MODES[mode as ModeId]?.name ?? ""}」赛制的展厅`}
-          text={query.trim() ? "换个关键词，或清空搜索查看全部公开房间。也可以自己创办一间正好叫这个名字的主题展厅。" : "十秒即可策展一间拾光房间：输入想法让 AI 生成整套导语与分栏，或自由定制你的摄影征集主题。"}
+          title={query.trim() ? `没有匹配「${query.trim()}」的活动` : mode === "all" ? "第一个实时相册正待揭幕" : `还没有「${MODES[mode as ModeId]?.name ?? ""}」模式的活动`}
+          text={query.trim() ? "换个关键词，或清空搜索查看全部公开项目。也可以自己创建一个正好叫这个名字的主题相册。" : "十秒即可创建一个拾光相册：输入想法让 AI 生成整套导语与分栏，或自由定制你的照片征集与投票主题。"}
           action={query.trim()
             ? <button type="button" className="g-btn g-btn-quiet" onClick={() => setQuery("")}><XIcon />清空搜索</button>
-            : <button type="button" className="g-btn g-btn-primary" onClick={openCreate}><PlusIcon />创办第一间拾光展厅</button>}
+            : <button type="button" className="g-btn g-btn-primary" onClick={openCreate}><PlusIcon />创建第一个实时相册</button>}
         />
       ) : null}
 
       {data?.unlocked.length ? (
         <section className="g-strip">
           <div className="g-section-head">
-            <span className="g-mono-label"><LockIcon width={12} height={12} /> PRIVATE ARCHIVE</span>
-            <span>本机已凭口令解锁的私密展厅</span>
+            <span className="g-mono-label">
+              <LockIcon width={12} height={12} />
+              <span className="g-en-only">PRIVATE ARCHIVE</span>
+              <span className="g-cn-mobile">我已加入的私密项目</span>
+            </span>
+            <span>本机已凭口令解锁的私密相册</span>
           </div>
           <div className="g-grid" data-density={data.unlocked.length === 1 ? "single" : data.unlocked.length === 2 ? "pair" : "many"}>
             {data.unlocked.map((room, index) => (
@@ -346,19 +425,42 @@ export function Plaza({ route, version, account }: { route: Route; version: numb
       ) : (
         <div className="g-private-invite">
           <div>
-            <span className="g-mono-label">PRIVATE ROOM ACCESS</span>
-            <p>收到朋友发来的 4 位数字房间口令？无需登录即可凭口令步入私密展厅观展。</p>
+            <span className="g-mono-label">
+              <span className="g-en-only">PRIVATE ROOM ACCESS</span>
+              <span className="g-cn-mobile">加入私密相册项目</span>
+            </span>
+            <p>收到朋友发来的 4 位数字房间口令？输入口令即可直接步入私密照片墙观展。</p>
           </div>
           <button type="button" className="g-btn g-btn-quiet" onClick={() => setParams({ gate: "1" })}>
-            <KeyRoundIcon /> 输入 4 位口令进房
+            <KeyRoundIcon /> 输入 4 位口令加入
           </button>
         </div>
       )}
 
       <Colophon
-        note="所有公开展厅、私密口令房、摄影原片、选票与走心短评均由真实创作者实时共创并归档于云端存储，多人跨设备访问同一链接即可同步观展与互动。"
+        note="所有公开主题活动、私密口令相册、高清原片、选票与走心短评均由真实创作者实时共创并归档于云端存储，多人跨设备扫码或打开链接即可同步观展与投票。"
         onCreate={openCreate}
       />
+
+      {/* Mobile Fixed 5-Tab Bottom Navigation Bar */}
+      <nav className="g-plaza-tabbar" aria-label="手机底部导航">
+        <button type="button" className="g-ptab" data-active="true" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+          <HomeIcon /><span>首页</span>
+        </button>
+        <button type="button" className="g-ptab" onClick={openHotRoom}>
+          <FlameIcon /><span>热门活动</span>
+        </button>
+        <button type="button" className="g-ptab g-ptab-create" onClick={openCreate} aria-label="创建实时相册">
+          <span className="g-ptab-plus"><PlusIcon /></span>
+          <span>创建</span>
+        </button>
+        <button type="button" className="g-ptab" onClick={openRankings}>
+          <TrophyIcon /><span>排行榜</span>
+        </button>
+        <button type="button" className="g-ptab" onClick={() => setParams({ account: "1" })}>
+          <UserIcon /><span>{account ? "我的" : "登录"}</span>
+        </button>
+      </nav>
     </div>
   );
 }

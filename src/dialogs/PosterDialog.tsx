@@ -6,6 +6,7 @@ import { medalName, MODES, THEMES } from "@/src/config/theme";
 import { DialogShell } from "@/src/dialogs/DialogShell";
 import { Spinner } from "@/src/components/bits";
 import { copyText, shareLink } from "@/src/lib/copy";
+import { drawQrToCanvas } from "@/src/lib/qr";
 
 function loadImg(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -193,15 +194,9 @@ export function PosterDialog({
       ctx.font = "400 20px -apple-system, 'PingFang SC', sans-serif";
       ctx.fillText(`${stats.moments} 幅作品 · ${stats.participants} 位参展者 · ${stats.likes} 次喜欢`, padX, footY + 76);
 
-      // Decorative minimal QR finder mark on right footer
-      const qx = W - padX - 96, qy = footY - 4;
-      ctx.fillStyle = "#121211";
-      ctx.beginPath(); ctx.roundRect(qx, qy, 96, 96, 16); ctx.fill();
-      ctx.fillStyle = "#f8f7f4";
-      ctx.font = "700 20px -apple-system, 'PingFang SC', sans-serif";
-      ctx.fillText("拾光", qx + 28, qy + 44);
-      ctx.font = "500 16px -apple-system, 'PingFang SC', sans-serif";
-      ctx.fillText("共创展", qx + 24, qy + 72);
+      // Real scannable QR code on right footer
+      const qx = W - padX - 108, qy = footY - 10;
+      drawQrToCanvas(ctx, link, qx, qy, 108, "#121211", "#ffffff");
 
       setDataUrl(canvas.toDataURL("image/png"));
       setRendering(false);
