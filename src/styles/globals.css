@@ -19,26 +19,27 @@
   scrollbar-gutter: stable;
 }
 
-/* Editorial Gallery Design Tokens — restrained neutral canvas so photography stays primary. */
+/* Editorial Monograph Design Tokens — archival cotton paper & darkroom silver gelatin. */
 :root {
-  --site-bg: #fafaf9;
-  --site-fg: #141413;
-  --site-accent: #141413;
-  --site-on-accent: #ffffff;
+  --site-bg: #f8f7f4;
+  --site-fg: #121211;
+  --site-accent: #121211;
+  --site-on-accent: #f8f7f4;
   --site-surface: #ffffff;
-  --site-muted: #706e6a;
-  --site-border: #e6e5e1;
+  --site-muted: #6e6c67;
+  --site-border: rgba(18, 18, 17, 0.11);
   --site-font: "PingFang SC", "HarmonyOS Sans SC", "Hiragino Sans GB", "Microsoft YaHei",
     "Noto Sans SC", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --site-radius: 10px;
+  --site-radius: 8px;
   --site-space: 1;
   --site-type: 1;
   --site-motion: 1;
 
-  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Songti SC", "Noto Serif SC", Georgia, serif;
-  --paper: #f4f4f1;
-  --ink-soft: #3a3936;
-  --scrim: #0d0c0b;
+  --font-display: "Iowan Old Style", "Baskerville", "Palatino Linotype", Palatino, "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  --font-editorial-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --paper: #f0efe9;
+  --ink-soft: #363532;
+  --scrim: #0a0a09;
   --gold: #c8961e;
   --silver: #8a949e;
   --bronze: #a86b38;
@@ -46,25 +47,25 @@
   --warning: #b97a07;
   --danger: #c0392b;
   --info: #0c6e91;
-  --shadow-soft: 0 1px 2px rgba(20, 20, 19, 0.04), 0 4px 14px -8px rgba(20, 20, 19, 0.08);
-  --shadow-lift: 0 2px 6px rgba(20, 20, 19, 0.05), 0 16px 36px -18px rgba(20, 20, 19, 0.16);
-  --nav-h: 62px;
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-soft: 0 1px 2px rgba(18, 18, 17, 0.04), 0 6px 20px -10px rgba(18, 18, 17, 0.08);
+  --shadow-lift: 0 4px 12px rgba(18, 18, 17, 0.06), 0 24px 48px -22px rgba(18, 18, 17, 0.18);
+  --nav-h: 64px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --site-bg: #0c0c0b;
-    --site-fg: #f3f3f1;
-    --site-accent: #f3f3f1;
-    --site-on-accent: #111110;
-    --site-surface: #151514;
-    --site-muted: #8f8e89;
-    --site-border: rgba(255, 255, 255, 0.09);
-    --paper: #111110;
+    --site-bg: #0a0a09;
+    --site-fg: #f3f2ee;
+    --site-accent: #f3f2ee;
+    --site-on-accent: #0a0a09;
+    --site-surface: #131311;
+    --site-muted: #8d8b85;
+    --site-border: rgba(243, 242, 238, 0.11);
+    --paper: #161614;
     --ink-soft: #cfceca;
-    --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px -10px rgba(0, 0, 0, 0.55);
-    --shadow-lift: 0 4px 12px rgba(0, 0, 0, 0.45), 0 20px 44px -20px rgba(0, 0, 0, 0.72);
+    --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 22px -10px rgba(0, 0, 0, 0.6);
+    --shadow-lift: 0 6px 16px rgba(0, 0, 0, 0.5), 0 26px 56px -22px rgba(0, 0, 0, 0.82);
   }
 }
 
@@ -140,7 +141,7 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 6px);
   --font-sans: var(--site-font);
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-mono: var(--font-editorial-mono);
   --spacing: calc(0.25rem * var(--site-space));
   --text-xs: calc(0.75rem * var(--site-type));
   --text-sm: calc(0.875rem * var(--site-type));

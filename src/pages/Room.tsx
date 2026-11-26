@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftIcon, CameraIcon, CopyIcon, EyeIcon, GiftIcon, HeartIcon, ImageIcon, KeyRoundIcon, LayoutGridIcon, LinkIcon, LockIcon, RefreshCwIcon, Trash2Icon, TrophyIcon, TvIcon } from "lucide-react";
+import { ArrowLeftIcon, CameraIcon, CopyIcon, EyeIcon, GiftIcon, ImageIcon, KeyRoundIcon, LayoutGridIcon, LinkIcon, LockIcon, RefreshCwIcon, Trash2Icon, TrophyIcon, TvIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, message, timeAgo, type Account, type Moment, type RoomView } from "@/src/api";
 import { MODES, THEMES, themeClass, type ThemeId } from "@/src/config/theme";
@@ -7,6 +7,7 @@ import { navigate, setParams, type Route } from "@/src/lib/router";
 import { codeFor, forgetUnlock, rememberUnlock } from "@/src/lib/visitor";
 import { copyText, shareLink } from "@/src/lib/copy";
 import { Avatar, Ballots, Empty, ErrorState, Spinner } from "@/src/components/bits";
+import { Colophon } from "@/src/components/Colophon";
 import { Gallery } from "@/src/features/Gallery";
 import { CuratorAwardBox, Leaderboard } from "@/src/features/Leaderboard";
 import { Lightbox } from "@/src/features/Lightbox";
@@ -16,7 +17,7 @@ import { PosterDialog } from "@/src/dialogs/PosterDialog";
 
 export function Room({ slug, route, version, account, onTheme }: { slug: string; route: Route; version: number; account: Account | null; onTheme: (theme: ThemeId) => void }) {
   const [data, setData] = useState<RoomView | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [locked, setLocked] = useState(false);
   const view = route.params.get("view") === "rank" ? "rank" : "gallery";
@@ -153,7 +154,7 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
 
   const room = data?.room;
   useEffect(() => {
-    if (room) document.title = `${room.title} · iMoments 拾光房间`;
+    if (room) document.title = `${room.title} · iMoments 拾光画廊`;
   }, [room?.title]);
   const moments = data?.moments ?? [];
   const showsVotes = !!room && (room.mode === "ballot" || (room.mode === "blind" && room.revealed));
@@ -246,7 +247,7 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
         <Empty
           icon={<LockIcon />}
           title="这是一间私密口令房"
-          text="房间内容只对拿到 4 位口令的人开放。输入口令后即可上传瞬间、点赞、投票与盖楼；口令会保存在这台设备上。"
+          text="房间内容只对拿到 4 位口令的人开放。输入口令后即可观展；登录后可上传瞬间、点赞、投票与盖楼。"
           action={<>
             <button type="button" className="g-btn g-btn-theme" onClick={() => setParams({ gate: "1" })}><KeyRoundIcon />输入 4 位口令</button>
             <button type="button" className="g-btn g-btn-ghost" onClick={() => navigate("/")}><ArrowLeftIcon />回到探索广场</button>
@@ -263,7 +264,7 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
   if (!room || !data) {
     return (
       <div className="g-wrap g-room-body">
-        <div className="g-empty"><span className="g-empty-mark"><Spinner size={24} /></span><h3>正在打开房间…</h3><p>读取房间信息、作品画廊与你的选票状态。</p></div>
+        <div className="g-empty"><span className="g-empty-mark"><Spinner size={24} /></span><h3>正在步入展厅…</h3><p>正在读取展签信息与作品画廊。</p></div>
       </div>
     );
   }
@@ -279,37 +280,41 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
 
   return (
     <div className={themeClass(room.theme)}>
-      <section className="g-hero">
+      <section className="g-hero g-room-masthead">
         <div className="g-hero-bg" ref={heroBgRef} />
         <div className="g-wrap g-hero-in">
           <div className="g-hero-top">
-            <button type="button" className="g-hero-back" onClick={() => navigate("/")}><ArrowLeftIcon />探索广场</button>
+            <button type="button" className="g-hero-back" onClick={() => navigate("/")}><ArrowLeftIcon />返回广场</button>
             <span className="g-hero-kicker">
               <span className="g-theme-dot" aria-hidden="true" />
-              {room.visibility === "private" ? "私密口令房" : "公开画廊"} · {MODES[room.mode].name} · {theme.name}
+              <span className="g-mono-label">EXHIBITION ROOM</span>
+              <span aria-hidden="true">·</span>
+              <span>{room.visibility === "private" ? "私密口令房" : "公开画廊"} · {MODES[room.mode].name} · {theme.name}</span>
             </span>
           </div>
+
           <div className="g-hero-grid">
-            <div>
+            <div className="g-room-statement">
               <h1>{room.title}</h1>
               <p className="g-hero-tagline">{room.tagline}</p>
               <div className="g-hero-meta">
-                <span className="g-hero-creator"><Avatar name={room.creator_name} src={room.creator_avatar} size={20} /><b>{room.creator_name}</b> 创办</span>
+                <span className="g-hero-creator"><Avatar name={room.creator_name} src={room.creator_avatar} size={20} /><b>{room.creator_name}</b> 策展</span>
                 <span className="g-stat-sep" aria-hidden="true">/</span>
-                <span><b>{data.stats.moments}</b> 幅作品</span>
+                <span><b>{String(data.stats.moments).padStart(2, "0")}</b> 幅作品</span>
                 <span className="g-stat-sep" aria-hidden="true">/</span>
                 <span><b>{data.stats.likes}</b> 喜欢</span>
                 <span className="g-stat-sep" aria-hidden="true">/</span>
                 {data.stats.votes !== null ? <span><b>{data.stats.votes}</b> 选票</span> : <span>票数封存中</span>}
                 <span className="g-stat-sep" aria-hidden="true">/</span>
-                <span>{data.stats.participants} 位拍摄者 · {timeAgo(room.created_at)}</span>
+                <span>{data.stats.participants} 位参展者 · {timeAgo(room.created_at)}</span>
               </div>
               <p className="g-hero-rule">{MODES[room.mode].rule}</p>
             </div>
+
             <div className="g-hero-side">
               {room.mode !== "gentle" && account ? <Ballots remaining={data.me.remaining} /> : null}
               <div className="g-hero-actions">
-                <button type="button" className="g-btn g-btn-primary g-btn-lg" onClick={() => { if (guardLogin("上传瞬间")) setParams({ upload: "1", m: null }); }}><CameraIcon />上传瞬间</button>
+                <button type="button" className="g-btn g-btn-primary g-btn-lg" onClick={() => { if (guardLogin("上传瞬间")) setParams({ upload: "1", m: null }); }}><CameraIcon />投递作品</button>
                 <button type="button" className="g-btn g-btn-stage" onClick={() => setParams({ stage: "1", m: null })} title="开启 16:9 现场流光投屏大屏">
                   <TvIcon />16:9 投屏
                 </button>
@@ -324,7 +329,7 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
                 <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={() => setParams({ poster: "1", m: null })}>
                   <ImageIcon />九宫格海报
                 </button>
-                <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={async () => toast[await copyText(link) ? "success" : "error"](room.visibility === "private" ? "分享链接已复制，对方打开即自动解锁" : "房间链接已复制")}>
+                <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={async () => toast[await copyText(link) ? "success" : "error"](room.visibility === "private" ? "分享链接已复制，对方打开即自动解锁" : "展厅链接已复制")}>
                   <LinkIcon />{room.visibility === "private" ? "复制分享链接" : "复制链接"}
                 </button>
                 {room.is_creator ? (
@@ -350,7 +355,7 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
       <div className="g-subbar">
         <div className="g-wrap g-subbar-in">
           <div className="g-tags" role="group" aria-label="子分栏筛选">
-            <button type="button" className="g-chip g-chip-theme" aria-pressed={tag === "all"} onClick={() => setTag("all")}>全部<span className="g-chip-count">{moments.length}</span></button>
+            <button type="button" className="g-chip g-chip-theme" aria-pressed={tag === "all"} onClick={() => setTag("all")}>全部展品<span className="g-chip-count">{moments.length}</span></button>
             {room.tags.map(item => (
               <button key={item} type="button" className="g-chip g-chip-theme" aria-pressed={tag === item} onClick={() => setTag(item)}>
                 {item}<span className="g-chip-count">{tagCounts.get(item) ?? 0}</span>
@@ -359,7 +364,7 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
           </div>
           {room.mode !== "gentle" ? (
             <div className="g-viewswitch" role="group" aria-label="视图切换">
-              <button type="button" aria-pressed={view === "gallery"} onClick={() => setView("gallery")}><LayoutGridIcon />画廊</button>
+              <button type="button" aria-pressed={view === "gallery"} onClick={() => setView("gallery")}><LayoutGridIcon />展墙</button>
               <button type="button" aria-pressed={view === "rank"} onClick={() => setView("rank")}><TrophyIcon />荣誉榜单</button>
             </div>
           ) : null}
@@ -390,13 +395,13 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
         {moments.length === 0 ? (
           <Empty
             icon={<CameraIcon />}
-            title="这个房间还没有作品"
-            text="上传第一张瞬间：选择照片、子标签和一句话故事，它会立刻成为房间封面，并出现在所有人的画廊里。"
-            action={<button type="button" className="g-btn g-btn-theme g-btn-lg" onClick={() => { if (guardLogin("上传瞬间")) setParams({ upload: "1" }); }}><CameraIcon />上传第一张瞬间</button>}
+            title="展墙尚待第一幅作品"
+            text="投递第一张瞬间：选择照片、子标签和一句话故事，它会立刻成为本展厅封面并陈列在展墙中央。"
+            action={<button type="button" className="g-btn g-btn-theme g-btn-lg" onClick={() => { if (guardLogin("上传瞬间")) setParams({ upload: "1" }); }}><CameraIcon />投递第一幅作品</button>}
           />
         ) : view === "gallery" || room.mode === "gentle" ? (
           <>
-            <div style={{ marginBottom: 18 }}>
+            <div style={{ marginBottom: 24 }}>
               <CuratorAwardBox note={room.ai_curator_note} generating={generatingAward} onGenerate={() => void generateAward()} mode={room.mode} count={moments.length} />
             </div>
             <Gallery moments={filtered} ranks={ranks} mode={room.mode} revealed={room.revealed} remaining={data.me.remaining} actions={actions} />
@@ -409,13 +414,10 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
           />
         )}
 
-        <footer className="g-foot">
-          <span>
-            {room.is_creator ? "你是这个房间的创办者。" : `由 ${room.creator_name} 创办。`}
-            作品、AI 旁白、选票与短评保存在站点共享数据库与文件存储中，多人跨设备同步。
-          </span>
-          <button type="button" className="g-btn g-btn-sm g-btn-ghost" style={{ marginLeft: "auto" }} onClick={() => setParams({ credits: "1" })}><ImageIcon />示例图来源</button>
-        </footer>
+        <Colophon
+          note={`${room.is_creator ? "你是本间展厅的策展创办者。" : `本间展厅由 ${room.creator_name} 策展创办。`}所有作品、AI 视觉注脚、选票与走心短评均实时同步，支持右上角一键开启 16:9 现场流光展映。`}
+          showCredits
+        />
       </div>
 
       {uploadOpen && account ? (

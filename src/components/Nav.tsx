@@ -3,10 +3,12 @@ import { ApertureIcon, KeyRoundIcon, PlusIcon, UserIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { Account } from "@/src/api";
 import { navigate, setParams, type Route } from "@/src/lib/router";
-import { Avatar } from "@/src/components/bits";
+import { Avatar, clockText, useNow } from "@/src/components/bits";
 
 export function Nav({ route, account }: { route: Route; account: Account | null }) {
   const [scrolled, setScrolled] = useState(false);
+  const now = useNow(30_000);
+
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
@@ -18,19 +20,24 @@ export function Nav({ route, account }: { route: Route; account: Account | null 
     <header className="g-nav" data-scrolled={scrolled} data-route={route.name}>
       <div className="g-wrap g-nav-in">
         <a className="g-brand" href="#/" onClick={event => { event.preventDefault(); navigate("/"); }} aria-label="iMoments 拾光房间 · 回到探索广场">
-          <span className="g-brand-mark"><ApertureIcon width={17} height={17} strokeWidth={2} /></span>
+          <span className="g-brand-mark"><ApertureIcon width={16} height={16} strokeWidth={1.9} /></span>
           <span className="g-brand-text">
             <span className="g-brand-en" translate="no">iMoments</span>
-            <span className="g-brand-cn">拾光房间</span>
+            <span className="g-brand-sep" aria-hidden="true">/</span>
+            <span className="g-brand-cn">拾光画廊</span>
           </span>
         </a>
+
+        <span className="g-nav-issue" aria-hidden="true">
+          ARCHIVE EDITION · {clockText(now)}
+        </span>
 
         <div className="g-nav-actions">
           <button
             type="button"
             className={`g-btn g-btn-ghost${account ? " g-nav-user" : ""}`}
             onClick={() => setParams({ account: "1" })}
-            title={account ? `我的拾光身份：${account.display_name} (@${account.handle})` : "注册或登录拾光账号，跨设备同步唯一 ID、头像与选票"}
+            title={account ? `我的拾光身份：${account.display_name} (@${account.handle})` : "注册或登录拾光账号"}
           >
             {account ? (
               <>
