@@ -1,5 +1,6 @@
 // Browser-side image processor, visual telemetry extractor & 60 MiB chunked lossless slicer.
 export const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
+const DECODABLE_EXT = /\.(jpe?g|png|webp|heic|heif|avif)$/i;
 export const MAX_SINGLE_ORIGINAL = 9.5 * 1024 * 1024; // <= 9.5 MiB uploads as 1 object
 export const CHUNK_BYTES = 9 * 1024 * 1024; // 9 MiB per chunk (under platform 10 MiB object ceiling)
 export const MAX_SOURCE = 60 * 1024 * 1024; // 60 MiB lossless original ceiling (up to 7 chunks)
@@ -26,6 +27,14 @@ export type PreparedImage = {
   preview: string;
   telemetry: ImageTelemetry;
 };
+
+export function isCandidateImageFile(file: File): boolean {
+  const mime = (file.type || "").toLowerCase();
+  if (ACCEPTED.includes(mime)) return true;
+  if (mime === "image/jpg" || mime === "image/heic" || mime === "image/heif" || mime === "image/avif") return true;
+  if (!mime && DECODABLE_EXT.test(file.name || "")) return true;
+  return mime.startsWith("image/");
+}
 
 export function sliceOriginal(file: File): Blob[] {
   const parts: Blob[] = [];
@@ -121,7 +130,7 @@ function extractTelemetry(source: CanvasImageSource): ImageTelemetry {
 }
 
 export async function prepareImage(file: File): Promise<PreparedImage> {
-  if (!ACCEPTED.includes(file.type)) throw new Error("unsupported_type");
+  if (!isCandidateImageFile(file)) throw new Error("unsupported_type");
   if (file.size > MAX_SOURCE) throw new Error("source_too_large");
   const { source, width, height, close } = await load(file);
   try {
@@ -131,14 +140,25 @@ export async function prepareImage(file: File): Promise<PreparedImage> {
     const telemetry = extractTelemetry(source);
     const full = await draw(source, fullSize.width, fullSize.height, 0.86);
     const thumb = await draw(source, thumbSize.width, thumbSize.height, 0.74);
+
+    // Normalize iPhone HEIC / empty-MIME WebView files into standard JPEG so backend storage verification always succeeds.
+    let normalizedOriginal = file;
+    const mime = (file.type || "").toLowerCase();
+    if (!ACCEPTED.includes(mime)) {
+      const safeEdge = fit(width, height, 4096);
+      const hiRes = await draw(source, safeEdge.width, safeEdge.height, 0.94);
+      const stem = (file.name || "moment").replace(/\.[^.]+$/, "");
+      normalizedOriginal = new File([hiRes], `${stem}.jpg`, { type: "image/jpeg" });
+    }
+
     return {
       full,
       thumb,
-      original: file,
+      original: normalizedOriginal,
       width: fullSize.width,
       height: fullSize.height,
-      originalWidth: width,
-      originalHeight: height,
+      originalWidth: normalizedOriginal === file ? width : fit(width, height, 4096).width,
+      originalHeight: normalizedOriginal === file ? height : fit(width, height, 4096).height,
       preview: URL.createObjectURL(thumb),
       telemetry,
     };
@@ -148,10 +168,10 @@ export async function prepareImage(file: File): Promise<PreparedImage> {
 export function uploadErrorMessage(error: unknown): string {
   const code = error instanceof Error ? error.message : "";
   return ({
-    unsupported_type: "只支持 JPEG、PNG 或 WebP 图片。",
+    unsupported_type: "请选择手机相册中的照片（支持 JPEG、PNG、WebP 与 iPhone 实况静态图）。",
     source_too_large: "原图超过 60 MB 上限，请先适度压缩后再上传。",
-    decode_failed: "这张图片无法在浏览器里解码，换一张试试。",
-    canvas_unavailable: "当前浏览器无法处理图片，请更换浏览器。",
-    encode_failed: "图片压缩失败，请重试或换一张。",
+    decode_failed: "当前浏览器无法解码该格式，建议在相册中导出为 JPG/PNG 后重试。",
+    canvas_unavailable: "当前浏览器无法处理图片，请更换系统浏览器打开。",
+    encode_failed: "图片处理失败，请重试或换一张照片。",
   } as Record<string, string>)[code] ?? "图片处理失败，请重试。";
 }

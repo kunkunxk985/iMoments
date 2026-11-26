@@ -218,8 +218,8 @@ export function Upload({ slug, roomTitle, code, tags, theme, account, onClose, o
             onDrop={event => { event.preventDefault(); setOver(false); void accept(event.dataTransfer.files?.[0]); }}
           >
             {preparing ? <Spinner size={26} /> : <ImagePlusIcon />}
-            <b>{preparing ? "正在读取照片…" : "点击选择照片，或直接拖进来"}</b>
-            <span>支持 JPEG / PNG / WebP，最高 60 MB 原图</span>
+            <b>{preparing ? "正在读取照片…" : "从手机相册选择照片，或直接拖入"}</b>
+            <span>支持相册原片直传（JPEG / PNG / WebP / HEIC），最高 60 MB</span>
           </div>
         ) : (
           <div className="g-upload-preview">
@@ -253,7 +253,7 @@ export function Upload({ slug, roomTitle, code, tags, theme, account, onClose, o
             </div>
           </div>
         )}
-        <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" className="g-sr" onChange={event => { void accept(event.target.files?.[0]); event.target.value = ""; }} />
+        <input ref={inputRef} type="file" accept="image/*" className="g-sr" onChange={event => { void accept(event.target.files?.[0]); event.target.value = ""; }} />
 
         {prepared ? (
           <>

@@ -30,6 +30,7 @@ export function Lightbox({
   const [reassembledVerified, setReassembledVerified] = useState(false);
   const [assemblingLabel, setAssemblingLabel] = useState<string | null>(null);
   const blobUrlCache = useRef<Map<string, { url: string; ext: string; verified: boolean }>>(new Map());
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const id = moment?.id;
 
@@ -178,7 +179,24 @@ export function Lightbox({
               <span style={{ marginLeft: "auto" }} />
               <button type="button" className="g-btn g-btn-icon g-btn-ghost" onClick={onClose} aria-label="关闭大图（Esc）"><XIcon /></button>
             </div>
-            <div className="g-lb-canvas" data-zoom={zoom}>
+            <div
+              className="g-lb-canvas"
+              data-zoom={zoom}
+              onTouchStart={e => {
+                if (e.touches.length === 1) touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+              }}
+              onTouchEnd={e => {
+                const start = touchStartRef.current;
+                touchStartRef.current = null;
+                if (!start || e.changedTouches.length !== 1) return;
+                const dx = e.changedTouches[0].clientX - start.x;
+                const dy = e.changedTouches[0].clientY - start.y;
+                if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+                  if (dx > 0 && index > 0) onNavigate(moments[index - 1].id);
+                  else if (dx < 0 && index < moments.length - 1) onNavigate(moments[index + 1].id);
+                }
+              }}
+            >
               {moment.image_url ? (
                 <img
                   key={`${moment.id}-${zoom && origTarget ? "orig" : "full"}`}

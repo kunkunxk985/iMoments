@@ -260,25 +260,27 @@ export function Plaza({ route, version, account }: { route: Route; version: numb
 
         <span className="g-toolbar-spacer" />
 
-        <span className="g-search">
-          <SearchIcon />
-          <input value={query} onChange={event => setQuery(event.target.value)} placeholder="检索展览、导语或分栏…" aria-label="搜索公开房间" />
-          {query ? <button type="button" onClick={() => setQuery("")} aria-label="清空搜索"><XIcon /></button> : null}
-        </span>
+        <div className="g-toolbar-controls">
+          <span className="g-search">
+            <SearchIcon />
+            <input value={query} onChange={event => setQuery(event.target.value)} placeholder="检索展览、导语或分栏…" aria-label="搜索公开房间" />
+            {query ? <button type="button" onClick={() => setQuery("")} aria-label="清空搜索"><XIcon /></button> : null}
+          </span>
 
-        <label className="g-sr" htmlFor="plaza-sort">排序方式</label>
-        <select id="plaza-sort" className="g-select" value={sort} onChange={event => setSort(event.target.value as Sort)}>
-          <option value="hot">按作品热度</option>
-          <option value="new">按策展时间</option>
-        </select>
+          <label className="g-sr" htmlFor="plaza-sort">排序方式</label>
+          <select id="plaza-sort" className="g-select" value={sort} onChange={event => setSort(event.target.value as Sort)}>
+            <option value="hot">按作品热度</option>
+            <option value="new">按策展时间</option>
+          </select>
 
-        <div className="g-display-toggle" role="group" aria-label="浏览视图切换">
-          <button type="button" aria-pressed={display === "folio"} onClick={() => setDisplay("folio")} title="画册视图">
-            <LayoutGridIcon /><span>画册</span>
-          </button>
-          <button type="button" aria-pressed={display === "index"} onClick={() => setDisplay("index")} title="目录索引视图">
-            <ListIcon /><span>目录</span>
-          </button>
+          <div className="g-display-toggle" role="group" aria-label="浏览视图切换">
+            <button type="button" aria-pressed={display === "folio"} onClick={() => setDisplay("folio")} title="画册视图">
+              <LayoutGridIcon /><span>画册</span>
+            </button>
+            <button type="button" aria-pressed={display === "index"} onClick={() => setDisplay("index")} title="目录索引视图">
+              <ListIcon /><span>目录</span>
+            </button>
+          </div>
         </div>
       </div>
 

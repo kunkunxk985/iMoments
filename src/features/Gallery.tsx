@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRightIcon, CrownIcon, EyeOffIcon, HeartIcon, MapPinIcon, MessageCircleIcon, TicketIcon } from "lucide-react";
+import { ArrowUpRightIcon, CameraIcon, CrownIcon, EyeOffIcon, HeartIcon, MapPinIcon, MessageCircleIcon, TicketIcon } from "lucide-react";
 import type { Moment } from "@/src/api";
 import { MODES, type ModeId } from "@/src/config/theme";
 import { Avatar, Medal } from "@/src/components/bits";
@@ -22,6 +22,9 @@ export function ShotCard({ moment, rank, mode, revealed, remaining, actions, ind
   const busy = actions.pending.has(moment.id);
   const pulse = (kind: "like" | "vote") => { setBump(kind); window.setTimeout(() => setBump(null), 460); };
   const plateNo = String(index + 1).padStart(2, "0");
+  const voteLabel = sealed
+    ? (moment.voted ? "已投" : "投票")
+    : (moment.voted ? `已投 · ${moment.votes ?? 0}` : `投票 · ${moment.votes ?? 0}`);
 
   return (
     <article
@@ -57,6 +60,10 @@ export function ShotCard({ moment, rank, mode, revealed, remaining, actions, ind
           ) : null}
         </div>
 
+        {moment.story ? (
+          <p className="g-shot-story-inline">{moment.story}</p>
+        ) : null}
+
         {moment.ai_caption ? (
           <p className="g-shot-ai-caption" title="AI 画面注脚">
             “{moment.ai_caption}”
@@ -86,7 +93,8 @@ export function ShotCard({ moment, rank, mode, revealed, remaining, actions, ind
                   title={moment.voted ? "撤回这张选票" : sealed ? "投出一票（征集期内票数封存）" : remaining > 0 ? `投出一张选票（剩 ${remaining} 张）` : "选票已用完"}
                   onClick={event => { event.stopPropagation(); pulse("vote"); actions.onVote(moment.id, !moment.voted); }}
                 >
-                  {moment.voted ? <CrownIcon /> : <TicketIcon />}{sealed ? (moment.voted ? "已投" : "投票") : (moment.votes ?? 0)}
+                  {moment.voted ? <CrownIcon /> : <TicketIcon />}
+                  <span>{voteLabel}</span>
                 </button>
                 {sealed ? <span className="g-sealed-count"><EyeOffIcon />封存</span> : null}
               </>
@@ -106,10 +114,14 @@ export function ShotCard({ moment, rank, mode, revealed, remaining, actions, ind
   );
 }
 
-export function Gallery({ moments, ranks, mode, revealed, remaining, actions }: {
-  moments: Moment[]; ranks: Map<string, number>; mode: ModeId; revealed: boolean; remaining: number; actions: ShotActions;
+export function Gallery({ moments, ranks, mode, revealed, remaining, actions, onUpload }: {
+  moments: Moment[]; ranks: Map<string, number>; mode: ModeId; revealed: boolean; remaining: number; actions: ShotActions; onUpload?: () => void;
 }) {
-  const density = moments.length === 1 ? "single" : moments.length === 2 ? "pair" : "many";
+  const showNextPlate = Boolean(onUpload && moments.length >= 1 && moments.length <= 3);
+  const totalSlots = moments.length + (showNextPlate ? 1 : 0);
+  const density = totalSlots === 1 ? "single" : totalSlots === 2 ? "pair" : "many";
+  const nextPlateNo = String(moments.length + 1).padStart(2, "0");
+
   return (
     <div className="g-masonry" data-density={density}>
       {moments.map((moment, index) => (
@@ -118,6 +130,30 @@ export function Gallery({ moments, ranks, mode, revealed, remaining, actions }: 
           rank={ranks.get(moment.id) ?? null} actions={actions}
         />
       ))}
+      {showNextPlate ? (
+        <article
+          className="g-shot g-shot-plate g-shot-invite"
+          onClick={onUpload}
+          onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onUpload?.(); } }}
+          tabIndex={0}
+          role="button"
+          aria-label="投递下一幅同题瞬间"
+        >
+          <div className="g-shot-invite-canvas">
+            <span className="g-mono-label">PLATE {nextPlateNo} · OPEN CALL</span>
+            <span className="g-shot-invite-icon"><CameraIcon /></span>
+            <b>下一幅展位留白待展</b>
+            <p>
+              {mode === "gentle"
+                ? "从相册挑一张契合主题的照片挂上展墙，一起把这间画廊填满。"
+                : "从手机相册挑一张同题瞬间参与展示墙冲榜，每人还握有 5 张选票。"}
+            </p>
+            <span className="g-btn g-btn-sm g-btn-primary">
+              <CameraIcon />投递我的瞬间
+            </span>
+          </div>
+        </article>
+      ) : null}
       {moments.length === 0 ? (
         <p style={{ color: "var(--site-muted)", fontSize: 13.5, lineHeight: 1.8 }}>
           这个子分栏还没有作品。{MODES[mode].name}模式下，第一张上传的瞬间会成为房间封面。

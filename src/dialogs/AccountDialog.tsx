@@ -8,8 +8,9 @@ import { clearAccountToken, nickname as storedNickname, setAccountToken, setCach
 import { copyText } from "@/src/lib/copy";
 
 async function cropAvatarFile(file: File): Promise<string> {
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-    throw new Error("请上传 JPEG、PNG 或 WebP 格式的头像图片");
+  const mime = (file.type || "").toLowerCase();
+  if (mime && !mime.startsWith("image/")) {
+    throw new Error("请从相册选择有效的头像图片");
   }
   const url = URL.createObjectURL(file);
   try {
@@ -182,7 +183,7 @@ export function AccountDialog({
                   <CameraIcon />上传头像
                 </button>
                 <input
-                  ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="g-sr"
+                  ref={fileRef} type="file" accept="image/*" className="g-sr"
                   onChange={e => { void pickAvatar(e.target.files?.[0]); e.target.value = ""; }}
                 />
               </div>

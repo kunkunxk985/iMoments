@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftIcon, CameraIcon, CopyIcon, EyeIcon, GiftIcon, ImageIcon, KeyRoundIcon, LayoutGridIcon, LinkIcon, LockIcon, RefreshCwIcon, Trash2Icon, TrophyIcon, TvIcon } from "lucide-react";
+import { ArrowLeftIcon, CameraIcon, CopyIcon, EyeIcon, GiftIcon, ImageIcon, KeyRoundIcon, LayoutGridIcon, LinkIcon, LockIcon, RefreshCwIcon, TicketIcon, Trash2Icon, TrophyIcon, TvIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, message, timeAgo, type Account, type Moment, type RoomView } from "@/src/api";
 import { MODES, THEMES, themeClass, type ThemeId } from "@/src/config/theme";
@@ -310,11 +310,11 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
             <div className="g-hero-side">
               {room.mode !== "gentle" && account ? <Ballots remaining={data.me.remaining} /> : null}
               <div className="g-hero-actions">
-                <button type="button" className="g-btn g-btn-primary g-btn-lg" onClick={() => { if (guardLogin("上传瞬间")) setParams({ upload: "1", m: null }); }}><CameraIcon />投递作品</button>
-                <button type="button" className="g-btn g-btn-stage" onClick={() => setParams({ stage: "1", m: null })} title="开启 16:9 现场流光投屏大屏">
+                <button type="button" className="g-btn g-btn-primary g-btn-lg g-hide-mobile" onClick={() => { if (guardLogin("上传瞬间")) setParams({ upload: "1", m: null }); }}><CameraIcon />投递作品</button>
+                <button type="button" className="g-btn g-btn-stage g-hide-mobile" onClick={() => setParams({ stage: "1", m: null })} title="开启 16:9 现场流光投屏大屏">
                   <TvIcon />16:9 投屏
                 </button>
-                <button type="button" className="g-btn g-btn-ghost g-btn-icon" title="重新同步房间数据" aria-label="重新同步房间数据" onClick={() => void load()}><RefreshCwIcon /></button>
+                <button type="button" className="g-btn g-btn-ghost g-btn-icon g-hide-mobile" title="重新同步房间数据" aria-label="重新同步房间数据" onClick={() => void load()}><RefreshCwIcon /></button>
               </div>
               <div className="g-share">
                 {room.visibility === "private" ? (
@@ -400,7 +400,15 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
             <div style={{ marginBottom: 24 }}>
               <CuratorAwardBox note={room.ai_curator_note} generating={generatingAward} onGenerate={() => void generateAward()} mode={room.mode} count={moments.length} />
             </div>
-            <Gallery moments={filtered} ranks={ranks} mode={room.mode} revealed={room.revealed} remaining={data.me.remaining} actions={actions} />
+            <Gallery
+              moments={filtered}
+              ranks={ranks}
+              mode={room.mode}
+              revealed={room.revealed}
+              remaining={data.me.remaining}
+              actions={actions}
+              onUpload={tag === "all" ? () => { if (guardLogin("上传瞬间")) setParams({ upload: "1", m: null }); } : undefined}
+            />
           </>
         ) : (
           <Leaderboard
@@ -411,9 +419,41 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
         )}
 
         <Colophon
-          note={`${room.is_creator ? "你是本间展厅的策展创办者。" : `本间展厅由 ${room.creator_name} 策展创办。`}所有作品、AI 视觉注脚、选票与走心短评均实时同步，支持右上角一键开启 16:9 现场流光展映。`}
+          note={`${room.is_creator ? "你是本间展厅的策展创办者。" : `本间展厅由 ${room.creator_name} 策展创办。`}所有作品、AI 视觉注脚、选票与走心短评均实时同步，支持桌面端一键开启 16:9 现场流光展映。`}
         />
       </div>
+
+      <nav className="g-mobile-dock" aria-label="展厅快捷操作栏">
+        {room.mode !== "gentle" ? (
+          <div className="g-dock-switch" role="group" aria-label="展墙与榜单切换">
+            <button type="button" aria-pressed={view === "gallery"} onClick={() => setView("gallery")}>
+              <LayoutGridIcon /><span>展墙</span>
+            </button>
+            <button type="button" aria-pressed={view === "rank"} onClick={() => setView("rank")}>
+              <TrophyIcon /><span>榜单</span>
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="g-dock-pill" onClick={() => setParams({ poster: "1", m: null })}>
+            <ImageIcon /><span>展览海报</span>
+          </button>
+        )}
+
+        {room.mode !== "gentle" ? (
+          <span className="g-dock-ballot" title="每位登录创作者在本展厅拥有 5 张稀缺选票">
+            <TicketIcon />
+            <span>{account ? `余 ${data.me.remaining}/5 票` : "每人 5 票"}</span>
+          </span>
+        ) : null}
+
+        <button
+          type="button"
+          className="g-dock-upload"
+          onClick={() => { if (guardLogin("上传瞬间")) setParams({ upload: "1", m: null }); }}
+        >
+          <CameraIcon /><span>投递瞬间</span>
+        </button>
+      </nav>
 
       {uploadOpen && account ? (
         <Upload
