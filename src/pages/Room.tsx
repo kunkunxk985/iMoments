@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftIcon, CameraIcon, CheckSquareIcon, CopyIcon, DownloadIcon, EyeIcon, GiftIcon, ImageIcon, KeyRoundIcon, LayoutGridIcon, LinkIcon, LockIcon, QrCodeIcon, RefreshCwIcon, TicketIcon, Trash2Icon, TrophyIcon, TvIcon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, CameraIcon, CheckIcon, CheckSquareIcon, CopyIcon, DownloadIcon, EyeIcon, GiftIcon, HomeIcon, ImageIcon, KeyRoundIcon, LayoutGridIcon, LinkIcon, LockIcon, PlusIcon, QrCodeIcon, RefreshCwIcon, Trash2Icon, TrophyIcon, TvIcon, UsersIcon, UserIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, message, timeAgo, type Account, type Moment, type RoomView } from "@/src/api";
 import { MODES, THEMES, themeClass, type ThemeId } from "@/src/config/theme";
@@ -15,16 +15,20 @@ import { Lightbox } from "@/src/features/Lightbox";
 import { Upload } from "@/src/dialogs/Upload";
 import { StageScreen } from "@/src/features/StageScreen";
 import { PosterDialog } from "@/src/dialogs/PosterDialog";
-import { QrDialog } from "@/src/dialogs/QrDialog";
+import { QrCodeSvg, QrDialog } from "@/src/dialogs/QrDialog";
+
+type RoomTab = "gallery" | "rank" | "download";
 
 export function Room({ slug, route, version, account, onTheme }: { slug: string; route: Route; version: number; account: Account | null; onTheme: (theme: ThemeId) => void }) {
   const [data, setData] = useState<RoomView | null>(null);
   const [, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [locked, setLocked] = useState(false);
-  const view = route.params.get("view") === "rank" ? "rank" : "gallery";
-  const setView = (next: "gallery" | "rank") => setParams({ view: next === "rank" ? "rank" : null });
+  const rawView = route.params.get("view");
+  const view: RoomTab = rawView === "rank" ? "rank" : rawView === "download" ? "download" : "gallery";
+  const setView = (next: RoomTab) => setParams({ view: next === "gallery" ? null : next });
   const [tag, setTag] = useState<string>("all");
+  const [dlSort, setDlSort] = useState<"new" | "hot">("new");
   const [pending, setPending] = useState<Set<string>>(new Set());
   const [confirmReveal, setConfirmReveal] = useState(false);
   const [revealing, setRevealing] = useState(false);
@@ -117,7 +121,7 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
 
   useEffect(() => {
     if (uploadOpen && !account) {
-      toast("请先注册或登录拾光账号后再上传瞬间");
+      toast("请先注册或登录拾光账号后再上传照片");
       setParams({ upload: null, account: "1" });
     }
   }, [uploadOpen, account]);
@@ -172,6 +176,14 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
     return map;
   }, [moments, showsVotes]);
   const filtered = useMemo(() => tag === "all" ? moments : moments.filter(moment => moment.tag === tag), [moments, tag]);
+  const dlList = useMemo(() => {
+    const list = [...filtered];
+    if (dlSort === "hot") {
+      return list.sort((a, b) => ((b.votes ?? 0) - (a.votes ?? 0)) || (b.likes - a.likes));
+    }
+    return list.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  }, [filtered, dlSort]);
+
   const lightboxList = filtered.some(moment => moment.id === openId) ? filtered : moments;
   const lightboxIndex = lightboxList.findIndex(moment => moment.id === openId);
   const tagCounts = useMemo(() => {
@@ -233,11 +245,11 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
           savedCount++;
         }
       }
-      toast.success(`已触发保存 ${savedCount} 张原图`);
+      toast.success(`已触发下载 ${savedCount} 张原图`);
       setSelecting(false);
       setSelectedIds(new Set());
     } catch {
-      toast.error("部分原图拉取失败，可点进单张照片下载");
+      toast.error("部分原图拉取失败，可点开单张照片保存");
     } finally {
       setBatchDownloading(false);
     }
@@ -250,7 +262,7 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
     try {
       await api.reveal(room.slug, code);
       setConfirmReveal(false);
-      toast.success("已开奖！票数与榜单现在对所有人公开");
+      toast.success("已放榜！票数与排行榜现在对所有人公开");
       void load();
     } catch (caught) { toast.error(message(caught)); }
     finally { setRevealing(false); }
@@ -263,7 +275,7 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
     try {
       const note = await api.aiAward(room.slug, code, { title: room.title, mode: room.mode, revealed: room.revealed, moments });
       setData(curr => curr ? { ...curr, room: { ...curr.room, ai_curator_note: note } } : curr);
-      toast.success("AI 首席颁奖词已更新并保存");
+      toast.success("AI 颁奖词已更新并保存");
     } catch (caught) {
       toast.error(message(caught));
     } finally {
@@ -284,8 +296,14 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
           stats: { ...curr.stats, moments: nextMoments.length },
         };
       });
+      setSelectedIds(curr => {
+        if (!curr.has(id)) return curr;
+        const next = new Set(curr);
+        next.delete(id);
+        return next;
+      });
       setParams({ m: null });
-      toast.success("作品已删除");
+      toast.success("照片已删除");
     } catch (caught) {
       toast.error(message(caught));
     }
@@ -297,7 +315,7 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
     try {
       await api.deleteRoom(room.slug, code);
       forgetUnlock(room.slug);
-      toast.success("活动房间已删除");
+      toast.success("活动相册已删除");
       navigate("/");
     } catch (caught) {
       toast.error(message(caught));
@@ -312,11 +330,11 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
       <div className="g-wrap g-room-body">
         <Empty
           icon={<LockIcon />}
-          title="这是一间私密口令房"
-          text="房间内容只对拿到 4 位口令的人开放。输入口令后即可观展；登录后可上传瞬间、点赞、投票与盖楼。"
+          title="这是一间私密口令相册"
+          text="输入 4 位房间口令即可进入照片墙查看与互动。"
           action={<>
             <button type="button" className="g-btn g-btn-primary" onClick={() => setParams({ gate: "1" })}><KeyRoundIcon />输入 4 位口令</button>
-            <button type="button" className="g-btn g-btn-ghost" onClick={() => navigate("/")}><ArrowLeftIcon />回到首页广场</button>
+            <button type="button" className="g-btn g-btn-ghost" onClick={() => navigate("/")}><ArrowLeftIcon />回到首页</button>
           </>}
         />
       </div>
@@ -329,13 +347,14 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
   if (!room || !data) {
     return (
       <div className="g-wrap g-room-body">
-        <div className="g-empty"><span className="g-empty-mark"><Spinner size={24} /></span><h3>正在步入相册…</h3><p>正在读取照片墙与实时票数。</p></div>
+        <div className="g-empty"><span className="g-empty-mark"><Spinner size={24} /></span><h3>正在打开相册…</h3><p>正在读取照片墙与实时票数。</p></div>
       </div>
     );
   }
 
   const theme = THEMES[room.theme] ?? THEMES.amber;
   const link = shareLink(room.slug, room.code);
+  const createdDateStr = new Date(room.created_at).toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" }).replace(/\//g, ".");
   const actions = {
     onOpen: (id: string) => setParams({ m: id }),
     onLike: (id: string) => void toggleLike(id),
@@ -348,25 +367,18 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
 
   return (
     <div className={themeClass(room.theme)}>
-      <section className="g-hero g-room-masthead">
+      {/* Desktop Exhibition Header (Hidden on Mobile) */}
+      <section className="g-hero g-room-masthead g-en-only">
         <div className="g-hero-bg" ref={heroBgRef} />
         <div className="g-wrap g-hero-in">
           <div className="g-hero-top">
-            <button type="button" className="g-hero-back" onClick={() => navigate("/")}><ArrowLeftIcon />返回首页</button>
+            <button type="button" className="g-hero-back" onClick={() => navigate("/")}><ArrowLeftIcon />返回广场</button>
             <span className="g-hero-kicker">
               <span className="g-theme-dot" aria-hidden="true" />
-              <span className="g-mono-label g-en-only">EXHIBITION ROOM</span>
-              <span className="g-en-only" aria-hidden="true">·</span>
-              <span>{room.visibility === "private" ? "私密口令房" : "公开相册"} · {MODES[room.mode].name} · {theme.name}</span>
+              <span className="g-mono-label">EXHIBITION ROOM</span>
+              <span aria-hidden="true">·</span>
+              <span>{room.visibility === "private" ? "私密口令房" : "公开画廊"} · {MODES[room.mode].name} · {theme.name}</span>
             </span>
-            <button
-              type="button"
-              className="g-btn g-btn-sm g-btn-quiet g-qr-trigger"
-              onClick={() => setParams({ qr: "1", m: null })}
-              title="展示当前房间进房二维码"
-            >
-              <QrCodeIcon />二维码
-            </button>
           </div>
 
           <div className="g-hero-grid">
@@ -374,15 +386,15 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
               <h1>{room.title}</h1>
               <p className="g-hero-tagline">{room.tagline}</p>
               <div className="g-hero-meta">
-                <span className="g-hero-creator"><Avatar name={room.creator_name} src={room.creator_avatar} size={20} /><b>{room.creator_name}</b> 主理</span>
+                <span className="g-hero-creator"><Avatar name={room.creator_name} src={room.creator_avatar} size={20} /><b>{room.creator_name}</b> 策展</span>
                 <span className="g-stat-sep" aria-hidden="true">/</span>
-                <span><b>{String(data.stats.moments).padStart(2, "0")}</b> 张照片</span>
+                <span><b>{String(data.stats.moments).padStart(2, "0")}</b> 幅作品</span>
                 <span className="g-stat-sep" aria-hidden="true">/</span>
                 <span><b>{data.stats.likes}</b> 喜欢</span>
                 <span className="g-stat-sep" aria-hidden="true">/</span>
                 {data.stats.votes !== null ? <span><b>{data.stats.votes}</b> 选票</span> : <span>票数封存中</span>}
                 <span className="g-stat-sep" aria-hidden="true">/</span>
-                <span>{data.stats.participants} 人参与 · {timeAgo(room.created_at)}</span>
+                <span>{data.stats.participants} 位参展者 · {timeAgo(room.created_at)}</span>
               </div>
               <p className="g-hero-rule">{MODES[room.mode].rule}</p>
             </div>
@@ -390,11 +402,11 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
             <div className="g-hero-side">
               {room.mode !== "gentle" && account ? <Ballots remaining={data.me.remaining} /> : null}
               <div className="g-hero-actions">
-                <button type="button" className="g-btn g-btn-primary g-btn-lg g-hide-mobile" onClick={() => { if (guardLogin("上传瞬间")) setParams({ upload: "1", m: null }); }}><CameraIcon />上传照片</button>
-                <button type="button" className="g-btn g-btn-stage g-hide-mobile" onClick={() => setParams({ stage: "1", m: null })} title="开启 16:9 晚宴/现场流光投屏大屏">
+                <button type="button" className="g-btn g-btn-primary g-btn-lg" onClick={() => { if (guardLogin("上传照片")) setParams({ upload: "1", m: null }); }}><CameraIcon />投递作品</button>
+                <button type="button" className="g-btn g-btn-stage" onClick={() => setParams({ stage: "1", m: null })} title="开启 16:9 现场流光投屏大屏">
                   <TvIcon />16:9 投屏
                 </button>
-                <button type="button" className="g-btn g-btn-ghost g-btn-icon g-hide-mobile" title="重新同步房间数据" aria-label="重新同步房间数据" onClick={() => void load()}><RefreshCwIcon /></button>
+                <button type="button" className="g-btn g-btn-ghost g-btn-icon" title="重新同步房间数据" aria-label="重新同步房间数据" onClick={() => void load()}><RefreshCwIcon /></button>
               </div>
               <div className="g-share">
                 {room.visibility === "private" ? (
@@ -402,29 +414,23 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
                     <KeyRoundIcon />{room.code}<CopyIcon />
                   </button>
                 ) : null}
+                <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={() => setParams({ qr: "1", m: null })}>
+                  <QrCodeIcon />二维码
+                </button>
                 <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={() => setParams({ poster: "1", m: null })}>
-                  <ImageIcon />分享海报
+                  <ImageIcon />九宫格海报
                 </button>
                 {moments.length > 0 ? (
                   <button
                     type="button"
                     className="g-btn g-btn-sm g-btn-ghost"
-                    aria-pressed={selecting}
-                    onClick={() => {
-                      if (selecting) {
-                        setSelecting(false);
-                        setSelectedIds(new Set());
-                      } else {
-                        setView("gallery");
-                        setSelecting(true);
-                        toast("点击照片即可多选保存原图");
-                      }
-                    }}
+                    aria-pressed={view === "download"}
+                    onClick={() => setView(view === "download" ? "gallery" : "download")}
                   >
-                    <CheckSquareIcon />{selecting ? "退出选图" : "选图保存"}
+                    <CheckSquareIcon />{view === "download" ? "返回展墙" : "批量下载原图"}
                   </button>
                 ) : null}
-                <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={async () => toast[await copyText(link) ? "success" : "error"](room.visibility === "private" ? "分享链接已复制，对方打开即自动解锁" : "相册链接已复制")}>
+                <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={async () => toast[await copyText(link) ? "success" : "error"](room.visibility === "private" ? "分享链接已复制，对方打开即自动解锁" : "展厅链接已复制")}>
                   <LinkIcon />复制链接
                 </button>
                 {room.is_creator ? (
@@ -444,81 +450,232 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
               </div>
             </div>
           </div>
+        </div>
+      </section>
 
-          {/* Mobile Prominent 2-Tab Bar (Photo Wall vs Real-Time Leaderboard — Wu Yueqi's Ideal Room Layout) */}
-          {room.mode !== "gentle" ? (
-            <div className="g-mobile-room-tabs" role="tablist" aria-label="照片墙与排行榜切换">
+      {/* Mobile Clean Floating Room Card + Centered 2-Tab Bar (1:1 Faithful to Wu Yueqi's Ideal Wall Mockup #4!) */}
+      <section className="g-mroom-top">
+        <div className="g-wrap">
+          <div className="g-mroom-card">
+            <button type="button" className="g-mroom-back" onClick={() => navigate("/")} aria-label="返回首页">
+              <ArrowLeftIcon />
+            </button>
+            <div className="g-mroom-center">
+              <h1>{room.title}</h1>
+              <span>
+                {createdDateStr} · {room.creator_name}
+                {room.visibility === "private" && room.code ? ` · 口令 ${room.code}` : ""}
+              </span>
+            </div>
+            <button type="button" className="g-mroom-qr" onClick={() => setParams({ qr: "1", m: null })} aria-label="打开邀请二维码">
+              <QrCodeSvg value={link} size={30} dark="#2b231b" light="#ffffff" />
+              <em>邀请</em>
+            </button>
+          </div>
+
+          {view !== "download" ? (
+            <div className="g-mroom-tabs" role="tablist" aria-label="照片墙与排行榜切换">
               <button
                 type="button"
                 role="tab"
                 aria-selected={view === "gallery"}
                 onClick={() => setView("gallery")}
               >
-                <LayoutGridIcon />照片墙 <em>{moments.length}</em>
+                <span>照片墙</span>
               </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={view === "rank"}
-                onClick={() => { setSelecting(false); setView("rank"); }}
-              >
-                <TrophyIcon />实时排行榜
-              </button>
+              {room.mode !== "gentle" ? (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={view === "rank"}
+                  onClick={() => setView("rank")}
+                >
+                  <span>排行榜</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={false}
+                  onClick={() => setView("download")}
+                >
+                  <span>原图管理</span>
+                </button>
+              )}
             </div>
           ) : null}
         </div>
       </section>
 
-      <div className="g-subbar">
-        <div className="g-wrap g-subbar-in">
-          <div className="g-tags" role="group" aria-label="子分栏筛选">
-            <button type="button" className="g-chip g-chip-theme" aria-pressed={tag === "all"} onClick={() => setTag("all")}>全部照片<span className="g-chip-count">{moments.length}</span></button>
-            {room.tags.map(item => (
-              <button key={item} type="button" className="g-chip g-chip-theme" aria-pressed={tag === item} onClick={() => setTag(item)}>
-                {item}<span className="g-chip-count">{tagCounts.get(item) ?? 0}</span>
-              </button>
-            ))}
-          </div>
-          {room.mode !== "gentle" ? (
-            <div className="g-viewswitch" role="group" aria-label="视图切换">
-              <button type="button" aria-pressed={view === "gallery"} onClick={() => setView("gallery")}><LayoutGridIcon />照片墙</button>
-              <button type="button" aria-pressed={view === "rank"} onClick={() => { setSelecting(false); setView("rank"); }}><TrophyIcon />实时排行榜</button>
+      {/* Subbar Tag Strip (Shown in Gallery view) */}
+      {view === "gallery" ? (
+        <div className="g-subbar">
+          <div className="g-wrap g-subbar-in">
+            <div className="g-tags" role="group" aria-label="子分栏筛选">
+              <button type="button" className="g-chip g-chip-theme" aria-pressed={tag === "all"} onClick={() => setTag("all")}>全部<span className="g-chip-count">{moments.length}</span></button>
+              {room.tags.map(item => (
+                <button key={item} type="button" className="g-chip g-chip-theme" aria-pressed={tag === item} onClick={() => setTag(item)}>
+                  {item}<span className="g-chip-count">{tagCounts.get(item) ?? 0}</span>
+                </button>
+              ))}
             </div>
-          ) : null}
+            {room.mode !== "gentle" ? (
+              <div className="g-viewswitch" role="group" aria-label="视图切换">
+                <button type="button" aria-pressed={true} onClick={() => setView("gallery")}><LayoutGridIcon />照片墙</button>
+                <button type="button" aria-pressed={false} onClick={() => setView("rank")}><TrophyIcon />实时排行榜</button>
+              </div>
+            ) : null}
+          </div>
         </div>
-      </div>
+      ) : null}
 
       <div className="g-wrap g-room-body">
-        {room.mode === "blind" && !room.revealed ? (
+        {room.mode === "blind" && !room.revealed && view !== "download" ? (
           <div className="g-sealed">
             <span className="g-sealed-icon"><GiftIcon /></span>
             <div>
               <h3>盲盒征集期 · 票数封存中</h3>
-              <p>现在投票不会显示具体票数，避免跟风。截止或晚宴放榜时点击揭晓，前三名与完整榜单立刻公开。</p>
+              <p>现在投票不显示具体票数，截止或晚宴放榜时点击揭晓公开完整排名。</p>
             </div>
             {confirmReveal ? (
               <span style={{ display: "inline-flex", gap: 8, marginLeft: "auto" }}>
                 <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={() => setConfirmReveal(false)}>再等等</button>
-                <button type="button" className="g-btn g-btn-sm g-btn-theme" disabled={revealing} onClick={() => void reveal()}>{revealing ? <Spinner /> : <EyeIcon />}{revealing ? "开奖中…" : "确认放榜"}</button>
+                <button type="button" className="g-btn g-btn-sm g-btn-theme" disabled={revealing} onClick={() => void reveal()}>{revealing ? <Spinner /> : <EyeIcon />}{revealing ? "放榜中…" : "确认放榜"}</button>
               </span>
             ) : (
-              <button type="button" className="g-btn g-btn-theme" onClick={() => { if (guardLogin("开奖揭晓")) setConfirmReveal(true); }}><EyeIcon />揭晓榜单</button>
+              <button type="button" className="g-btn g-btn-theme" onClick={() => { if (guardLogin("揭晓放榜")) setConfirmReveal(true); }}><EyeIcon />揭晓榜单</button>
             )}
           </div>
         ) : null}
 
         {error ? <div style={{ marginBottom: 16 }}><ErrorState error={error} onRetry={() => void load()} /></div> : null}
 
-        {moments.length === 0 ? (
+        {/* View 1: Album Management & Batch Original Download (Faithful to Mockup #2: 新人相册管理 / 打包下载全部原图) */}
+        {view === "download" ? (
+          <div className="g-dl-page">
+            <div className="g-dl-headbar">
+              <button type="button" className="g-btn g-btn-sm g-btn-quiet" onClick={() => setView("gallery")}>
+                <ArrowLeftIcon />返回照片墙
+              </button>
+              <b>相册管理与原图下载</b>
+              {room.is_creator ? (
+                confirmDeleteRoom ? (
+                  <button type="button" className="g-btn g-btn-sm g-btn-danger" disabled={deletingRoom} onClick={() => void deleteRoom()}>
+                    <Trash2Icon />确认删房
+                  </button>
+                ) : (
+                  <button type="button" className="g-btn g-btn-sm g-btn-ghost g-btn-danger" onClick={() => setConfirmDeleteRoom(true)}>
+                    <Trash2Icon />删除相册
+                  </button>
+                )
+              ) : <span style={{ width: 64 }} />}
+            </div>
+
+            <div className="g-dl-stats">
+              <div className="g-dl-statcard">
+                <div>
+                  <span>照片总数</span>
+                  <b>{data.stats.moments}</b>
+                </div>
+                <ImageIcon />
+              </div>
+              <div className="g-dl-statcard">
+                <div>
+                  <span>参与人数</span>
+                  <b>{data.stats.participants}</b>
+                </div>
+                <UsersIcon />
+              </div>
+            </div>
+
+            <div className="g-dl-filters">
+              <select className="g-select" value={tag} onChange={e => setTag(e.target.value)} aria-label="筛选分栏">
+                <option value="all">全部照片 ({moments.length})</option>
+                {room.tags.map(t => (
+                  <option key={t} value={t}>{t} ({tagCounts.get(t) ?? 0})</option>
+                ))}
+              </select>
+
+              <select className="g-select" value={dlSort} onChange={e => setDlSort(e.target.value as "new" | "hot")} aria-label="排序方式">
+                <option value="new">最新上传</option>
+                <option value="hot">最高得票</option>
+              </select>
+
+              <button
+                type="button"
+                className="g-btn g-btn-sm g-btn-quiet"
+                style={{ marginLeft: "auto" }}
+                onClick={() => {
+                  if (selectedIds.size === dlList.length) setSelectedIds(new Set());
+                  else setSelectedIds(new Set(dlList.map(m => m.id)));
+                }}
+              >
+                {selectedIds.size === dlList.length && dlList.length > 0 ? "取消全选" : "全选"}
+              </button>
+            </div>
+
+            {dlList.length === 0 ? (
+              <Empty icon={<ImageIcon />} title="暂无可下载的照片" text="上传照片后即可在此多选保存高清原图。" />
+            ) : (
+              <div className="g-dl-grid">
+                {dlList.map(item => {
+                  const checked = selectedIds.has(item.id);
+                  return (
+                    <div key={item.id} className="g-dl-card" data-checked={checked} onClick={() => toggleSelectId(item.id)}>
+                      <div className="g-dl-media">
+                        {item.thumb_url ? <img src={item.thumb_url} alt="" loading="lazy" /> : null}
+                        <span className="g-dl-check" data-checked={checked}>
+                          {checked ? <CheckIcon /> : null}
+                        </span>
+                      </div>
+                      <div className="g-dl-foot">
+                        <span className="g-dl-author">
+                          <Avatar name={item.author_name} src={item.author_avatar} size={18} />
+                          <b>{item.author_name}</b>
+                          <em>{item.tag}</em>
+                        </span>
+                        {item.can_delete ? (
+                          <button
+                            type="button"
+                            className="g-dl-del"
+                            onClick={e => {
+                              e.stopPropagation();
+                              void deleteMoment(item.id);
+                            }}
+                          >
+                            <Trash2Icon />删除
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="g-dl-bar">
+              <span>已选 <b>{selectedIds.size}</b> 张</span>
+              <button
+                type="button"
+                className="g-dl-submit"
+                disabled={selectedIds.size === 0 || batchDownloading}
+                onClick={() => void downloadSelected()}
+              >
+                {batchDownloading ? <Spinner size={14} /> : <DownloadIcon />}
+                {batchDownloading ? "正在保存原图…" : selectedIds.size === dlList.length && dlList.length > 0 ? "下载全部原图" : "下载所选原图"}
+              </button>
+            </div>
+          </div>
+        ) : moments.length === 0 ? (
           <Empty
             icon={<CameraIcon />}
             title="照片墙等待第一张瞬间"
             text="从手机相册选择第一张照片上传，它会立刻成为当前相册封面并展示在照片墙上。"
-            action={<button type="button" className="g-btn g-btn-theme g-btn-lg" onClick={() => { if (guardLogin("上传瞬间")) setParams({ upload: "1" }); }}><CameraIcon />上传第一张照片</button>}
+            action={<button type="button" className="g-btn g-btn-theme g-btn-lg" onClick={() => { if (guardLogin("上传照片")) setParams({ upload: "1" }); }}><CameraIcon />上传第一张照片</button>}
           />
         ) : view === "gallery" || room.mode === "gentle" ? (
           <>
-            <div style={{ marginBottom: 20 }}>
+            <div className="g-en-only" style={{ marginBottom: 20 }}>
               <CuratorAwardBox note={room.ai_curator_note} generating={generatingAward} onGenerate={() => void generateAward()} mode={room.mode} count={moments.length} />
             </div>
             <Gallery
@@ -528,79 +685,72 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
               revealed={room.revealed}
               remaining={data.me.remaining}
               actions={actions}
-              onUpload={tag === "all" ? () => { if (guardLogin("上传瞬间")) setParams({ upload: "1", m: null }); } : undefined}
+              onUpload={tag === "all" ? () => { if (guardLogin("上传照片")) setParams({ upload: "1", m: null }); } : undefined}
             />
           </>
         ) : (
           <Leaderboard
-            moments={moments} mode={room.mode} revealed={room.revealed}
+            moments={moments} mode={room.mode} revealed={room.revealed} roomTitle={room.title}
             curatorNote={room.ai_curator_note} generatingAward={generatingAward} onGenerateAward={() => void generateAward()}
+            onRefresh={() => { void load(); toast.success("已同步最新票数"); }}
             onOpen={actions.onOpen}
           />
         )}
 
-        <Colophon
-          note={`${room.is_creator ? "你是本间实时相册的主理人。" : `本间相册由 ${room.creator_name} 发起共创。`}支持手机扫码进房、选图批量保存原图，桌面端或投影仪可一键开启 16:9 现场大屏轮播放榜。`}
-        />
+        <div className="g-en-only">
+          <Colophon
+            note={`${room.is_creator ? "你是本间展厅的策展创办者。" : `本间展厅由 ${room.creator_name} 策展创办。`}所有作品、AI 视觉注脚、选票与走心短评均实时同步，支持右上角一键开启 16:9 现场流光展映。`}
+          />
+        </div>
       </div>
 
-      {/* Floating Bottom Bar: Multi-Select Original Download Bar OR Mobile Voting & Upload Dock */}
-      {selecting ? (
-        <nav className="g-batch-bar" aria-label="批量保存原图工具栏">
-          <button
-            type="button"
-            className="g-btn g-btn-sm g-btn-quiet"
-            onClick={() => {
-              if (selectedIds.size === filtered.length) setSelectedIds(new Set());
-              else setSelectedIds(new Set(filtered.map(m => m.id)));
-            }}
-          >
-            {selectedIds.size === filtered.length ? "取消全选" : `全选 (${filtered.length})`}
-          </button>
-          <span className="g-batch-count">已选 <b>{selectedIds.size}</b> 张</span>
-          <button
-            type="button"
-            className="g-btn g-btn-sm g-btn-ghost"
-            onClick={() => { setSelecting(false); setSelectedIds(new Set()); }}
-          >
-            <XIcon />取消
-          </button>
-          <button
-            type="button"
-            className="g-btn g-btn-sm g-btn-primary"
-            disabled={selectedIds.size === 0 || batchDownloading}
-            onClick={() => void downloadSelected()}
-          >
-            {batchDownloading ? <Spinner size={13} /> : <DownloadIcon />}
-            {batchDownloading ? "正在保存…" : "保存所选原图"}
-          </button>
-        </nav>
-      ) : (
-        <nav className="g-mobile-dock" aria-label="展厅快捷操作栏">
-          <button type="button" className="g-dock-pill" onClick={() => setParams({ qr: "1", m: null })}>
-            <QrCodeIcon /><span>进房码</span>
-          </button>
+      {/* Circular Floating Upload Photo FAB on Mobile Photo Wall (Faithful to Mockup #4!) */}
+      {view === "gallery" ? (
+        <button
+          type="button"
+          className="g-mfab-upload"
+          onClick={() => { if (guardLogin("上传照片")) setParams({ upload: "1", m: null }); }}
+          aria-label="上传照片"
+        >
+          <ImageIcon />
+          <span>上传照片</span>
+        </button>
+      ) : null}
 
-          {room.mode !== "gentle" ? (
-            <span className="g-dock-ballot" title="每位登录创作者在本展厅拥有 5 张稀缺选票">
-              <TicketIcon />
-              <span>{account ? `余 ${data.me.remaining}/5 票` : "每人 5 票"}</span>
-            </span>
-          ) : (
-            <button type="button" className="g-dock-pill" onClick={() => setParams({ poster: "1", m: null })}>
-              <ImageIcon /><span>海报</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            className="g-dock-upload"
-            onClick={() => { if (guardLogin("上传瞬间")) setParams({ upload: "1", m: null }); }}
-          >
-            <CameraIcon /><span>上传照片</span>
-          </button>
-        </nav>
-      )}
+      {/* Unified Mobile Fixed 5-Tab Bottom Bar (首页 | 活动 | +创建 | 下载 | 我的 — Matches Mockups #3, #4, #5) */}
+      <nav className="g-plaza-tabbar" aria-label="手机底部导航">
+        <button type="button" className="g-ptab" onClick={() => navigate("/")}>
+          <HomeIcon /><span>首页</span>
+        </button>
+        <button type="button" className="g-ptab" data-active={view === "gallery" || view === "rank"} onClick={() => setView("gallery")}>
+          <ImageIcon /><span>活动</span>
+        </button>
+        <button
+          type="button"
+          className="g-ptab g-ptab-create"
+          onClick={() => { if (guardLogin("上传照片")) setParams({ upload: "1", m: null }); }}
+          aria-label="上传照片到当前活动"
+        >
+          <span className="g-ptab-plus"><PlusIcon /></span>
+          <span>传图</span>
+        </button>
+        <button
+          type="button"
+          className="g-ptab"
+          data-active={view === "download"}
+          onClick={() => {
+            if (view !== "download" && selectedIds.size === 0 && moments.length > 0) {
+              setSelectedIds(new Set(moments.map(m => m.id)));
+            }
+            setView("download");
+          }}
+        >
+          <DownloadIcon /><span>下载</span>
+        </button>
+        <button type="button" className="g-ptab" onClick={() => setParams({ account: "1" })}>
+          <UserIcon /><span>{account ? "我的" : "登录"}</span>
+        </button>
+      </nav>
 
       {uploadOpen && account ? (
         <Upload
@@ -625,7 +775,11 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
       ) : null}
 
       {qrOpen ? (
-        <QrDialog room={room} onClose={() => setParams({ qr: null })} />
+        <QrDialog
+          room={room}
+          onClose={() => setParams({ qr: null })}
+          onOpenPoster={() => setParams({ qr: null, poster: "1" })}
+        />
       ) : null}
 
       {lightboxIndex >= 0 ? (

@@ -2265,11 +2265,20 @@
 }
 
 /* ==========================================================================
-   12. Mobile Pocket Monograph & Real-Time Album UX (Wu Yueqi Mobile Insights)
+   12. Mobile Warm Champagne Album System (Faithful to Wu Yueqi's 5 HD Mockups)
    ========================================================================== */
 
-/* Desktop vs Mobile Bilingual Switch (100% Chinese on Mobile) */
-.g-cn-mobile { display: none; }
+/* Desktop defaults: hide mobile-only shells so desktop Monograph Edition stays 100% pure */
+.g-cn-mobile,
+.g-mhome-hero,
+.g-mroom-top,
+.g-shot-mobile-pills,
+.g-mrank-head,
+.g-mrank-cards,
+.g-mfab-upload,
+.g-plaza-tabbar {
+  display: none;
+}
 
 .g-toolbar-controls {
   display: flex;
@@ -2278,18 +2287,7 @@
   flex: none;
 }
 
-.g-shot-story-inline {
-  display: none;
-  margin: 0;
-  font-size: 13.2px;
-  line-height: 1.62;
-  color: var(--site-fg);
-}
-
-/* QR Code Sheet & Header Trigger */
-.g-qr-trigger {
-  margin-left: auto;
-}
+/* QR Code Sheet */
 .g-qr-sheet {
   display: flex;
   flex-direction: column;
@@ -2317,80 +2315,7 @@
   color: var(--site-muted);
 }
 
-/* Multi-Select Original Photo Save Mode */
-.g-shot-check {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 4;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: rgba(14, 12, 10, 0.45);
-  border: 1.5px solid rgba(255, 255, 255, 0.88);
-  color: #ffffff;
-  backdrop-filter: blur(6px);
-  transition: background-color 160ms var(--ease-out), transform 160ms var(--ease-out);
-}
-.g-shot-check svg { width: 14px; height: 14px; }
-.g-shot-check[data-checked="true"] {
-  background: var(--site-fg);
-  color: var(--site-bg);
-  border-color: var(--site-fg);
-  transform: scale(1.06);
-}
-.g-shot-selected .g-shot-media {
-  box-shadow: 0 0 0 2px var(--site-fg);
-}
-
-.g-batch-bar {
-  position: fixed;
-  left: 50%;
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  z-index: 65;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px 8px 12px;
-  border-radius: 99px;
-  background: color-mix(in oklab, var(--site-surface) 92%, transparent);
-  backdrop-filter: saturate(1.6) blur(18px);
-  -webkit-backdrop-filter: saturate(1.6) blur(18px);
-  border: 1px solid color-mix(in oklab, var(--site-fg) 16%, var(--site-border));
-  box-shadow: 0 16px 38px -12px rgba(12, 11, 9, 0.3);
-  white-space: nowrap;
-}
-.g-batch-count {
-  font-size: 12.6px;
-  color: var(--ink-soft);
-  font-variant-numeric: tabular-nums;
-}
-.g-batch-count b {
-  color: var(--site-fg);
-  font-weight: 700;
-}
-
-/* Touch devices have no hover: surface photographer story inline & show subtle gallery lens badge */
-@media (hover: none) {
-  .g-shot-plate .g-shot-overlay { display: none; }
-  .g-shot-story-inline {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .g-lead .g-lead-cursor {
-    opacity: 0.92;
-    transform: none;
-    padding: 5px 11px;
-    font-size: 11px;
-  }
-}
-
-/* Refined Voting Ballot Pill on Wall Cards */
+/* Refined Voting Ballot Pill on Desktop Wall Cards */
 .g-act-vote {
   border-color: color-mix(in oklab, var(--site-fg) 20%, var(--site-border));
   background: var(--paper);
@@ -2402,32 +2327,29 @@
 }
 
 /* Curated "Next Plate" Open-Call Frame when a Room has only 1–3 Works */
-.g-shot.g-shot-invite {
-  cursor: pointer;
-}
+.g-shot.g-shot-invite { cursor: pointer; }
 .g-shot-invite-canvas {
   aspect-ratio: 4 / 3;
-  min-height: 220px;
-  padding: 20px 16px;
-  border-radius: 6px;
-  border: 1px dashed color-mix(in oklab, var(--site-fg) 22%, var(--site-border));
-  background:
-    linear-gradient(180deg, color-mix(in oklab, var(--paper) 75%, var(--site-surface)), var(--site-surface));
+  min-height: 200px;
+  padding: 18px 14px;
+  border-radius: 10px;
+  border: 1px dashed color-mix(in oklab, var(--site-fg) 20%, var(--site-border));
+  background: linear-gradient(180deg, color-mix(in oklab, var(--paper) 70%, var(--site-surface)), var(--site-surface));
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 8px;
-  transition: border-color 200ms var(--ease-out), background-color 200ms var(--ease-out), transform 200ms var(--ease-out);
+  gap: 7px;
+  transition: border-color 200ms var(--ease-out), transform 200ms var(--ease-out);
 }
 .g-shot-invite:hover .g-shot-invite-canvas {
   border-color: var(--site-fg);
   transform: translateY(-2px);
 }
 .g-shot-invite-icon {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -2435,28 +2357,222 @@
   border: 1px solid var(--site-border);
   color: var(--site-fg);
 }
-.g-shot-invite-icon svg { width: 17px; height: 17px; }
+.g-shot-invite-icon svg { width: 16px; height: 16px; }
 .g-shot-invite-canvas b {
   font-family: var(--font-display);
-  font-size: 16.5px;
+  font-size: 15.5px;
   font-weight: 600;
   color: var(--site-fg);
 }
 .g-shot-invite-canvas p {
   margin: 0 0 2px;
-  font-size: 12px;
-  line-height: 1.55;
+  font-size: 11.8px;
+  line-height: 1.5;
   color: var(--site-muted);
-  max-width: 26ch;
+  max-width: 22ch;
 }
 
-/* Mobile-Only Navigation Components (hidden on desktop) */
-.g-mobile-nav-grid,
-.g-plaza-tabbar,
-.g-mobile-room-tabs,
-.g-mobile-dock {
-  display: none;
+/* Album Management & Batch Original Download Page (Works on both Desktop & Mobile — Mockup #2) */
+.g-dl-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 84px;
 }
+.g-dl-headbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.g-dl-headbar b {
+  font-size: 16px;
+  font-weight: 700;
+}
+.g-dl-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.g-dl-statcard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--site-surface);
+  border: 1px solid var(--site-border);
+  box-shadow: var(--shadow-soft);
+}
+.g-dl-statcard span {
+  display: block;
+  font-size: 12.6px;
+  color: var(--site-muted);
+  margin-bottom: 4px;
+}
+.g-dl-statcard b {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.g-dl-statcard svg {
+  width: 34px;
+  height: 34px;
+  color: #cbb084;
+  stroke-width: 1.6;
+  flex: none;
+}
+.g-dl-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.g-dl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.g-dl-card {
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--site-surface);
+  border: 1.5px solid var(--site-border);
+  cursor: pointer;
+  transition: border-color 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+.g-dl-card[data-checked="true"] {
+  border-color: #cda972;
+}
+.g-dl-media {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: var(--paper);
+  overflow: hidden;
+}
+.g-dl-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.g-dl-check,
+.g-shot-check {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  z-index: 3;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  color: transparent;
+  backdrop-filter: blur(4px);
+}
+.g-dl-check svg,
+.g-shot-check svg { width: 13px; height: 13px; }
+.g-dl-check[data-checked="true"],
+.g-shot-check[data-checked="true"] {
+  background: #d8b989;
+  border-color: #ffffff;
+  color: #ffffff;
+}
+.g-dl-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+}
+.g-dl-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+}
+.g-dl-author b {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 72px;
+}
+.g-dl-author em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--site-muted);
+  background: var(--paper);
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.g-dl-del {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #c96055;
+  font: inherit;
+  font-size: 11.4px;
+  cursor: pointer;
+  flex: none;
+}
+.g-dl-del svg { width: 12px; height: 12px; }
+.g-dl-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 62;
+  width: min(560px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px 10px 18px;
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--site-surface) 95%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--site-border);
+  box-shadow: 0 14px 36px -12px rgba(28, 20, 12, 0.22);
+}
+.g-dl-bar span {
+  font-size: 14px;
+  color: var(--site-fg);
+  font-variant-numeric: tabular-nums;
+}
+.g-dl-bar b { font-weight: 700; }
+.g-dl-submit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 20px;
+  border-radius: 99px;
+  border: 0;
+  background: linear-gradient(135deg, #e5cca1, #cfa96e);
+  color: #2f2314;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 650;
+  cursor: pointer;
+  box-shadow: 0 6px 18px -6px rgba(196, 154, 90, 0.55);
+}
+.g-dl-submit:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.g-dl-submit svg { width: 15px; height: 15px; }
 
 /* Mobile Darkroom Lightbox Refinements (<= 860px) */
 @media (max-width: 860px) {
@@ -2479,132 +2595,167 @@
   }
 }
 
-/* Pocket Monograph & Real-Time Album Mobile System (<= 760px) */
+/* ==========================================================================
+   Mobile Warm Champagne-Ivory Experience (<= 760px) — 1:1 to 5 HD Mockups
+   ========================================================================== */
 @media (max-width: 760px) {
+  :root {
+    --champagne: #dfc69c;
+    --champagne-deep: #b89154;
+    --champagne-soft: #f5efe4;
+    --champagne-ink: #2c2319;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --site-bg: #faf7f2;
+      --paper: #f3ede3;
+      --site-border: rgba(96, 74, 46, 0.11);
+    }
+  }
+
   .g-hide-mobile,
-  .g-en-only {
+  .g-en-only,
+  .g-desktop-plaza {
     display: none !important;
   }
-  .g-cn-mobile {
-    display: inline;
+  .g-cn-mobile { display: inline; }
+  .g-wrap { padding-inline: 14px; }
+
+  /* Clean Minimal Mobile Top Bar */
+  .g-nav {
+    background: color-mix(in oklab, var(--site-bg) 92%, transparent);
+    border-bottom: 1px solid var(--site-border);
   }
+  .g-nav-actions .g-btn-quiet { display: none; }
 
-  .g-wrap { padding-inline: 15px; }
-
-  /* 1. Plaza Editorial Header & 2x2 Large Quick-Navigation Cards */
+  /* 1. Mobile Home (Mockup #3 Annotated + Mockup #1 Project Records) */
   .g-plaza {
     padding-top: 12px;
-    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+    padding-bottom: calc(82px + env(safe-area-inset-bottom));
   }
   .g-editorial-header {
-    gap: 14px;
-    padding-bottom: 14px;
+    padding-bottom: 0;
   }
-  .g-editorial-ruler {
-    padding-bottom: 8px;
-  }
-  .g-masthead {
-    gap: 14px;
-  }
-  .g-masthead-title h1 {
-    font-size: clamp(30px, 8.4vw, 38px);
-    line-height: 1.13;
-    letter-spacing: -0.03em;
-    margin-bottom: 8px;
-  }
-  .g-masthead-sub {
-    display: block;
-    margin-top: 2px;
-  }
-  .g-masthead-title p {
-    font-size: 13.2px;
-    line-height: 1.62;
-  }
-  .g-ledger {
-    padding-top: 10px;
-  }
-  .g-ledger-item b {
-    font-size: 25px;
-    margin: 2px 0 1px;
-  }
-  .g-ledger-item em {
-    font-size: 11px;
-  }
-
-  /* 2x2 Large Quick-Navigation Bento Grid */
-  .g-mobile-nav-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 9px;
-    margin-top: 2px;
-  }
-  .g-mnav-card {
+  .g-mhome-hero {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    gap: 12px;
+  }
+  .g-mhome-title h1 {
+    margin: 2px 0 4px;
+    font-size: 27px;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    color: var(--site-fg);
+  }
+  .g-mhome-title p {
+    margin: 0 0 2px;
+    font-size: 13.5px;
+    color: var(--site-muted);
+  }
+
+  /* Row 1: Two Tall Primary Cards — 当前活动 (Left) + 排行榜 (Right) */
+  .g-mhome-primary-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+  }
+  .g-mcard-big {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
     text-align: left;
-    gap: 4px;
-    padding: 12px 13px;
-    border-radius: 12px;
+    gap: 10px;
+    min-height: 168px;
+    padding: 14px 13px 13px;
+    border-radius: 16px;
     border: 1px solid var(--site-border);
     background: var(--site-surface);
     color: var(--site-fg);
     font: inherit;
     cursor: pointer;
-    box-shadow: var(--shadow-soft);
-    transition: transform 160ms var(--ease-out), border-color 160ms var(--ease-out);
+    box-shadow: 0 6px 20px -12px rgba(68, 48, 24, 0.12);
+    transition: transform 160ms var(--ease-out);
   }
-  .g-mnav-card:active {
+  .g-mcard-big:active,
+  .g-mcard-slim:active,
+  .g-mrecord-item:active {
     transform: scale(0.985);
   }
-  .g-mnav-primary {
-    background: linear-gradient(145deg, var(--site-surface), var(--paper));
-    border-color: color-mix(in oklab, var(--site-fg) 18%, var(--site-border));
-  }
-  .g-mnav-top {
+  .g-mcard-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 6px;
     width: 100%;
-    margin-bottom: 3px;
   }
-  .g-mnav-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
-    display: grid;
-    place-items: center;
-    background: var(--paper);
-    color: var(--site-fg);
-    border: 1px solid var(--site-border);
+  .g-mcard-head b {
+    font-size: 16px;
+    font-weight: 750;
   }
-  .g-mnav-primary .g-mnav-icon {
-    background: var(--site-fg);
-    color: var(--site-bg);
-    border-color: transparent;
-  }
-  .g-mnav-icon svg { width: 16px; height: 16px; }
-  .g-mnav-badge {
+  .g-mpill-live,
+  .g-mpill-sync {
     font-style: normal;
     font-size: 10.5px;
     font-weight: 600;
-    padding: 2px 7px;
+    padding: 3px 8px;
     border-radius: 99px;
-    background: color-mix(in oklab, var(--success) 14%, var(--site-surface));
-    color: var(--success);
+    background: var(--champagne-soft);
+    color: #8a6b3b;
+    white-space: nowrap;
   }
-  .g-mnav-arrow {
-    width: 15px;
-    height: 15px;
-    color: var(--site-muted);
+  @media (prefers-color-scheme: dark) {
+    .g-mpill-live, .g-mpill-sync {
+      background: rgba(223, 198, 156, 0.16);
+      color: #e5cca1;
+    }
   }
-  .g-mnav-card b {
-    font-size: 14px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
+  .g-mcard-art {
+    width: 100%;
+    height: 78px;
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--paper);
   }
-  .g-mnav-card span {
-    font-size: 11.4px;
+  .g-mcard-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .g-mcard-illus svg {
+    width: 38px;
+    height: 38px;
+    color: #cbb084;
+    stroke-width: 1.5;
+  }
+  .g-mcard-trophy-art {
+    background: linear-gradient(145deg, var(--paper), var(--site-surface));
+    gap: 12px;
+  }
+  .g-mtrophy-icon {
+    width: 38px;
+    height: 38px;
+    color: #cfa96e;
+    stroke-width: 1.6;
+  }
+  .g-mbars {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 38px;
+  }
+  .g-mbars i {
+    width: 7px;
+    border-radius: 3px 3px 1px 1px;
+    background: linear-gradient(180deg, #e5cca1, #c79f62);
+    display: block;
+  }
+  .g-mcard-sub {
+    font-size: 12px;
     color: var(--site-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -2612,272 +2763,340 @@
     width: 100%;
   }
 
-  /* 2. Clean 2-Tier Plaza Toolbar */
-  .g-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 10px 0;
-    margin-bottom: 16px;
-    gap: 8px;
-  }
-  .g-toolbar-spacer { display: none; }
-  .g-toolbar-modes {
-    width: 100%;
-    padding-bottom: 2px;
-  }
-  .g-toolbar-controls {
+  /* Row 2: Two Slimmed Secondary Cards — 创建实时相册 + 原图下载 (Shrunk per green circles!) */
+  .g-mhome-secondary-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 7px;
-    width: 100%;
-    align-items: center;
-  }
-  .g-search {
-    min-width: 0;
-    width: 100%;
-    padding: 6px 11px;
-  }
-  .g-select {
-    padding: 7px 25px 7px 10px;
-    font-size: 12.4px !important;
-    background-position: right 8px center;
-  }
-  .g-display-toggle button {
-    padding: 6px 9px;
-  }
-
-  /* 3. Cotton-Paper Framed Lead Exhibition & Cards on Phone */
-  .g-lead {
-    padding: 12px;
-    margin-bottom: 22px;
-    border: 1px solid var(--site-border);
-    border-radius: 12px;
-    background: var(--site-surface);
-    box-shadow: var(--shadow-soft);
-    gap: 12px;
-  }
-  .g-lead-media {
-    aspect-ratio: 4 / 3;
-    border-radius: 8px;
-  }
-  .g-lead-sheet {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 11px;
-    padding-block: 0;
   }
-  .g-lead-kicker {
-    padding-bottom: 8px;
-  }
-  .g-lead-main h2 {
-    font-size: clamp(21px, 6vw, 27px);
-    margin-bottom: 7px;
-  }
-  .g-lead-main p {
-    font-size: 13px;
-    line-height: 1.62;
-    margin-bottom: 10px;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .g-lead-foot {
-    padding-top: 10px;
+  .g-mcard-slim {
+    display: flex;
     align-items: center;
-  }
-  .g-lead-cta {
-    padding: 8px 13px;
-    font-size: 12px;
-  }
-
-  .g-grid {
-    row-gap: 20px;
-  }
-  .g-card.g-card-monograph {
-    padding: 11px;
+    gap: 10px;
+    padding: 11px 12px;
+    border-radius: 14px;
     border: 1px solid var(--site-border);
-    border-radius: 12px;
     background: var(--site-surface);
-    gap: 9px;
+    color: var(--site-fg);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: 0 4px 14px -10px rgba(68, 48, 24, 0.1);
   }
-  .g-private-invite {
-    padding: 15px;
-    border-radius: 12px;
-    border: 1px solid var(--site-border);
-  }
-  .g-private-invite .g-btn {
-    width: 100%;
-  }
-
-  /* Plaza Fixed 5-Tab Bottom Navigation Bar */
-  .g-plaza-tabbar {
-    position: fixed;
-    inset: auto 0 0 0;
-    z-index: 58;
+  .g-mslim-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    flex: none;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    align-items: center;
-    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
-    background: color-mix(in oklab, var(--site-surface) 93%, transparent);
-    backdrop-filter: saturate(1.6) blur(18px);
-    -webkit-backdrop-filter: saturate(1.6) blur(18px);
-    border-top: 1px solid var(--site-border);
+    place-items: center;
+    background: var(--champagne-soft);
+    color: #8a6b3b;
   }
-  .g-ptab {
+  @media (prefers-color-scheme: dark) {
+    .g-mslim-icon {
+      background: rgba(223, 198, 156, 0.15);
+      color: #e5cca1;
+    }
+  }
+  .g-mslim-icon svg { width: 17px; height: 17px; }
+  .g-mslim-text {
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    padding: 3px 2px;
-    border: 0;
-    background: transparent;
+    gap: 2px;
+  }
+  .g-mslim-text b {
+    font-size: 13.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .g-mslim-text span {
+    font-size: 11px;
     color: var(--site-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Project Record Card List (Mockup #1: 项目记录) */
+  .g-mhome-records {
+    margin-top: 2px;
+    padding: 15px 14px;
+    border-radius: 18px;
+    background: var(--site-surface);
+    border: 1px solid color-mix(in oklab, #cfa96e 32%, var(--site-border));
+    box-shadow: 0 8px 24px -14px rgba(68, 48, 24, 0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .g-mrecords-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .g-mrecords-head b {
+    display: block;
+    font-size: 16px;
+    font-weight: 750;
+  }
+  .g-mrecords-head span {
+    display: block;
+    font-size: 11.6px;
+    color: var(--site-muted);
+    margin-top: 2px;
+  }
+  .g-mjoin-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 7px 12px;
+    border-radius: 99px;
+    border: 0;
+    background: linear-gradient(135deg, #ead5b0, #d4b178);
+    color: #2f2314;
     font: inherit;
-    font-size: 10.8px;
-    font-weight: 550;
+    font-size: 11.8px;
+    font-weight: 650;
+    cursor: pointer;
+    flex: none;
+  }
+  .g-mjoin-pill svg { width: 13px; height: 13px; }
+  .g-mrecord-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .g-mrecord-item {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    padding: 9px 11px 9px 9px;
+    border-radius: 12px;
+    border: 1px solid var(--site-border);
+    background: var(--paper);
+    color: var(--site-fg);
+    font: inherit;
+    text-align: left;
     cursor: pointer;
   }
-  .g-ptab svg { width: 18px; height: 18px; }
-  .g-ptab[data-active="true"] {
-    color: var(--site-fg);
+  .g-mrecord-thumb {
+    width: 48px;
+    height: 48px;
+    border-radius: 9px;
+    overflow: hidden;
+    flex: none;
+    background: var(--site-surface);
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--site-border);
+  }
+  .g-mrecord-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .g-mrecord-thumb i {
+    font-style: normal;
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 600;
+    color: #9e7e4c;
+  }
+  .g-mrecord-info {
+    min-width: 0;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .g-mrecord-info b {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 14.2px;
     font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .g-ptab-create {
-    color: var(--site-fg);
-    font-weight: 650;
+  .g-mrecord-info em {
+    font-style: normal;
+    font-size: 11.6px;
+    color: var(--site-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .g-ptab-plus {
+  .g-mrecord-go {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    flex: none;
+    display: grid;
+    place-items: center;
+    background: var(--site-surface);
+    border: 1px solid color-mix(in oklab, #cfa96e 40%, var(--site-border));
+    color: #9e7e4c;
+  }
+  .g-mrecord-go svg { width: 14px; height: 14px; }
+  .g-mrecord-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 18px 12px;
+    border-radius: 12px;
+    border: 1px dashed var(--site-border);
+    background: var(--paper);
+    color: var(--site-muted);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .g-mrecord-empty svg { width: 15px; height: 15px; }
+
+  /* 2. Mobile Room Floating Header Card + Champagne 2-Tab Bar (Mockup #4!) */
+  .g-mroom-top {
+    display: block;
+    padding-top: 10px;
+  }
+  .g-mroom-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) 46px;
+    align-items: center;
+    gap: 8px;
+    padding: 13px 12px;
+    border-radius: 16px;
+    background: var(--site-surface);
+    border: 1px solid var(--site-border);
+    box-shadow: 0 8px 24px -14px rgba(68, 48, 24, 0.14);
+  }
+  .g-mroom-back {
     width: 34px;
     height: 34px;
     border-radius: 50%;
+    border: 1px solid var(--site-border);
+    background: var(--paper);
+    color: var(--site-fg);
     display: grid;
     place-items: center;
-    background: var(--site-fg);
-    color: var(--site-bg);
-    margin-bottom: 1px;
-    box-shadow: 0 4px 12px -4px rgba(12, 11, 9, 0.35);
+    cursor: pointer;
+    padding: 0;
   }
-  .g-ptab-plus svg { width: 17px; height: 17px; }
-
-  /* 4. Room Header + QR Button + Prominent 2-Tab Switcher ("照片墙 | 实时排行榜") */
-  .g-room-masthead .g-hero-in {
-    padding-block: 13px 13px;
+  .g-mroom-back svg { width: 16px; height: 16px; }
+  .g-mroom-center {
+    text-align: center;
+    min-width: 0;
   }
-  .g-hero-top {
-    margin-bottom: 9px;
-    gap: 7px;
-  }
-  .g-hero-back {
-    padding: 6px 11px;
-    font-size: 12px;
-  }
-  .g-hero-kicker {
-    font-size: 11.4px;
+  .g-mroom-center h1 {
+    margin: 0 0 3px;
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.22;
+    color: var(--site-fg);
+    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .g-mroom-center span {
+    display: block;
+    font-size: 11.8px;
+    color: var(--site-muted);
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
-    max-width: 48vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .g-qr-trigger {
-    padding: 6px 10px;
-    font-size: 11.8px;
-    border-radius: 99px;
-  }
-  .g-hero-grid {
-    gap: 10px;
-  }
-  .g-room-statement h1 {
-    font-size: clamp(23px, 6.6vw, 30px);
-    line-height: 1.16;
-    margin-bottom: 5px;
-  }
-  .g-hero-tagline {
-    font-size: 13px;
-    line-height: 1.58;
-    margin-bottom: 8px;
-  }
-  .g-hero-meta {
-    font-size: 11.8px;
-    gap: 5px;
-  }
-  .g-hero-rule,
-  .g-room-masthead .g-ballots,
-  .g-room-masthead .g-hero-actions {
-    display: none;
-  }
-  .g-hero-side {
-    width: 100%;
-    gap: 6px;
-  }
-  .g-share {
-    width: 100%;
-    justify-content: flex-start;
-    gap: 6px;
-  }
-  .g-share .g-btn-sm {
-    background: var(--paper);
-    border-color: var(--site-border);
-    color: var(--ink-soft);
-    padding: 5px 10px;
-    font-size: 11.8px;
-  }
-
-  /* Prominent 2-Tab Pill Switcher (Photo Wall vs Leaderboard) */
-  .g-mobile-room-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px;
-    padding: 4px;
-    margin-top: 12px;
-    border-radius: 11px;
-    background: var(--paper);
-    border: 1px solid var(--site-border);
-  }
-  .g-mobile-room-tabs button {
-    display: inline-flex;
+  .g-mroom-qr {
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 8px 10px;
-    border-radius: 8px;
+    gap: 3px;
+    padding: 0;
     border: 0;
     background: transparent;
-    color: var(--site-muted);
-    font: inherit;
-    font-size: 13px;
-    font-weight: 650;
     cursor: pointer;
-    transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
   }
-  .g-mobile-room-tabs button svg { width: 14px; height: 14px; }
-  .g-mobile-room-tabs button em {
+  .g-mroom-qr em {
     font-style: normal;
-    font-size: 11.5px;
-    opacity: 0.72;
-    font-variant-numeric: tabular-nums;
-  }
-  .g-mobile-room-tabs button[aria-selected="true"] {
-    background: var(--site-surface);
-    color: var(--site-fg);
-    box-shadow: var(--shadow-soft);
+    font-size: 10px;
+    font-weight: 650;
+    padding: 1px 7px;
+    border-radius: 99px;
+    background: linear-gradient(135deg, #ead5b0, #d4b178);
+    color: #2f2314;
   }
 
-  /* Strict single-row sticky tag strip */
+  /* Centered 2-Tab Bar: Champagne Active Pill + Gold Underline */
+  .g-mroom-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    justify-items: center;
+    padding: 12px 12px 6px;
+  }
+  .g-mroom-tabs button {
+    position: relative;
+    border: 0;
+    background: transparent;
+    padding: 0 0 8px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--site-muted);
+    cursor: pointer;
+  }
+  .g-mroom-tabs button span {
+    display: inline-block;
+    padding: 6px 22px;
+    border-radius: 99px;
+    transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+  }
+  .g-mroom-tabs button[aria-selected="true"] {
+    color: #2f2314;
+    font-weight: 700;
+  }
+  .g-mroom-tabs button[aria-selected="true"] span {
+    background: linear-gradient(135deg, #ead5b0, #d6b47c);
+    color: #2f2314;
+  }
+  .g-mroom-tabs button[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 32px;
+    height: 2.5px;
+    border-radius: 99px;
+    background: #cfa96e;
+  }
+
+  /* Subbar Tag Strip */
+  .g-subbar {
+    background: color-mix(in oklab, var(--site-bg) 92%, transparent);
+    border-bottom: 0;
+  }
   .g-subbar-in {
     flex-wrap: nowrap;
-    padding-block: 7px;
+    padding-block: 6px 8px;
   }
-  .g-subbar .g-viewswitch {
-    display: none;
-  }
-  .g-tags {
-    flex: 1 1 auto;
-  }
+  .g-subbar .g-viewswitch { display: none; }
+  .g-tags { flex: 1 1 auto; }
 
-  /* 5. Mobile 2-Column Staggered Photo Wall (Mockup #3 Aesthetic) */
+  /* 3. Pure Photo-First 2-Column Waterfall Wall (1:1 to Mockup #4!) */
   .g-room-body {
-    padding-top: 14px;
-    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    padding-top: 8px;
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
   }
   .g-masonry {
     columns: 2;
@@ -2888,70 +3107,121 @@
     columns: 1;
   }
   .g-shot.g-shot-plate {
-    margin-bottom: 12px;
-    padding: 7px 7px 9px;
-    border-radius: 10px;
-    border: 1px solid var(--site-border);
-    background: var(--site-surface);
+    margin-bottom: 10px;
+    padding: 0;
+    border: 0;
+    background: transparent;
   }
   .g-shot-plate .g-shot-media {
-    border-radius: 7px;
-    box-shadow: none;
+    border-radius: 12px;
+    box-shadow: 0 4px 14px -8px rgba(40, 28, 14, 0.14);
   }
-  .g-shot-plate .g-shot-body {
-    padding: 7px 2px 0;
-    gap: 5px;
-  }
-  .g-shot-placard {
-    padding-bottom: 4px;
-    gap: 5px;
-  }
-  .g-shot-cat {
-    font-size: 10.8px;
-  }
-  .g-shot-place {
-    font-size: 10.5px;
-    max-width: 54%;
-  }
-  .g-shot-story-inline {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    font-size: 12px;
-    line-height: 1.5;
-  }
-  .g-shot-plate .g-shot-ai-caption,
-  .g-shot-plate .g-shot-overlay {
+  .g-shot-plate .g-shot-body,
+  .g-shot-plate .g-shot-overlay,
+  .g-shot-plate .g-shot-cursor {
     display: none;
   }
-  .g-shot-foot {
-    padding-top: 2px;
+  .g-shot-mobile-pills {
+    position: absolute;
+    inset: auto 7px 7px 7px;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 5px;
-    flex-wrap: wrap;
+    pointer-events: none;
   }
-  .g-shot-author {
+  .g-mpill-author {
+    display: inline-flex;
+    align-items: center;
     gap: 5px;
-    max-width: 100%;
+    max-width: 58%;
+    padding: 3px 8px 3px 4px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.9);
+    color: #221c16;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   }
-  .g-shot-author b {
-    font-size: 11.5px;
-    max-width: 68px;
+  .g-mpill-author b {
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .g-shot-actions {
-    gap: 4px;
-    margin-left: auto;
-  }
-  .g-act {
-    min-height: 27px;
+  .g-mpill-vote {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
     padding: 4px 8px;
     border-radius: 99px;
-    font-size: 11.2px;
-    gap: 3px;
+    border: 0;
+    background: rgba(255, 255, 255, 0.9);
+    color: #4a3f34;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   }
-  .g-act svg { width: 12px; height: 12px; }
+  .g-mpill-vote svg {
+    width: 11.5px;
+    height: 11.5px;
+    color: #9e8a72;
+  }
+  .g-mpill-vote[data-on="true"] {
+    background: #d9434e;
+    color: #ffffff;
+  }
+  .g-mpill-vote[data-on="true"] svg {
+    color: #ffffff;
+  }
 
-  /* 6. Top-3 Hero Trio Leaderboard on Mobile (#1 Large Top + #2 & #3 Small Pair) */
+  /* 4. Real-Time Leaderboard: Header + 1-Big-2-Small Top 3 + Medal Ribbon Cards (Mockup #5!) */
+  .g-mrank-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: var(--site-surface);
+    border: 1px solid var(--site-border);
+    box-shadow: var(--shadow-soft);
+  }
+  .g-mrank-head h3 {
+    margin: 0 0 3px;
+    font-size: 18px;
+    font-weight: 750;
+  }
+  .g-mrank-head span {
+    font-size: 11.8px;
+    color: var(--site-muted);
+  }
+  .g-mrank-refresh {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 11px;
+    border-radius: 99px;
+    border: 1px solid var(--site-border);
+    background: var(--paper);
+    color: var(--ink-soft);
+    font: inherit;
+    font-size: 11.8px;
+    font-weight: 600;
+    cursor: pointer;
+    flex: none;
+  }
+  .g-mrank-refresh svg { width: 13px; height: 13px; color: #b89154; }
+
+  /* Top-3 Hero Trio Preview (#1 Large Top + #2 & #3 Small Pair) */
   .g-podium[data-layout="hero-trio"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
@@ -2961,92 +3231,225 @@
     order: 1;
   }
   .g-podium[data-layout="hero-trio"] .g-podium-item[data-medal="1"] .g-podium-media {
-    aspect-ratio: 16 / 10;
+    aspect-ratio: 16 / 9.5;
   }
-  .g-podium[data-layout="hero-trio"] .g-podium-item[data-medal="2"] {
-    order: 2;
-  }
-  .g-podium[data-layout="hero-trio"] .g-podium-item[data-medal="3"] {
-    order: 3;
-  }
-  .g-podium[data-layout="hero-trio"] .g-podium-item[data-medal="2"] .g-podium-body p,
-  .g-podium[data-layout="hero-trio"] .g-podium-item[data-medal="3"] .g-podium-body p {
-    -webkit-line-clamp: 1;
-  }
+  .g-podium[data-layout="hero-trio"] .g-podium-item[data-medal="2"] { order: 2; }
+  .g-podium[data-layout="hero-trio"] .g-podium-item[data-medal="3"] { order: 3; }
+  .g-podium-body { padding: 9px 11px; }
 
-  /* 7. Floating Frosted-Paper Thumb-Zone Dock & Batch Bar */
-  .g-batch-bar {
-    left: 12px;
-    right: 12px;
-    transform: none;
-    justify-content: space-between;
-  }
-  .g-mobile-dock {
-    position: fixed;
-    inset: auto 12px calc(10px + env(safe-area-inset-bottom)) 12px;
-    z-index: 55;
+  /* Full Medal-Ribbon Horizontal Cards (#1 Gold Bordered, #2 Silver, #3 Bronze, #4+ Clean) */
+  .g-mrank-cards {
     display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 6px 6px 8px;
-    border-radius: 99px;
-    background: color-mix(in oklab, var(--site-surface) 92%, transparent);
-    backdrop-filter: saturate(1.6) blur(18px);
-    -webkit-backdrop-filter: saturate(1.6) blur(18px);
-    border: 1px solid color-mix(in oklab, var(--site-fg) 14%, var(--site-border));
-    box-shadow: 0 12px 32px -8px rgba(12, 11, 9, 0.24), 0 2px 6px rgba(12, 11, 9, 0.08);
+    flex-direction: column;
+    gap: 9px;
   }
-  .g-dock-pill {
-    display: inline-flex;
+  .g-mrank-row {
+    display: grid;
+    grid-template-columns: 32px 56px minmax(0, 1fr) auto;
     align-items: center;
-    gap: 5px;
-    font: inherit;
-    font-size: 12.4px;
-    font-weight: 600;
-    padding: 8px 13px;
-    border-radius: 99px;
+    gap: 11px;
+    padding: 10px 14px 10px 11px;
+    border-radius: 14px;
     border: 1px solid var(--site-border);
-    background: var(--paper);
-    color: var(--ink-soft);
+    background: var(--site-surface);
+    color: var(--site-fg);
+    font: inherit;
+    text-align: left;
     cursor: pointer;
-    flex: none;
+    box-shadow: 0 4px 14px -10px rgba(68, 48, 24, 0.1);
   }
-  .g-dock-pill svg { width: 14px; height: 14px; }
-  .g-dock-ballot {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 11.8px;
-    font-weight: 600;
-    color: var(--ink-soft);
+  .g-mrank-row[data-medal="1"] {
+    padding-block: 13px;
+    border: 1.5px solid #dab980;
+    grid-template-columns: 34px 66px minmax(0, 1fr) auto;
+  }
+  .g-mrank-badge {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 700;
+    color: #9e8b70;
+  }
+  .g-mrank-badge[data-medal="1"] {
+    background: linear-gradient(145deg, #f5dca4, #cfa349);
+    color: #422c06;
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.65);
+  }
+  .g-mrank-badge[data-medal="2"] {
+    background: linear-gradient(145deg, #eceff2, #adb5bd);
+    color: #252b31;
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.65);
+  }
+  .g-mrank-badge[data-medal="3"] {
+    background: linear-gradient(145deg, #ecc5a4, #ba7e4d);
+    color: #381e09;
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.6);
+  }
+  .g-mrank-thumb {
+    width: 56px;
+    height: 56px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--paper);
+  }
+  .g-mrank-row[data-medal="1"] .g-mrank-thumb {
+    width: 66px;
+    height: 66px;
+  }
+  .g-mrank-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .g-mrank-info {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .g-mrank-info b {
+    font-size: 14.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .g-mrank-info em {
+    font-style: normal;
+    font-size: 11.4px;
+    color: var(--site-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .g-mrank-bar {
+    height: 5px;
+    border-radius: 99px;
+    background: var(--paper);
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .g-mrank-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #e5cca1, #cfa349);
+  }
+  .g-mrank-score {
+    text-align: right;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .g-dock-ballot svg {
-    width: 13.5px;
-    height: 13.5px;
-    color: var(--deep, var(--site-fg));
-    flex: none;
+  .g-mrank-score b {
+    font-family: var(--font-display);
+    font-size: 19px;
+    font-weight: 750;
   }
-  .g-dock-upload {
-    margin-left: auto;
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font: inherit;
-    font-size: 13px;
-    font-weight: 650;
-    padding: 10px 16px;
-    border-radius: 99px;
+  .g-mrank-row[data-medal="1"] .g-mrank-score b { font-size: 25px; }
+  .g-mrank-row[data-medal="2"] .g-mrank-score b,
+  .g-mrank-row[data-medal="3"] .g-mrank-score b { font-size: 22px; }
+  .g-mrank-score small {
+    font-size: 11.5px;
+    color: var(--site-muted);
+    margin-left: 2px;
+  }
+
+  /* 5. Mobile Batch Download Grid & Bar Adjustments (Mockup #2!) */
+  .g-dl-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .g-dl-bar {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    transform: none;
+    bottom: calc(66px + env(safe-area-inset-bottom));
+  }
+
+  /* 6. Circular Floating Upload Photo FAB (Mockup #4 Bottom-Right!) */
+  .g-mfab-upload {
+    position: fixed;
+    right: 16px;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    z-index: 56;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
     border: 0;
-    background: var(--site-fg);
-    color: var(--site-bg);
+    background: linear-gradient(145deg, #df413a, #c72c25);
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 0;
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 650;
     cursor: pointer;
-    box-shadow: 0 4px 12px -4px rgba(12, 11, 9, 0.35);
+    box-shadow: 0 10px 26px -6px rgba(199, 44, 37, 0.58);
+    transition: transform 160ms var(--ease-out);
   }
-  .g-dock-upload svg { width: 15px; height: 15px; }
-  .g-dock-upload:active { transform: scale(0.97); }
+  .g-mfab-upload svg { width: 21px; height: 21px; }
+  .g-mfab-upload:active { transform: scale(0.94); }
+
+  /* 7. Unified Fixed 5-Tab Bottom Bar (首页 | 活动 | +创建 | 下载 | 我的) */
+  .g-plaza-tabbar {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 58;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    background: color-mix(in oklab, var(--site-surface) 95%, transparent);
+    backdrop-filter: saturate(1.6) blur(18px);
+    -webkit-backdrop-filter: saturate(1.6) blur(18px);
+    border-top: 1px solid var(--site-border);
+  }
+  .g-ptab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 2px;
+    border: 0;
+    background: transparent;
+    color: var(--site-muted);
+    font: inherit;
+    font-size: 10.8px;
+    font-weight: 550;
+    cursor: pointer;
+  }
+  .g-ptab svg { width: 19px; height: 19px; stroke-width: 1.8; }
+  .g-ptab[data-active="true"] {
+    color: #9c7942;
+    font-weight: 700;
+  }
+  .g-ptab-create {
+    color: var(--site-fg);
+    font-weight: 650;
+  }
+  .g-ptab-plus {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(145deg, #ead5b0, #cfa96e);
+    color: #2f2314;
+    margin-bottom: 1px;
+    box-shadow: 0 4px 12px -4px rgba(196, 154, 90, 0.55);
+  }
+  .g-ptab-plus svg { width: 18px; height: 18px; stroke-width: 2.2; }
 }
 
 /* 8. Native Mobile Bottom-Sheet Drawers (<= 640px) */
