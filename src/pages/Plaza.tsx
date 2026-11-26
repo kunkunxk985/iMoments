@@ -12,64 +12,114 @@ import { Colophon } from "@/src/components/Colophon";
 type Sort = "hot" | "new";
 type DisplayMode = "folio" | "index";
 
-function LeadExhibition({ room }: { room: Room }) {
-  const [loaded, setLoaded] = useState(false);
+function LeadExhibition({ rooms }: { rooms: Room[] }) {
+  const [activeIdx, setActiveIdx] = useState(0);
+  const safeIdx = activeIdx < rooms.length ? activeIdx : 0;
+  const room = rooms[safeIdx];
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  if (!room) return null;
+
   const open = () => navigate(`/r/${room.slug}`);
+  const isLoaded = loadedId === room.id || !room.cover_url;
+  const numStr = String(safeIdx + 1).padStart(2, "0");
 
   return (
-    <section
-      className={`g-lead ${themeClass(room.theme)}`}
-      onClick={open}
-      onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } }}
-      tabIndex={0}
-      role="link"
-      aria-label={`进入主展厅：${room.title}`}
-    >
-      <div className="g-lead-media" data-loaded={loaded || !room.cover_url}>
-        {room.cover_url ? (
-          <img src={room.cover_url} alt={`${room.title} 主展封面`} decoding="async" onLoad={() => setLoaded(true)} />
-        ) : (
-          <div className="g-lead-empty"><span>{room.title.slice(0, 1)}</span></div>
-        )}
-        <span className="g-lead-cursor" aria-hidden="true">进入照片墙 <ArrowUpRightIcon /></span>
-      </div>
+    <section className={`g-lead-wrap ${themeClass(room.theme)}`}>
+      {/* Ambient Light Spill (Tracing Art inspired — soft blurred cover aura in Darkroom & Cotton Paper) */}
+      {room.cover_url ? (
+        <div className="g-lead-ambient" aria-hidden="true">
+          <img key={room.id} src={room.cover_url} alt="" />
+        </div>
+      ) : null}
 
-      <div className="g-lead-sheet">
-        <div className="g-lead-kicker">
-          <span className="g-mono-label">
-            <span className="g-en-only">FEATURED EXHIBITION · NO. 01</span>
-            <span className="g-cn-mobile">主推活动 · 01</span>
-          </span>
-          <span className="g-lead-mode">
-            <i className="g-theme-dot" aria-hidden="true" />
-            {MODES[room.mode].name}
-          </span>
+      <div
+        className="g-lead"
+        onClick={open}
+        onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } }}
+        tabIndex={0}
+        role="link"
+        aria-label={`进入主展厅：${room.title}`}
+      >
+        <div className="g-lead-media" data-loaded={isLoaded}>
+          {room.cover_url ? (
+            <img
+              key={room.id}
+              src={room.cover_url}
+              alt={`${room.title} 主展封面`}
+              decoding="async"
+              onLoad={() => setLoadedId(room.id)}
+            />
+          ) : (
+            <div className="g-lead-empty"><span>{room.title.slice(0, 1)}</span></div>
+          )}
+          <span className="g-vf g-vf-tl" aria-hidden="true" />
+          <span className="g-vf g-vf-tr" aria-hidden="true" />
+          <span className="g-vf g-vf-bl" aria-hidden="true" />
+          <span className="g-vf g-vf-br" aria-hidden="true" />
+          <span className="g-lead-cursor" aria-hidden="true">+ VIEW · 步入展厅 <ArrowUpRightIcon /></span>
         </div>
 
-        <div className="g-lead-main">
-          <h2>{room.title}</h2>
-          <p>{room.tagline}</p>
-          <div className="g-lead-tags">
-            {room.tags.map(t => <span key={t} className="g-tag">{t}</span>)}
-          </div>
-        </div>
-
-        <div className="g-lead-foot">
-          <div className="g-lead-meta">
-            <span className="g-card-creator">
-              <Avatar name={room.creator_name} src={room.creator_avatar} size={22} />
-              <b>{room.creator_name}</b>
-              <em className="g-live-mark">进行中</em>
-            </span>
-            <span className="g-lead-count">
-              <b>{String(room.moment_count).padStart(2, "0")}</b> 张照片 · {timeAgo(room.created_at)}
+        <div className="g-lead-sheet">
+          <div className="g-lead-kicker">
+            <span className="g-mono-label">FEATURED EXHIBITION · NO. {numStr}</span>
+            <span className="g-lead-mode">
+              <i className="g-theme-dot" aria-hidden="true" />
+              {MODES[room.mode].name}
             </span>
           </div>
-          <span className="g-lead-cta">
-            进入项目 <ArrowUpRightIcon />
-          </span>
+
+          <div className="g-lead-main" key={room.id}>
+            <h2>{room.title}</h2>
+            <p>{room.tagline}</p>
+            <div className="g-lead-tags">
+              {room.tags.map(t => <span key={t} className="g-tag">{t}</span>)}
+            </div>
+          </div>
+
+          <div className="g-lead-foot">
+            <div className="g-lead-meta">
+              <span className="g-card-creator">
+                <Avatar name={room.creator_name} src={room.creator_avatar} size={22} />
+                <b>{room.creator_name}</b>
+                <em className="g-live-mark">进行中</em>
+              </span>
+              <span className="g-lead-count">
+                <b>{String(room.moment_count).padStart(2, "0")}</b> 幅作品 · {timeAgo(room.created_at)}
+              </span>
+            </div>
+            <span className="g-lead-cta">
+              步入展厅 <ArrowUpRightIcon />
+            </span>
+          </div>
         </div>
       </div>
+
+      {/* Siena Film-Strip Exhibition Switcher */}
+      {rooms.length >= 2 ? (
+        <div className="g-lead-reel" role="tablist" aria-label="主展厅胶片轮播切换">
+          <span className="g-mono-label g-reel-label">EXHIBITION REEL · {String(rooms.length).padStart(2, "0")}</span>
+          <div className="g-reel-frames">
+            {rooms.slice(0, 6).map((item, idx) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={idx === safeIdx}
+                className="g-reel-item"
+                onClick={() => setActiveIdx(idx)}
+              >
+                <span className="g-reel-thumb">
+                  {item.cover_url ? <img src={item.cover_url} alt="" /> : <i>{item.title.slice(0, 1)}</i>}
+                </span>
+                <span className="g-reel-meta">
+                  <em>{String(idx + 1).padStart(2, "0")}A</em>
+                  <b>{item.title}</b>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -426,7 +476,7 @@ export function Plaza({ route, version, account }: { route: Route; version: numb
             <ArchiveIndex rooms={rooms} />
           ) : (
             <>
-              {leadRoom ? <LeadExhibition room={leadRoom} /> : null}
+              {leadRoom ? <LeadExhibition rooms={rooms} /> : null}
               {folioRooms.length ? (
                 <section className="g-folio-section" aria-label="全部展览画册">
                   {leadRoom ? (

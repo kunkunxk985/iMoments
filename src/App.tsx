@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Toaster } from "@/src/components/Toaster";
 import { api, type Account } from "@/src/api";
 import { useRoute, setParams } from "@/src/lib/router";
-import { cachedAccount, clearAccountToken, setCachedAccount } from "@/src/lib/visitor";
+import { cachedAccount, clearAccountToken, setCachedAccount, setStoredAppearance, storedAppearance, type Appearance } from "@/src/lib/visitor";
 import { themeClass, plazaThemeFor, type ThemeId } from "@/src/config/theme";
 import { Nav } from "@/src/components/Nav";
 import { Plaza } from "@/src/pages/Plaza";
@@ -19,8 +19,25 @@ export default function App() {
   const [version, setVersion] = useState(0);
   const [account, setAccount] = useState<Account | null>(() => cachedAccount());
   const [accountStats, setAccountStats] = useState<{ rooms: number; moments: number }>({ rooms: 0, moments: 0 });
+  const [appearance, setAppearance] = useState<Appearance>(() => {
+    const saved = storedAppearance();
+    if (saved) return saved;
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  });
   const onTheme = useCallback((next: ThemeId) => setTheme(next), []);
   const bump = useCallback(() => setVersion(value => value + 1), []);
+
+  useEffect(() => {
+    document.documentElement.dataset.appearance = appearance;
+  }, [appearance]);
+
+  const toggleAppearance = useCallback(() => {
+    setAppearance(curr => {
+      const next: Appearance = curr === "dark" ? "light" : "dark";
+      setStoredAppearance(next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -59,7 +76,7 @@ export default function App() {
   return (
     <div className={`g-shell ${themeClass(route.name === "room" ? theme : plazaTheme)}`}>
       <div className="g-bg" aria-hidden="true" />
-      <Nav route={route} account={account} />
+      <Nav route={route} account={account} appearance={appearance} onToggleAppearance={toggleAppearance} />
       <main className="g-main">
         {route.name === "room" && route.slug
           ? <Room slug={route.slug} route={route} version={version} account={account} onTheme={onTheme} />

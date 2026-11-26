@@ -5,6 +5,7 @@ const NICKNAME = "imoments.nickname.v1";
 const UNLOCKED = "imoments.unlocked.v1";
 const ACCOUNT_TOKEN = "imoments.account.token.v1";
 const ACCOUNT_CACHE = "imoments.account.profile.v1";
+const APPEARANCE = "imoments.appearance.v1";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function read(key: string): string | null {
@@ -94,4 +95,13 @@ export function forgetUnlock(slug: string) {
 }
 export function codeFor(slug: string): string | null {
   return unlockedRooms().find(row => row.slug === slug)?.code ?? null;
+}
+
+export type Appearance = "light" | "dark";
+export function storedAppearance(): Appearance | null {
+  const v = read(APPEARANCE);
+  return v === "dark" || v === "light" ? v : null;
+}
+export function setStoredAppearance(next: Appearance) {
+  write(APPEARANCE, next);
 }

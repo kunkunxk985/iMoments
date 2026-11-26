@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftIcon, CameraIcon, CheckIcon, CheckSquareIcon, CopyIcon, DownloadIcon, EyeIcon, GiftIcon, HomeIcon, ImageIcon, KeyRoundIcon, LayoutGridIcon, LinkIcon, LockIcon, PlusIcon, QrCodeIcon, RefreshCwIcon, Trash2Icon, TrophyIcon, TvIcon, UsersIcon, UserIcon } from "lucide-react";
+import { ArrowLeftIcon, CameraIcon, CheckIcon, CheckSquareIcon, CopyIcon, DownloadIcon, EyeIcon, FilmIcon, GiftIcon, HomeIcon, ImageIcon, KeyRoundIcon, LayoutGridIcon, LinkIcon, LockIcon, PlusIcon, QrCodeIcon, RefreshCwIcon, Trash2Icon, TrophyIcon, TvIcon, UsersIcon, UserIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, message, timeAgo, type Account, type Moment, type RoomView } from "@/src/api";
 import { MODES, THEMES, themeClass, type ThemeId } from "@/src/config/theme";
@@ -9,7 +9,7 @@ import { copyText, shareLink } from "@/src/lib/copy";
 import { sha256Blob } from "@/src/lib/image";
 import { Avatar, Ballots, Empty, ErrorState, Spinner } from "@/src/components/bits";
 import { Colophon } from "@/src/components/Colophon";
-import { Gallery } from "@/src/features/Gallery";
+import { Gallery, type WallLayout } from "@/src/features/Gallery";
 import { CuratorAwardBox, Leaderboard } from "@/src/features/Leaderboard";
 import { Lightbox } from "@/src/features/Lightbox";
 import { Upload } from "@/src/dialogs/Upload";
@@ -28,6 +28,7 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
   const view: RoomTab = rawView === "rank" ? "rank" : rawView === "download" ? "download" : "gallery";
   const setView = (next: RoomTab) => setParams({ view: next === "gallery" ? null : next });
   const [tag, setTag] = useState<string>("all");
+  const [wallLayout, setWallLayout] = useState<WallLayout>("masonry");
   const [dlSort, setDlSort] = useState<"new" | "hot">("new");
   const [pending, setPending] = useState<Set<string>>(new Set());
   const [confirmReveal, setConfirmReveal] = useState(false);
@@ -519,6 +520,14 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
                 </button>
               ))}
             </div>
+            <div className="g-display-toggle g-en-only" role="group" aria-label="桌面展陈模式切换">
+              <button type="button" aria-pressed={wallLayout === "masonry"} onClick={() => setWallLayout("masonry")} title="画廊瀑布流展墙">
+                <LayoutGridIcon /><span>展墙</span>
+              </button>
+              <button type="button" aria-pressed={wallLayout === "strip"} onClick={() => setWallLayout("strip")} title="35mm 胶片卷轴横向翻阅">
+                <FilmIcon /><span>卷轴</span>
+              </button>
+            </div>
             {room.mode !== "gentle" ? (
               <div className="g-viewswitch" role="group" aria-label="视图切换">
                 <button type="button" aria-pressed={true} onClick={() => setView("gallery")}><LayoutGridIcon />照片墙</button>
@@ -685,6 +694,7 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
               revealed={room.revealed}
               remaining={data.me.remaining}
               actions={actions}
+              layout={wallLayout}
               onUpload={tag === "all" ? () => { if (guardLogin("上传照片")) setParams({ upload: "1", m: null }); } : undefined}
             />
           </>

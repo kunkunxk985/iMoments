@@ -3498,3 +3498,582 @@
     margin-bottom: 2px;
   }
 }
+
+/* ==========================================================================
+   13. v7 Desktop Awwwards SOTM Polish (Siena Film-Strip × Tracing Art × Synchrodogs)
+   ========================================================================== */
+
+/* 1. Fix Display Toggle Vertical Text Wrapping Bug ("画册 / 目录" & "展墙 / 卷轴") */
+.g-display-toggle {
+  flex: none;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.g-display-toggle button {
+  white-space: nowrap;
+  flex: none;
+  word-break: keep-all;
+}
+.g-toolbar-controls {
+  flex-shrink: 0;
+}
+
+/* Manual Darkroom / Cotton-Paper Theme Switcher Overrides */
+:root[data-appearance="dark"] .g-bg::after {
+  mix-blend-mode: screen;
+  opacity: 0.036;
+}
+:root[data-appearance="light"] .g-bg::after {
+  mix-blend-mode: multiply;
+  opacity: 0.03;
+}
+:root[data-appearance="dark"] .theme-amber { --deep: #ffb067; }
+:root[data-appearance="dark"] .theme-ginkgo { --deep: #f2cf63; }
+:root[data-appearance="dark"] .theme-geek { --deep: #6fd6e8; }
+:root[data-appearance="dark"] .theme-neon { --deep: #d9a2ff; }
+:root[data-appearance="dark"] .theme-mint { --deep: #7fdcae; }
+:root[data-appearance="dark"] .g-btn-theme { --btn-fg: #111110; }
+:root[data-appearance="light"] .theme-amber { --deep: #b4470a; }
+:root[data-appearance="light"] .theme-ginkgo { --deep: #8a6a05; }
+:root[data-appearance="light"] .theme-geek { --deep: #0a5a78; }
+:root[data-appearance="light"] .theme-neon { --deep: #6b21c8; }
+:root[data-appearance="light"] .theme-mint { --deep: #0b5c42; }
+:root[data-appearance="light"] .g-btn-theme { --btn-fg: #ffffff; }
+.g-theme-switch {
+  padding: 8px 11px;
+  border-radius: 99px;
+}
+
+/* 2. Tracing Art Ambient Light Spill Behind Lead Exhibition */
+.g-lead-wrap {
+  position: relative;
+  margin-bottom: clamp(32px, 4.2vw, 52px);
+  padding-bottom: clamp(24px, 3vw, 36px);
+  border-bottom: 1px solid var(--site-border);
+}
+.g-lead-wrap .g-lead {
+  position: relative;
+  z-index: 1;
+  padding-bottom: 0;
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+.g-lead-ambient {
+  position: absolute;
+  inset: -44px 30% -28px -44px;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0.16;
+  filter: blur(72px) saturate(1.5);
+  transform: translateZ(0);
+  transition: opacity 500ms var(--ease-out);
+}
+:root[data-appearance="dark"] .g-lead-ambient {
+  opacity: 0.28;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-appearance="light"]) .g-lead-ambient {
+    opacity: 0.28;
+  }
+}
+.g-lead-ambient img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  animation: g-fade 640ms var(--ease-out) both;
+}
+
+/* 3. Synchrodogs / Leica Precision Viewfinder Corner Brackets on Hover */
+.g-vf {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  border-color: rgba(255, 252, 246, 0.88);
+  border-style: solid;
+  border-width: 0;
+  transition: opacity 240ms var(--ease-out), transform 280ms var(--ease-out);
+}
+.g-vf-tl { top: 12px; left: 12px; border-top-width: 1.5px; border-left-width: 1.5px; transform: translate(-4px, -4px); }
+.g-vf-tr { top: 12px; right: 12px; border-top-width: 1.5px; border-right-width: 1.5px; transform: translate(4px, -4px); }
+.g-vf-bl { bottom: 12px; left: 12px; border-bottom-width: 1.5px; border-left-width: 1.5px; transform: translate(-4px, 4px); }
+.g-vf-br { bottom: 12px; right: 12px; border-bottom-width: 1.5px; border-right-width: 1.5px; transform: translate(4px, 4px); }
+
+@media (hover: hover) {
+  .g-lead:hover .g-vf,
+  .g-shot-plate:hover .g-vf,
+  .g-film-frame:hover .g-vf {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+}
+
+/* 4. Siena Film-Strip Exhibition Switcher Under Desktop Lead */
+.g-lead-reel {
+  position: relative;
+  z-index: 2;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--site-border);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.g-reel-label {
+  flex: none;
+}
+.g-reel-frames {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 1 1 auto;
+}
+.g-reel-frames::-webkit-scrollbar { display: none; }
+.g-reel-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--site-border);
+  background: color-mix(in oklab, var(--site-surface) 76%, transparent);
+  color: var(--site-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  flex: none;
+  max-width: 240px;
+  transition: border-color 180ms var(--ease-out), background-color 180ms var(--ease-out), color 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+.g-reel-item:hover {
+  border-color: color-mix(in oklab, var(--site-fg) 32%, var(--site-border));
+  color: var(--site-fg);
+  transform: translateY(-1px);
+}
+.g-reel-item[aria-selected="true"] {
+  border-color: var(--site-fg);
+  background: var(--site-surface);
+  color: var(--site-fg);
+  box-shadow: var(--shadow-soft);
+}
+.g-reel-thumb {
+  width: 44px;
+  height: 30px;
+  border-radius: 4px;
+  overflow: hidden;
+  flex: none;
+  background: var(--paper);
+  display: grid;
+  place-items: center;
+}
+.g-reel-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.g-reel-thumb i {
+  font-style: normal;
+  font-family: var(--font-display);
+  font-size: 13px;
+}
+.g-reel-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.g-reel-meta em {
+  font-style: normal;
+  font-family: var(--font-editorial-mono);
+  font-size: 9.8px;
+  letter-spacing: 0.12em;
+  opacity: 0.72;
+}
+.g-reel-meta b {
+  font-size: 12.2px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 5. Önnu Jónu Son Asymmetric Horizontal Diptych Spread when Catalogue has 1 Room */
+@media (min-width: 900px) {
+  .g-grid[data-density="single"] {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 100%;
+  }
+  .g-grid[data-density="single"] .g-card.g-card-monograph {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(28px, 3.8vw, 52px);
+    row-gap: 14px;
+    align-items: center;
+  }
+  .g-grid[data-density="single"] .g-card-plate-meta {
+    grid-column: 1 / -1;
+  }
+  .g-grid[data-density="single"] .g-card-cover {
+    aspect-ratio: 16 / 10;
+  }
+  .g-grid[data-density="single"] .g-card-monograph .g-card-title {
+    font-size: clamp(24px, 2.4vw, 34px);
+    line-height: 1.2;
+  }
+  .g-grid[data-density="single"] .g-card-monograph .g-card-tagline {
+    font-size: 14px;
+    -webkit-line-clamp: 3;
+  }
+}
+
+/* 6. 35mm Contact Sheet Horizontal Film-Strip Wall (Siena Inspired) */
+.g-filmstrip-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.g-filmstrip-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--site-border);
+  flex-wrap: wrap;
+}
+.g-filmstrip-hint {
+  font-size: 12px;
+  color: var(--site-muted);
+}
+.g-filmstrip-track {
+  display: flex;
+  gap: 20px;
+  overflow-x: auto;
+  padding: 6px 2px 18px;
+  scroll-snap-type: x proximity;
+}
+.g-film-frame {
+  flex: 0 0 clamp(320px, 36vw, 460px);
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px 16px;
+  border-radius: 6px;
+  background: var(--paper);
+  border: 1px solid var(--site-border);
+  cursor: pointer;
+  transition: transform 240ms var(--ease-out), border-color 220ms var(--ease-out), box-shadow 240ms var(--ease-out);
+}
+.g-film-frame:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in oklab, var(--site-fg) 30%, var(--site-border));
+  box-shadow: var(--shadow-lift);
+}
+.g-film-sprockets {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 4px;
+}
+.g-film-sprockets i {
+  width: 14px;
+  height: 8px;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--site-fg) 12%, transparent);
+  display: block;
+}
+.g-film-sprockets span {
+  margin-left: auto;
+  font-family: var(--font-editorial-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: var(--site-muted);
+}
+.g-film-photo {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #0d0d0c;
+}
+.g-film-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 700ms var(--ease-out);
+}
+.g-film-frame:hover .g-film-photo img {
+  transform: scale(1.04);
+}
+.g-film-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.g-film-meta-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.g-film-caption {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.g-film-add {
+  border-style: dashed;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+}
+.g-film-add-body {
+  flex: 1 1 auto;
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+.g-film-add-body b {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+}
+.g-film-add-body span {
+  font-size: 12.2px;
+  color: var(--site-muted);
+}
+
+/* 7. Tactile Ballot Stamp Spring Animation (Siena Ticket Punch Feel) */
+@keyframes g-stamp-in {
+  0% { transform: scale(1); }
+  32% { transform: scale(1.16) rotate(-3deg); }
+  64% { transform: scale(0.95) rotate(1deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+.g-act-vote[data-bump="true"] {
+  animation: g-stamp-in 420ms var(--ease-out);
+}
+
+/* 8. Focused AI-First CreateRoom Studio (Zero Noise, Spotlight Result Card) */
+.g-create-v2 {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.g-ai-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.g-ai-prompt-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.g-ai-quickrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.g-ai-dice-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 99px;
+  border: 1px solid color-mix(in oklab, var(--t1, var(--site-fg)) 42%, var(--site-border));
+  background: var(--paper);
+  color: var(--site-fg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  flex: none;
+  transition: border-color 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+.g-ai-dice-btn:hover:not(:disabled) {
+  border-color: var(--site-fg);
+  transform: translateY(-1px);
+}
+.g-ai-dice-btn svg { width: 13px; height: 13px; }
+.g-ai-sep {
+  color: var(--site-border);
+  font-size: 12px;
+}
+.g-ai-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 7px;
+  padding: 36px 20px;
+  border-radius: 12px;
+  border: 1px dashed var(--site-border);
+  background: color-mix(in oklab, var(--paper) 65%, transparent);
+}
+.g-ai-placeholder svg {
+  width: 24px;
+  height: 24px;
+  color: var(--site-muted);
+  margin-bottom: 2px;
+}
+.g-ai-placeholder b {
+  font-size: 14.5px;
+  color: var(--site-fg);
+}
+.g-ai-placeholder span {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--site-muted);
+  max-width: 42ch;
+}
+
+@keyframes g-ai-spotlight {
+  0% { opacity: 0; transform: translateY(10px) scale(0.985); box-shadow: 0 0 0 2px var(--t1, var(--site-fg)); }
+  55% { opacity: 1; transform: translateY(0) scale(1); box-shadow: 0 0 0 2px color-mix(in oklab, var(--t1, var(--site-fg)) 55%, transparent); }
+  100% { opacity: 1; transform: none; box-shadow: var(--shadow-soft); }
+}
+
+.g-ai-proposal {
+  position: relative;
+  overflow: hidden;
+  padding: 18px 20px 18px;
+  border-radius: 12px;
+  background: var(--paper);
+  border: 1px solid color-mix(in oklab, var(--t1, var(--site-fg)) 36%, var(--site-border));
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  animation: g-ai-spotlight 680ms var(--ease-out) both;
+}
+.g-ai-proposal-loading {
+  align-items: center;
+  text-align: center;
+  padding: 40px 20px;
+  gap: 8px;
+  animation: g-fade 200ms ease both;
+}
+.g-ai-proposal-loading b { font-size: 14.5px; }
+.g-ai-proposal-loading span { font-size: 12.4px; color: var(--site-muted); }
+.g-ai-proposal-bar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--grad);
+}
+.g-ai-proposal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.g-ai-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.6px;
+  font-weight: 650;
+  color: var(--deep, var(--site-fg));
+}
+.g-ai-badge svg { width: 13px; height: 13px; }
+.g-ai-proposal-title {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.24;
+  letter-spacing: -0.02em;
+  color: var(--site-fg);
+}
+.g-ai-proposal-tagline {
+  margin: 0;
+  font-size: 13.6px;
+  line-height: 1.68;
+  color: var(--ink-soft);
+}
+.g-ai-proposal-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.g-ai-proposal-reason {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--site-muted);
+}
+.g-ai-proposal-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--site-border);
+}
+
+.g-mini-seg {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 8px;
+  background: var(--site-surface);
+  border: 1px solid var(--site-border);
+}
+.g-mini-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--site-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+}
+.g-mini-seg button svg { width: 13px; height: 13px; }
+.g-mini-seg button[aria-pressed="true"] {
+  background: var(--site-fg);
+  color: var(--site-bg);
+}
+
+.g-manual-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.g-manual-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}

@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowUpRightIcon, CameraIcon, CheckIcon, CrownIcon, EyeOffIcon, HeartIcon, MapPinIcon, MessageCircleIcon, TicketIcon } from "lucide-react";
 import type { Moment } from "@/src/api";
 import type { ModeId } from "@/src/config/theme";
 import { Avatar, Medal } from "@/src/components/bits";
+
+export type WallLayout = "masonry" | "strip";
 
 export type ShotActions = {
   onOpen: (id: string) => void;
@@ -70,10 +72,14 @@ export function ShotCard({ moment, rank, mode, revealed, remaining, actions, ind
         ) : rank && rank <= 3 ? (
           <Medal rank={rank} />
         ) : null}
-        <span className="g-shot-cursor" aria-hidden="true">观展 <ArrowUpRightIcon /></span>
+        <span className="g-vf g-vf-tl" aria-hidden="true" />
+        <span className="g-vf g-vf-tr" aria-hidden="true" />
+        <span className="g-vf g-vf-bl" aria-hidden="true" />
+        <span className="g-vf g-vf-br" aria-hidden="true" />
+        <span className="g-shot-cursor" aria-hidden="true">+ VIEW <ArrowUpRightIcon /></span>
         {moment.story ? <div className="g-shot-overlay"><p className="g-shot-story">{moment.story}</p></div> : null}
 
-        {/* Mobile Clean Photo-First Bottom Pills (Matches Wu Yueqi's Ideal Wall Mockup #4) */}
+        {/* Mobile Clean Photo-First Bottom Pills */}
         {!actions.selecting ? (
           <div className="g-shot-mobile-pills">
             <span className="g-mpill-author">
@@ -104,7 +110,7 @@ export function ShotCard({ moment, rank, mode, revealed, remaining, actions, ind
         ) : null}
       </div>
 
-      {/* Desktop Editorial Placard (Hidden on Mobile so Photo Wall stays pure & uncluttered) */}
+      {/* Desktop Editorial Placard */}
       <div className="g-shot-body">
         <div className="g-shot-placard">
           <span className="g-plate-no">PLATE {plateNo}</span>
@@ -166,9 +172,122 @@ export function ShotCard({ moment, rank, mode, revealed, remaining, actions, ind
   );
 }
 
-export function Gallery({ moments, ranks, mode, revealed, remaining, actions, onUpload }: {
+function FilmStripWall({ moments, ranks, mode, revealed, remaining, actions, onUpload }: {
   moments: Moment[]; ranks: Map<string, number>; mode: ModeId; revealed: boolean; remaining: number; actions: ShotActions; onUpload?: () => void;
 }) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const canVote = mode !== "gentle";
+  const sealed = mode === "blind" && !revealed;
+
+  return (
+    <div className="g-filmstrip-shell">
+      <div className="g-filmstrip-bar">
+        <span className="g-mono-label">CONTACT SHEET · 35MM FILM REEL · {String(moments.length).padStart(2, "0")} FRAMES</span>
+        <span className="g-filmstrip-hint">左右滑动或滚轮横向翻阅底片 · 点击任意帧开启暗房大图</span>
+      </div>
+
+      <div
+        className="g-filmstrip-track"
+        ref={trackRef}
+        onWheel={e => {
+          const el = trackRef.current;
+          if (!el || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+          if (el.scrollWidth > el.clientWidth + 4) {
+            e.preventDefault();
+            el.scrollLeft += e.deltaY * 1.1;
+          }
+        }}
+      >
+        {moments.map((moment, idx) => {
+          const frameNo = `${String(idx + 1).padStart(2, "0")}A`;
+          const rank = ranks.get(moment.id) ?? null;
+          const busy = actions.pending.has(moment.id);
+          return (
+            <article
+              key={moment.id}
+              className="g-film-frame"
+              tabIndex={0}
+              onClick={() => actions.onOpen(moment.id)}
+              onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); actions.onOpen(moment.id); } }}
+            >
+              <div className="g-film-sprockets" aria-hidden="true">
+                <i /><i /><i /><i /><i /><i />
+                <span>{frameNo}</span>
+              </div>
+              <div className="g-film-photo">
+                {moment.image_url || moment.thumb_url ? (
+                  <img src={moment.image_url || moment.thumb_url || ""} alt={moment.story || moment.author_name} loading="lazy" decoding="async" />
+                ) : null}
+                {rank && rank <= 3 ? <Medal rank={rank} /> : null}
+                <span className="g-vf g-vf-tl" aria-hidden="true" />
+                <span className="g-vf g-vf-tr" aria-hidden="true" />
+                <span className="g-vf g-vf-bl" aria-hidden="true" />
+                <span className="g-vf g-vf-br" aria-hidden="true" />
+              </div>
+              <div className="g-film-meta">
+                <div className="g-film-meta-top">
+                  <span className="g-shot-author">
+                    <Avatar name={moment.author_name} src={moment.author_avatar} size={20} />
+                    <b>{moment.author_name}</b>
+                  </span>
+                  <span className="g-tag">{moment.tag}</span>
+                </div>
+                {moment.ai_caption || moment.story ? (
+                  <p className="g-film-caption">{moment.ai_caption ? `“${moment.ai_caption}”` : moment.story}</p>
+                ) : null}
+                <div className="g-shot-actions">
+                  <button
+                    type="button" className="g-act" data-on={moment.liked} disabled={busy}
+                    onClick={e => { e.stopPropagation(); actions.onLike(moment.id); }}
+                  >
+                    <HeartIcon fill={moment.liked ? "currentColor" : "none"} />{moment.likes}
+                  </button>
+                  {canVote ? (
+                    <button
+                      type="button" className="g-act g-act-vote" data-on={moment.voted}
+                      disabled={busy || (!moment.voted && remaining <= 0)}
+                      onClick={e => { e.stopPropagation(); actions.onVote(moment.id, !moment.voted); }}
+                    >
+                      {moment.voted ? <CrownIcon /> : <TicketIcon />}
+                      <span>{sealed ? (moment.voted ? "已投" : "投票") : `${moment.votes ?? 0} 票`}</span>
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            </article>
+          );
+        })}
+
+        {onUpload ? (
+          <button type="button" className="g-film-frame g-film-add" onClick={onUpload}>
+            <div className="g-film-sprockets" aria-hidden="true">
+              <i /><i /><i /><i /><i /><i />
+              <span>{String(moments.length + 1).padStart(2, "0")}A</span>
+            </div>
+            <div className="g-film-add-body">
+              <span className="g-shot-invite-icon"><CameraIcon /></span>
+              <b>曝光下一帧</b>
+              <span>上传同题摄影作品挂入胶片卷轴</span>
+            </div>
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+export function Gallery({ moments, ranks, mode, revealed, remaining, actions, onUpload, layout = "masonry" }: {
+  moments: Moment[]; ranks: Map<string, number>; mode: ModeId; revealed: boolean; remaining: number; actions: ShotActions; onUpload?: () => void; layout?: WallLayout;
+}) {
+  if (layout === "strip" && moments.length > 0) {
+    return (
+      <FilmStripWall
+        moments={moments} ranks={ranks} mode={mode} revealed={revealed}
+        remaining={remaining} actions={actions} onUpload={onUpload}
+      />
+    );
+  }
+
   const showNextPlate = Boolean(onUpload && !actions.selecting && moments.length >= 1 && moments.length <= 3);
   const totalSlots = moments.length + (showNextPlate ? 1 : 0);
   const density = totalSlots === 1 ? "single" : totalSlots === 2 ? "pair" : "many";

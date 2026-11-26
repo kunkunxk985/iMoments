@@ -1,11 +1,22 @@
 import { useEffect, useState } from "react";
-import { ApertureIcon, KeyRoundIcon, PlusIcon, UserIcon } from "lucide-react";
+import { ApertureIcon, KeyRoundIcon, MoonIcon, PlusIcon, SunIcon, UserIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { Account } from "@/src/api";
+import type { Appearance } from "@/src/lib/visitor";
 import { navigate, setParams, type Route } from "@/src/lib/router";
 import { Avatar, clockText, useNow } from "@/src/components/bits";
 
-export function Nav({ route, account }: { route: Route; account: Account | null }) {
+export function Nav({
+  route,
+  account,
+  appearance,
+  onToggleAppearance,
+}: {
+  route: Route;
+  account: Account | null;
+  appearance: Appearance;
+  onToggleAppearance: () => void;
+}) {
   const [scrolled, setScrolled] = useState(false);
   const now = useNow(30_000);
 
@@ -19,7 +30,7 @@ export function Nav({ route, account }: { route: Route; account: Account | null 
   return (
     <header className="g-nav" data-scrolled={scrolled} data-route={route.name}>
       <div className="g-wrap g-nav-in">
-        <a className="g-brand" href="#/" onClick={event => { event.preventDefault(); navigate("/"); }} aria-label="iMoments 拾光房间 · 回到探索广场">
+        <a className="g-brand" href="#/" onClick={event => { event.preventDefault(); navigate("/"); }} aria-label="iMoments 拾光画廊 · 回到探索广场">
           <span className="g-brand-mark"><ApertureIcon width={16} height={16} strokeWidth={1.9} /></span>
           <span className="g-brand-text">
             <span className="g-brand-en" translate="no">iMoments</span>
@@ -33,6 +44,17 @@ export function Nav({ route, account }: { route: Route; account: Account | null 
         </span>
 
         <div className="g-nav-actions">
+          <button
+            type="button"
+            className="g-btn g-btn-ghost g-theme-switch"
+            onClick={onToggleAppearance}
+            title={appearance === "dark" ? "切换到棉纸白展厅模式" : "切换到暗房黑观展模式"}
+            aria-label={appearance === "dark" ? "切换到棉纸白模式" : "切换到暗房黑模式"}
+          >
+            {appearance === "dark" ? <SunIcon /> : <MoonIcon />}
+            <span className="g-btn-text">{appearance === "dark" ? "棉纸" : "暗房"}</span>
+          </button>
+
           <button
             type="button"
             className={`g-btn g-btn-ghost${account ? " g-nav-user" : ""}`}
