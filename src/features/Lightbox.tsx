@@ -7,7 +7,6 @@ import { MODES, medalName, themeClass, type ModeId, type ThemeId } from "@/src/c
 import { Avatar, Spinner } from "@/src/components/bits";
 import { sha256Blob } from "@/src/lib/image";
 import { setParams } from "@/src/lib/router";
-import { creditFor } from "@/src/config/credits";
 
 export function Lightbox({
   moments, index, code, mode, revealed, theme, roomTitle, remaining, pending, account,
@@ -82,7 +81,6 @@ export function Lightbox({
   const sealed = mode === "blind" && !revealed;
   const canVote = mode !== "gentle";
   const busy = pending.has(moment.id);
-  const credit = creditFor(moment.seed_key);
   const showsVotes = mode === "ballot" || (mode === "blind" && revealed);
   const origTarget = moment.original_chunked ? reassembledUrl : (moment.original_url || moment.image_url);
 
@@ -116,7 +114,7 @@ export function Lightbox({
       toast.success("原图已就绪");
       return entry;
     } catch (caught) {
-      toast.error(caught instanceof Error && caught.message === "sha256_mismatch" ? "原片校验不一致，请重试" : "无损原片拉取失败，请重试");
+      toast.error(caught instanceof Error && caught.message === "sha256_mismatch" ? "原片校验不一致，请重试" : "原图拉取失败，请重试");
       return null;
     } finally {
       setAssemblingLabel(null);
@@ -187,7 +185,7 @@ export function Lightbox({
                   src={zoom && origTarget ? origTarget : moment.image_url}
                   alt={moment.story || `${moment.author_name} 的摄影作品`}
                   onClick={() => void handleZoomToggle()}
-                  title={zoom ? "点击回到适应窗口" : "点击查看无损原始尺寸"}
+                  title={zoom ? "点击切回标准图" : "点击切换原图画质"}
                   decoding="async"
                 />
               ) : <p style={{ color: "#f6efe4" }}>这张作品的图片暂时不可用。</p>}
@@ -219,7 +217,6 @@ export function Lightbox({
                 </a>
               ) : null}
               {moment.image_url ? <a className="g-btn g-btn-sm" href={reassembledUrl || moment.image_url} target="_blank" rel="noreferrer noopener"><ExternalLinkIcon />新标签查看</a> : null}
-              {credit ? <a className="g-btn g-btn-sm" href={credit.source} target="_blank" rel="noreferrer noopener" title={`${credit.author} · ${credit.license}`}>示例图来源</a> : null}
               {moment.can_delete && onDelete ? (
                 confirmDelete ? (
                   <span style={{ display: "inline-flex", gap: 6 }}>

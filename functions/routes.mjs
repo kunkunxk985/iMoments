@@ -160,10 +160,12 @@ export function application({ db, storage, getUser, BackendError }) {
     return seedPromise;
   }
 
+  const isSeedCreator = v => typeof v === 'string' && v.startsWith('seed:');
+
   async function roomBySlug(slug) {
     if (typeof slug !== 'string' || !/^[a-z0-9-]{3,40}$/.test(slug)) fail('invalid_input', 400);
     const room = await one('rooms', ROOM_COLS, [['slug', slug]]);
-    if (!room || room.visibility === 'deleted') fail('not_found', 404);
+    if (!room || room.visibility === 'deleted' || isSeedCreator(room.creator_id)) fail('not_found', 404);
     return room;
   }
   function roomCode(request) {
@@ -304,7 +306,6 @@ export function application({ db, storage, getUser, BackendError }) {
       creator_uid: prof?.uid || '',
       moment_count: room.moment_count, created_at: room.created_at,
       cover_url: cover || null, is_creator: isActor(ident, room.creator_id),
-      is_seed: typeof room.creator_id === 'string' && room.creator_id.startsWith('seed:'),
       code: room.visibility === 'private' ? room.code : null,
       share_code: room.visibility === 'private' ? room.share_code : null,
     };
@@ -312,7 +313,7 @@ export function application({ db, storage, getUser, BackendError }) {
 
   async function roomView(room, ident) {
     const rawMoments = rows(await db.from('moments').select(MOMENT_COLS).eq('room_id', room.id).eq('status', 'ready').order('created_at', { ascending: false }).limit(120)) || [];
-    const moments = [...rawMoments].sort((a, b) => Number(Boolean(a.seed_key)) - Number(Boolean(b.seed_key)));
+    const moments = rawMoments.filter(m => !m.seed_key);
     const images = await signImages(moments);
     const state = await myState(room, ident);
     state.voterId = ident.id;
@@ -337,9 +338,9 @@ export function application({ db, storage, getUser, BackendError }) {
   async function momentInRoom(id, request, ident) {
     if (!isUuid(id)) fail('invalid_input', 400);
     const moment = await one('moments', MOMENT_COLS, [['id', id]]);
-    if (!moment || moment.status !== 'ready') fail('not_found', 404);
+    if (!moment || moment.status !== 'ready' || moment.seed_key) fail('not_found', 404);
     const room = await one('rooms', ROOM_COLS, [['id', moment.room_id]]);
-    if (!room) fail('not_found', 404);
+    if (!room || room.visibility === 'deleted' || isSeedCreator(room.creator_id)) fail('not_found', 404);
     assertAccess(room, ident, roomCode(request));
     return { moment, room };
   }
@@ -421,7 +422,7 @@ export function application({ db, storage, getUser, BackendError }) {
       let stats = { rooms: 0, moments: 0 };
       if (ident.id) {
         try {
-          const myRooms = rows(await db.from('rooms').select('id').eq('creator_id', ident.id).limit(100)) || [];
+          const myRooms = (rows(await db.from('rooms').select('id,visibility').eq('creator_id', ident.id).limit(100)) || []).filter(r => r.visibility !== 'deleted');
           const myMoments = rows(await db.from('moments').select('id').eq('author_id', ident.id).eq('status', 'ready').limit(200)) || [];
           stats = { rooms: myRooms.length, moments: myMoments.length };
         } catch { /* ignore */ }
@@ -555,11 +556,11 @@ export function application({ db, storage, getUser, BackendError }) {
       const accountCodes = ident.account && Array.isArray(ident.account.unlocked_codes) ? ident.account.unlocked_codes.filter(isCode) : [];
       const codes = [...new Set([...accountCodes, ...queryCodes])].slice(0, 12);
       const rawPublicRooms = rows(await db.from('rooms').select(ROOM_COLS).eq('visibility', 'public').order('created_at', { ascending: false }).limit(60)) || [];
-      const publicRooms = [...rawPublicRooms].sort((a, b) => Number(String(a.creator_id || '').startsWith('seed:')) - Number(String(b.creator_id || '').startsWith('seed:')));
+      const publicRooms = rawPublicRooms.filter(r => !isSeedCreator(r.creator_id));
       const unlocked = [];
       for (const code of codes) {
         const room = await one('rooms', ROOM_COLS, [['code', code]]);
-        if (room && room.visibility === 'private') unlocked.push(room);
+        if (room && room.visibility === 'private' && !isSeedCreator(room.creator_id)) unlocked.push(room);
       }
       const profiles = await loadProfiles([...publicRooms, ...unlocked].map(r => r.creator_id));
       const withCover = async list => {
@@ -568,11 +569,11 @@ export function application({ db, storage, getUser, BackendError }) {
         return out;
       };
       const publicIds = new Set(publicRooms.map(room => room.id));
-      const totals = rows(await db.from('moments').select('id,room_id').eq('status', 'ready').limit(1000)) || [];
+      const totals = rows(await db.from('moments').select('id,room_id,seed_key').eq('status', 'ready').limit(1000)) || [];
       return Response.json({
         rooms: await withCover(publicRooms),
         unlocked: await withCover(unlocked),
-        stats: { rooms: publicRooms.length, moments: totals.filter(moment => publicIds.has(moment.room_id)).length },
+        stats: { rooms: publicRooms.length, moments: totals.filter(moment => !moment.seed_key && publicIds.has(moment.room_id)).length },
         me: { id: ident.id, authenticated: ident.authenticated, account: publicAccount(ident.account) },
       });
     }
@@ -589,7 +590,7 @@ export function application({ db, storage, getUser, BackendError }) {
       if (tags.length < 3 || tags.length > 4 || tags.some(tag => tag.length > 12) || new Set(tags).size !== tags.length) fail('invalid_input', 400);
       const creatorName = ident.account ? ident.account.display_name : (typeof body?.creator_name === 'string' ? body.creator_name.trim() : '');
       if (!clean(creatorName, 24, true)) fail('invalid_input', 400);
-      const owned = rows(await db.from('rooms').select('id').eq('creator_id', voterId).limit(31)) || [];
+      const owned = (rows(await db.from('rooms').select('id,visibility').eq('creator_id', voterId).limit(60)) || []).filter(r => r.visibility !== 'deleted');
       if (owned.length >= 30) fail('room_limit_reached', 409);
       const base = {
         title: body.title.trim(), tagline: body.tagline.trim(), visibility: body.visibility, mode: body.mode,
@@ -636,7 +637,7 @@ export function application({ db, storage, getUser, BackendError }) {
       const fresh = gate && Date.now() - Date.parse(gate.window_start) < 15 * 60 * 1000;
       if (fresh && Number(gate.fails) >= 12) fail('too_many_attempts', 429);
       const room = isCode(code) ? await one('rooms', ROOM_COLS, [['code', code]]) : await one('rooms', ROOM_COLS, [['share_code', code]]);
-      if (!room || room.visibility !== 'private') {
+      if (!room || room.visibility !== 'private' || isSeedCreator(room.creator_id)) {
         if (gate) {
           const fails = fresh ? Number(gate.fails) + 1 : 1;
           rows(await db.from('gate_attempts').update({ fails, window_start: new Date().toISOString() }).eq('id', gate.id).eq('fails', Number(gate.fails)).select('id'));

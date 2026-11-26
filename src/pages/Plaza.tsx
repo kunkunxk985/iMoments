@@ -56,7 +56,7 @@ function LeadExhibition({ room }: { room: Room }) {
             <span className="g-card-creator">
               <Avatar name={room.creator_name} src={room.creator_avatar} size={22} />
               <b>{room.creator_name}</b>
-              {room.is_seed ? <em className="g-seed-mark">样板</em> : <em className="g-live-mark">正在征集</em>}
+              <em className="g-live-mark">正在征集</em>
             </span>
             <span className="g-lead-count">
               <b>{String(room.moment_count).padStart(2, "0")}</b> 幅作品 · {timeAgo(room.created_at)}
@@ -104,7 +104,6 @@ function ArchiveIndex({ rooms }: { rooms: Room[] }) {
                 <div>
                   <b>{room.title}</b>
                   {room.visibility === "private" ? <LockIcon width={12} height={12} /> : null}
-                  {room.is_seed ? <em className="g-seed-mark">样板</em> : null}
                 </div>
                 <p>{room.tagline}</p>
               </div>
@@ -195,18 +194,15 @@ export function Plaza({ route, version, account }: { route: Route; version: numb
       ? all.filter(room => [room.title, room.tagline, room.creator_name, ...room.tags].join(" ").toLowerCase().includes(needle))
       : all;
     const filtered = mode === "all" ? matched : matched.filter(room => room.mode === mode);
-    return [...filtered].sort((a, b) => {
-      const seedDiff = Number(a.is_seed) - Number(b.is_seed);
-      if (seedDiff !== 0) return seedDiff;
-      return sort === "new"
-        ? Date.parse(b.created_at) - Date.parse(a.created_at)
-        : (b.moment_count - a.moment_count) || (Date.parse(b.created_at) - Date.parse(a.created_at));
-    });
+    return [...filtered].sort((a, b) => sort === "new"
+      ? Date.parse(b.created_at) - Date.parse(a.created_at)
+      : (b.moment_count - a.moment_count) || (Date.parse(b.created_at) - Date.parse(a.created_at)));
   }, [data, mode, sort, query]);
 
-  const showLead = display === "folio" && !query.trim() && mode === "all" && rooms.length >= 2;
+  const showLead = display === "folio" && !query.trim() && mode === "all" && rooms.length >= 1;
   const leadRoom = showLead ? rooms[0] : null;
   const folioRooms = showLead ? rooms.slice(1) : rooms;
+  const gridDensity = folioRooms.length === 1 ? "single" : folioRooms.length === 2 ? "pair" : "many";
 
   return (
     <div className="g-wrap g-plaza">
@@ -289,7 +285,7 @@ export function Plaza({ route, version, account }: { route: Route; version: numb
       {error && !data ? <ErrorState error={error} onRetry={() => { setLoading(true); void load(); }} /> : null}
 
       {loading && !data ? (
-        <div className="g-grid">{Array.from({ length: 6 }, (_, index) => <SkeletonCard key={index} />)}</div>
+        <div className="g-grid">{Array.from({ length: 3 }, (_, index) => <SkeletonCard key={index} />)}</div>
       ) : rooms.length ? (
         display === "index" ? (
           <ArchiveIndex rooms={rooms} />
@@ -300,11 +296,15 @@ export function Plaza({ route, version, account }: { route: Route; version: numb
               <section className="g-folio-section" aria-label="全部展览画册">
                 {leadRoom ? (
                   <div className="g-section-head">
-                    <span className="g-mono-label">EXHIBITION CATALOGUE · 02 — {String(rooms.length).padStart(2, "0")}</span>
+                    <span className="g-mono-label">
+                      {folioRooms.length === 1
+                        ? "EXHIBITION CATALOGUE · NO. 02"
+                        : `EXHIBITION CATALOGUE · 02 — ${String(rooms.length).padStart(2, "0")}`}
+                    </span>
                     <span>正在展出的公开征集</span>
                   </div>
                 ) : null}
-                <div className="g-grid">
+                <div className="g-grid" data-density={gridDensity}>
                   {folioRooms.map((room, index) => (
                     <RoomCard
                       key={room.id}
@@ -321,11 +321,11 @@ export function Plaza({ route, version, account }: { route: Route; version: numb
       ) : !error ? (
         <Empty
           icon={<CompassIcon />}
-          title={query.trim() ? `没有匹配「${query.trim()}」的展厅` : mode === "all" ? "广场还没有展厅" : `还没有「${MODES[mode as ModeId]?.name ?? ""}」赛制的展厅`}
-          text={query.trim() ? "换个关键词，或清空搜索查看全部公开房间。也可以自己创办一间正好叫这个名字的主题展厅。" : "十秒即可策展一间拾光房间：写一句征集导语，选定赛制与分栏，展厅即刻落成。"}
+          title={query.trim() ? `没有匹配「${query.trim()}」的展厅` : mode === "all" ? "第一间展厅正待揭幕" : `还没有「${MODES[mode as ModeId]?.name ?? ""}」赛制的展厅`}
+          text={query.trim() ? "换个关键词，或清空搜索查看全部公开房间。也可以自己创办一间正好叫这个名字的主题展厅。" : "十秒即可策展一间拾光房间：输入想法让 AI 生成整套导语与分栏，或自由定制你的摄影征集主题。"}
           action={query.trim()
             ? <button type="button" className="g-btn g-btn-quiet" onClick={() => setQuery("")}><XIcon />清空搜索</button>
-            : <button type="button" className="g-btn g-btn-primary" onClick={openCreate}><PlusIcon />创办拾光活动</button>}
+            : <button type="button" className="g-btn g-btn-primary" onClick={openCreate}><PlusIcon />创办第一间拾光展厅</button>}
         />
       ) : null}
 
@@ -335,7 +335,7 @@ export function Plaza({ route, version, account }: { route: Route; version: numb
             <span className="g-mono-label"><LockIcon width={12} height={12} /> PRIVATE ARCHIVE</span>
             <span>本机已凭口令解锁的私密展厅</span>
           </div>
-          <div className="g-grid">
+          <div className="g-grid" data-density={data.unlocked.length === 1 ? "single" : data.unlocked.length === 2 ? "pair" : "many"}>
             {data.unlocked.map((room, index) => (
               <RoomCard key={room.id} room={room} index={index} catalogNo={index + 1} />
             ))}
@@ -354,7 +354,7 @@ export function Plaza({ route, version, account }: { route: Route; version: numb
       )}
 
       <Colophon
-        note="真实用户创办的活动与摄影投稿始终置顶陈列；底部保留 5 间预置样板展厅供初次体验参考。所有已登录创作与互动均实时写入云端数据库与无损存储。"
+        note="所有公开展厅、私密口令房、摄影原片、选票与走心短评均由真实创作者实时共创并归档于云端存储，多人跨设备访问同一链接即可同步观展与互动。"
         onCreate={openCreate}
       />
     </div>

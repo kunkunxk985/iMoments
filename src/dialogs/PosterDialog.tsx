@@ -76,7 +76,7 @@ export function PosterDialog({
   }, [moments, room.mode, room.revealed]);
 
   const link = shareLink(room.slug, room.code);
-  const shareCopy = `我在「iMoments 拾光房间」参与共创主题《${room.title}》！${room.visibility === "private" && room.code ? `输入口令 ${room.code} ` : ""}一起来交出你相册里的神仙瞬间：${link} #2026 Qoder 高校创造力大赛`;
+  const shareCopy = `我在「iMoments 拾光画廊」参与摄影共创展《${room.title}》！${room.visibility === "private" && room.code ? `输入口令 ${room.code} ` : ""}一起来交出你相册里的精彩瞬间：${link}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -91,7 +91,7 @@ export function PosterDialog({
 
       const theme = THEMES[room.theme] ?? THEMES.amber;
       // Paper background
-      ctx.fillStyle = "#faf6ef";
+      ctx.fillStyle = "#f8f7f4";
       ctx.fillRect(0, 0, W, H);
 
       // Top theme gradient header band
@@ -105,7 +105,7 @@ export function PosterDialog({
       // Header text
       ctx.fillStyle = "rgba(255,250,242,0.86)";
       ctx.font = "600 22px -apple-system, 'PingFang SC', sans-serif";
-      ctx.fillText(`iMoments · 拾光房间  |  ${MODES[room.mode].name}`, 64, 72);
+      ctx.fillText(`iMoments · 拾光画廊  |  ${MODES[room.mode].name}`, 64, 72);
 
       ctx.fillStyle = "#fffaf2";
       ctx.font = "700 52px 'PingFang SC', 'Hiragino Sans GB', serif";
@@ -139,7 +139,7 @@ export function PosterDialog({
         if (img) {
           drawCover(ctx, img, x, y, cellW, cellH, 20);
         } else {
-          ctx.fillStyle = "#e9e0d2";
+          ctx.fillStyle = "#eae8e2";
           ctx.beginPath(); ctx.roundRect(x, y, cellW, cellH, 20); ctx.fill();
         }
 
@@ -163,41 +163,41 @@ export function PosterDialog({
 
       // AI Curator Note box
       const noteY = gridTop + gridH + 34;
-      ctx.fillStyle = "#f2ebe0";
+      ctx.fillStyle = "#f0efe9";
       ctx.beginPath(); ctx.roundRect(padX, noteY, W - padX * 2, 164, 22); ctx.fill();
       ctx.fillStyle = theme.stops[0];
       ctx.fillRect(padX, noteY + 26, 6, 112);
 
-      ctx.fillStyle = "#7a5228";
+      ctx.fillStyle = "#4d4b46";
       ctx.font = "700 21px -apple-system, 'PingFang SC', sans-serif";
-      ctx.fillText("✦ AI 首席策展手记", padX + 28, noteY + 46);
+      ctx.fillText("✦ 展厅策展手记", padX + 28, noteY + 46);
 
-      ctx.fillStyle = "#2d261e";
+      ctx.fillStyle = "#1d1c1a";
       ctx.font = "400 22px -apple-system, 'PingFang SC', sans-serif";
-      const curatorText = room.ai_curator_note || `收录来自 ${stats.participants} 位创作者的 ${stats.moments} 帧瞬间，累计收获 ${stats.likes} 次温暖共鸣。`;
+      const curatorText = room.ai_curator_note || `收录来自 ${stats.participants} 位创作者的 ${stats.moments} 幅作品，累计收获 ${stats.likes} 次喜欢共鸣。`;
       const noteLines = wrapLines(ctx, curatorText, W - padX * 2 - 56, 3);
       noteLines.forEach((line, i) => ctx.fillText(line, padX + 28, noteY + 84 + i * 32));
 
       // Footer bar
       const footY = H - 146;
-      ctx.fillStyle = "#1d1712";
+      ctx.fillStyle = "#121211";
       ctx.font = "700 26px -apple-system, 'PingFang SC', sans-serif";
       ctx.fillText(
         room.visibility === "private" && room.code
-          ? `私密房间口令：${room.code}（输入 4 位口令即可进房共创）`
-          : "打开 iMoments 探索广场 · 免密上传你的同题瞬间",
+          ? `私密展厅口令：${room.code}（输入 4 位口令即可步入展厅）`
+          : "打开 iMoments 拾光画廊 · 共创同题瞬间",
         padX,
         footY + 38
       );
-      ctx.fillStyle = "#6e655b";
+      ctx.fillStyle = "#6e6c67";
       ctx.font = "400 20px -apple-system, 'PingFang SC', sans-serif";
-      ctx.fillText(`${stats.moments} 张作品 · ${stats.participants} 位拍摄者 · ${stats.likes} 次喜欢`, padX, footY + 76);
+      ctx.fillText(`${stats.moments} 幅作品 · ${stats.participants} 位参展者 · ${stats.likes} 次喜欢`, padX, footY + 76);
 
       // Decorative minimal QR finder mark on right footer
       const qx = W - padX - 96, qy = footY - 4;
-      ctx.fillStyle = "#1d1712";
+      ctx.fillStyle = "#121211";
       ctx.beginPath(); ctx.roundRect(qx, qy, 96, 96, 16); ctx.fill();
-      ctx.fillStyle = "#fffaf2";
+      ctx.fillStyle = "#f8f7f4";
       ctx.font = "700 20px -apple-system, 'PingFang SC', sans-serif";
       ctx.fillText("拾光", qx + 28, qy + 44);
       ctx.font = "500 16px -apple-system, 'PingFang SC', sans-serif";
@@ -213,23 +213,23 @@ export function PosterDialog({
     if (!dataUrl) return;
     const a = document.createElement("a");
     a.href = dataUrl;
-    a.download = `iMoments-${room.slug}-蒙太奇海报.png`;
+    a.download = `iMoments-${room.slug}-海报.png`;
     a.click();
-    toast.success("高清蒙太奇海报已开始下载");
+    toast.success("高清分享海报已开始下载");
   };
 
   return (
     <DialogShell
       onClose={onClose} size="md" theme={room.theme} icon={<ImageIcon />}
-      title="跨城蒙太奇分享海报"
-      description={`自动精选房间内最高人气的 ${selected.length} 帧代表作与 AI 策展手记合成高清画报，支持直接分享至小红书或朋友圈。`}
+      title="展厅精选分享海报"
+      description={`自动排版本场高人气 ${selected.length} 幅代表作与策展手记合成高清画报，方便分享至社交平台。`}
       footer={<>
-        <button type="button" className="g-btn g-btn-quiet" onClick={async () => toast[await copyText(shareCopy) ? "success" : "error"]("带大赛话题的分享文案已复制")}>
-          <CopyIcon />复制传播奖文案
+        <button type="button" className="g-btn g-btn-quiet" onClick={async () => toast[await copyText(shareCopy) ? "success" : "error"]("分享文案已复制")}>
+          <CopyIcon />复制分享文案
         </button>
         <span className="g-spacer" />
         <button type="button" className="g-btn g-btn-ghost" onClick={onClose}>关闭</button>
-        <button type="button" className="g-btn g-btn-theme g-btn-lg" disabled={rendering || !dataUrl} onClick={download}>
+        <button type="button" className="g-btn g-btn-primary g-btn-lg" disabled={rendering || !dataUrl} onClick={download}>
           {rendering ? <Spinner /> : <DownloadIcon />}{rendering ? "正在合成海报…" : "下载高清 PNG 海报"}
         </button>
       </>}
@@ -239,13 +239,13 @@ export function PosterDialog({
         {rendering ? (
           <div className="g-empty" style={{ width: "100%", paddingBlock: 48 }}>
             <Spinner size={26} />
-            <p><SparklesIcon width={14} height={14} style={{ verticalAlign: -2 }} /> 正在排版高赞影像切片与 AI 策展手记…</p>
+            <p><SparklesIcon width={14} height={14} style={{ verticalAlign: -2 }} /> 正在排版展厅精选影像与策展手记…</p>
           </div>
         ) : dataUrl ? (
           <img
             src={dataUrl}
-            alt={`${room.title} 蒙太奇分享海报预览`}
-            style={{ width: "min(380px, 100%)", height: "auto", borderRadius: 16, boxShadow: "0 24px 60px -24px rgba(15, 11, 7, 0.45)", border: "1px solid var(--site-border)" }}
+            alt={`${room.title} 分享海报预览`}
+            style={{ width: "min(380px, 100%)", height: "auto", borderRadius: 12, boxShadow: "0 24px 60px -24px rgba(15, 11, 7, 0.45)", border: "1px solid var(--site-border)" }}
           />
         ) : null}
       </div>

@@ -165,10 +165,7 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
       .forEach((moment, index) => map.set(moment.id, index + 1));
     return map;
   }, [moments, showsVotes]);
-  const filtered = useMemo(() => {
-    const list = tag === "all" ? moments : moments.filter(moment => moment.tag === tag);
-    return [...list].sort((a, b) => Number(Boolean(a.seed_key)) - Number(Boolean(b.seed_key)));
-  }, [moments, tag]);
+  const filtered = useMemo(() => tag === "all" ? moments : moments.filter(moment => moment.tag === tag), [moments, tag]);
   const lightboxList = filtered.some(moment => moment.id === openId) ? filtered : moments;
   const lightboxIndex = lightboxList.findIndex(moment => moment.id === openId);
   const tagCounts = useMemo(() => {
@@ -249,11 +246,10 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
           title="这是一间私密口令房"
           text="房间内容只对拿到 4 位口令的人开放。输入口令后即可观展；登录后可上传瞬间、点赞、投票与盖楼。"
           action={<>
-            <button type="button" className="g-btn g-btn-theme" onClick={() => setParams({ gate: "1" })}><KeyRoundIcon />输入 4 位口令</button>
+            <button type="button" className="g-btn g-btn-primary" onClick={() => setParams({ gate: "1" })}><KeyRoundIcon />输入 4 位口令</button>
             <button type="button" className="g-btn g-btn-ghost" onClick={() => navigate("/")}><ArrowLeftIcon />回到探索广场</button>
           </>}
         />
-        <p style={{ textAlign: "center", fontSize: 12.4, color: "var(--site-muted)", marginTop: 14 }}>想先看看效果？测试口令 0507 对应《周末露营与挚友派对实况》。</p>
       </div>
     );
   }
@@ -416,7 +412,6 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
 
         <Colophon
           note={`${room.is_creator ? "你是本间展厅的策展创办者。" : `本间展厅由 ${room.creator_name} 策展创办。`}所有作品、AI 视觉注脚、选票与走心短评均实时同步，支持右上角一键开启 16:9 现场流光展映。`}
-          showCredits
         />
       </div>
 

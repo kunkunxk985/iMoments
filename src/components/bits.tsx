@@ -120,13 +120,13 @@ export function useNow(interval = 30_000) {
 }
 
 export function lightPhrase(hour: number) {
-  if (hour >= 5 && hour < 8) return "晨光刚好，适合收集第一束光";
-  if (hour >= 8 && hour < 11) return "上午的光很干净，适合拍桌面";
-  if (hour >= 11 && hour < 14) return "正午适合拍影子和线条";
-  if (hour >= 14 && hour < 17) return "下午的光开始变软了";
-  if (hour >= 17 && hour < 19) return "正是 18:15 的落日时刻";
-  if (hour >= 19 && hour < 23) return "夜色与霓虹已经上线";
-  return "深夜适合拍屏幕光与台灯";
+  if (hour >= 5 && hour < 8) return "晨光微亮，适合收集今天的第一束光";
+  if (hour >= 8 && hour < 11) return "上午光线通透，适合拍器物与街角";
+  if (hour >= 11 && hour < 14) return "正午光比鲜明，适合捕捉几何与投影";
+  if (hour >= 14 && hour < 17) return "午后光线渐柔，适合散步与抓拍";
+  if (hour >= 17 && hour < 19) return "暮色渐染，适合定格黄昏与天际线";
+  if (hour >= 19 && hour < 23) return "夜幕初垂，城市霓虹与街灯亮起";
+  return "深夜静谧，适合留存屏幕微光与台灯";
 }
 
 export const clockText = (date: Date) => `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;

@@ -1,14 +1,12 @@
-import { ArrowUpRightIcon, FlameIcon, ImageIcon, KeyRoundIcon, PlusIcon } from "lucide-react";
+import { ArrowUpRightIcon, FlameIcon, KeyRoundIcon, PlusIcon } from "lucide-react";
 import { navigate, setParams } from "@/src/lib/router";
 
 export function Colophon({
   note,
   onCreate,
-  showCredits = false,
 }: {
   note: string;
   onCreate?: () => void;
-  showCredits?: boolean;
 }) {
   return (
     <footer className="g-colophon">
@@ -30,11 +28,6 @@ export function Colophon({
             {onCreate ? (
               <button type="button" onClick={onCreate}>
                 <PlusIcon /> 创办拾光活动
-              </button>
-            ) : null}
-            {showCredits ? (
-              <button type="button" onClick={() => setParams({ credits: "1" })}>
-                <ImageIcon /> 示例图来源说明
               </button>
             ) : null}
           </div>

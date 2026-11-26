@@ -2218,3 +2218,48 @@
   .g-colophon-grid { grid-template-columns: 1fr; gap: 22px; }
   .g-colophon-wordmark { flex-direction: column; align-items: flex-start; gap: 8px; }
 }
+
+/* 11. Real-Data Precision Polish (Lead Creator Width, Adaptive Folio Grid & Podium) */
+.g-lead-meta .g-card-creator {
+  max-width: 100%;
+  flex-wrap: nowrap;
+}
+.g-lead-meta .g-card-creator b {
+  font-size: 13.2px;
+  font-weight: 600;
+  color: var(--site-fg);
+  min-width: 0;
+}
+.g-card-monograph .g-card-creator {
+  max-width: 68%;
+}
+.g-grid[data-density="single"] {
+  grid-template-columns: minmax(0, 580px);
+}
+.g-grid[data-density="pair"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 1080px;
+}
+.g-podium[data-count="1"] {
+  grid-template-columns: minmax(0, 520px);
+  justify-content: center;
+}
+.g-podium[data-count="1"] .g-podium-item[data-medal="1"] {
+  order: 1;
+}
+.g-podium[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 880px;
+  margin-inline: auto;
+  width: 100%;
+}
+.g-podium[data-count="2"] .g-podium-item[data-medal="1"] { order: 1; }
+.g-podium[data-count="2"] .g-podium-item[data-medal="2"] { order: 2; }
+@media (max-width: 760px) {
+  .g-grid[data-density="single"],
+  .g-grid[data-density="pair"],
+  .g-podium[data-count="1"],
+  .g-podium[data-count="2"] {
+    grid-template-columns: 1fr;
+  }
+}

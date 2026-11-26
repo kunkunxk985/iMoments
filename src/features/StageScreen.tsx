@@ -157,7 +157,6 @@ export function StageScreen({
                     <CrownIcon />{medalName(currentRank)}
                   </span>
                 ) : null}
-                <span className="g-stage-ai-pill"><SparklesIcon />AI 共鸣 {current.ai_score}%</span>
                 <span className="g-stage-tag-pill">{current.tag}</span>
               </div>
 
@@ -181,7 +180,7 @@ export function StageScreen({
                   </div>
                 </div>
                 {current.story ? <p className="g-stage-story">“{current.story}”</p> : null}
-                {current.ai_caption ? <p className="g-stage-ai-note"><SparklesIcon />AI 拍立得旁白：{current.ai_caption}</p> : null}
+                {current.ai_caption ? <p className="g-stage-ai-note"><SparklesIcon />AI 画面注脚：{current.ai_caption}</p> : null}
                 <div className="g-stage-dots">
                   {ordered.slice(0, 14).map((m, idx) => (
                     <button key={m.id} type="button" data-active={idx === index} aria-label={`切换到第 ${idx + 1} 张`} onClick={() => setIndex(idx)} />
@@ -207,7 +206,7 @@ export function StageScreen({
               {room.visibility === "private" && room.code ? (
                 <div className="g-stage-code"><KeyRoundIcon />口令 <b>{room.code}</b></div>
               ) : (
-                <div className="g-stage-pub">公开探索广场 · 免密直达</div>
+                <div className="g-stage-pub">公开探索广场 · 扫码直达</div>
               )}
               <button type="button" className="g-stage-copy" onClick={async () => toast[await copyText(link) ? "success" : "error"]("投屏房间邀请链接已复制")}>
                 <CopyIcon />复制观众参与链接

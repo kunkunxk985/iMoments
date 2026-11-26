@@ -10,7 +10,6 @@ import { Plaza } from "@/src/pages/Plaza";
 import { Room } from "@/src/pages/Room";
 import { CreateRoom } from "@/src/dialogs/CreateRoom";
 import { CodeGate } from "@/src/dialogs/CodeGate";
-import { CreditsDialog } from "@/src/dialogs/CreditsDialog";
 import { AccountDialog } from "@/src/dialogs/AccountDialog";
 
 export default function App() {
@@ -47,7 +46,7 @@ export default function App() {
   }, [route.name]);
 
   useEffect(() => {
-    if (route.name === "plaza") document.title = "iMoments · 拾光房间 — 主题瞬间共创与互动打榜";
+    if (route.name === "plaza") document.title = "iMoments · 拾光画廊 — 主题瞬间共创与摄影展陈";
   }, [route.name]);
 
   useEffect(() => {
@@ -69,7 +68,6 @@ export default function App() {
 
       {route.params.get("create") === "1" && account ? <CreateRoom account={account} onClose={() => setParams({ create: null })} onCreated={bump} /> : null}
       {route.params.get("gate") === "1" ? <CodeGate onClose={() => setParams({ gate: null })} onUnlocked={bump} /> : null}
-      {route.params.get("credits") === "1" ? <CreditsDialog onClose={() => setParams({ credits: null })} /> : null}
       {route.params.get("account") === "1" ? (
         <AccountDialog
           account={account}

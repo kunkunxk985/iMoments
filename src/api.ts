@@ -1,6 +1,6 @@
 import { accountToken, visitorKey, type CachedAccount } from "@/src/lib/visitor";
 import type { ImageTelemetry } from "@/src/lib/image";
-import { cacheMomentAi, getCachedMomentAi, SEED_MOMENT_AI, SEED_ROOM_NOTES } from "@/src/lib/aiFallback";
+import { cacheMomentAi, getCachedMomentAi } from "@/src/lib/aiFallback";
 import type { ModeId, ThemeId, Visibility } from "@/src/config/theme";
 
 export type Account = CachedAccount;
@@ -10,7 +10,7 @@ export type Room = {
   tags: string[]; revealed: boolean; ai_curator_note: string;
   creator_name: string; creator_avatar: string; creator_handle: string; creator_uid: string;
   moment_count: number; created_at: string;
-  cover_url: string | null; is_creator: boolean; is_seed: boolean; code: string | null; share_code: string | null;
+  cover_url: string | null; is_creator: boolean; code: string | null; share_code: string | null;
 };
 export type Moment = {
   id: string; author_name: string; author_avatar: string; author_handle: string; author_uid: string;
@@ -115,14 +115,13 @@ function parseAccount(value: unknown): Account | null {
 
 function room(value: unknown): Room {
   if (!isRecord(value) || typeof value.slug !== "string") throw new RequestError("invalid_response");
-  const serverNote = str(value.ai_curator_note);
   return {
     id: str(value.id), slug: value.slug, title: str(value.title), tagline: str(value.tagline),
     visibility: value.visibility === "private" ? "private" : "public",
     mode: (["gentle", "ballot", "blind"].includes(str(value.mode)) ? value.mode : "gentle") as ModeId,
     theme: (["amber", "ginkgo", "geek", "neon", "mint"].includes(str(value.theme)) ? value.theme : "amber") as ThemeId,
     tags: strings(value.tags), revealed: bool(value.revealed),
-    ai_curator_note: serverNote || SEED_ROOM_NOTES[value.slug] || "",
+    ai_curator_note: str(value.ai_curator_note),
     creator_name: str(value.creator_name),
     creator_avatar: str(value.creator_avatar),
     creator_handle: str(value.creator_handle),
@@ -130,7 +129,6 @@ function room(value: unknown): Room {
     moment_count: num(value.moment_count), created_at: str(value.created_at),
     cover_url: typeof value.cover_url === "string" ? value.cover_url : null,
     is_creator: bool(value.is_creator),
-    is_seed: bool(value.is_seed),
     code: typeof value.code === "string" ? value.code : null,
     share_code: typeof value.share_code === "string" ? value.share_code : null,
   };
@@ -139,8 +137,6 @@ function moment(value: unknown): Moment {
   if (!isRecord(value) || typeof value.id !== "string") throw new RequestError("invalid_response");
   const w = num(value.width);
   const h = num(value.height);
-  const seedKey = typeof value.seed_key === "string" ? value.seed_key : null;
-  const seedMeta = seedKey ? SEED_MOMENT_AI[seedKey] : undefined;
   const cached = getCachedMomentAi(value.id);
   const imageUrl = typeof value.image_url === "string" ? value.image_url : null;
   return {
@@ -153,13 +149,13 @@ function moment(value: unknown): Moment {
     width: w, height: h,
     original_width: num(value.original_width, cached?.origW ?? w),
     original_height: num(value.original_height, cached?.origH ?? h),
-    has_original: value.has_original === undefined ? Boolean(seedKey || cached?.origW) : bool(value.has_original),
+    has_original: value.has_original === undefined ? Boolean(cached?.origW) : bool(value.has_original),
     original_chunked: bool(value.original_chunked),
-    ai_score: num(value.ai_score, cached?.score ?? seedMeta?.score ?? 0),
-    ai_caption: str(value.ai_caption) || cached?.caption || seedMeta?.caption || "",
+    ai_score: num(value.ai_score, cached?.score ?? 0),
+    ai_caption: str(value.ai_caption) || cached?.caption || "",
     likes: num(value.likes), comment_count: num(value.comment_count),
     votes: nullableNum(value.votes), rank: nullableNum(value.rank), created_at: str(value.created_at),
-    seed_key: seedKey,
+    seed_key: null,
     image_url: imageUrl,
     thumb_url: typeof value.thumb_url === "string" ? value.thumb_url : null,
     original_url: bool(value.original_chunked) ? null : (typeof value.original_url === "string" ? value.original_url : imageUrl),

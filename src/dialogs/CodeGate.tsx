@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { InfoIcon, KeyRoundIcon, LockIcon } from "lucide-react";
+import { KeyRoundIcon, LockIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, message, type Room } from "@/src/api";
 import { DialogShell } from "@/src/dialogs/DialogShell";
@@ -60,13 +60,13 @@ export function CodeGate({ onClose, onUnlocked, initial = "" }: { onClose: () =>
   return (
     <DialogShell
       onClose={onClose} size="sm" theme="mint" icon={<KeyRoundIcon />}
-      title="输入 4 位房间号" description="私密口令房只对拿到口令的人开放。进入后口令会保存在这台设备上。"
+      title="输入 4 位房间口令" description="私密口令房只对拿到口令的人开放。进入后口令会保存在这台设备上。"
       footer={<>
-        <span className="g-dlg-foot-note">分享链接里带口令时会自动解锁。</span>
+        <span className="g-dlg-foot-note">使用带口令的分享链接打开时将自动解锁。</span>
         <span className="g-spacer" />
         <button type="button" className="g-btn g-btn-quiet" onClick={onClose}>取消</button>
-        <button type="button" className="g-btn g-btn-theme" disabled={code.length !== 4 || busy} onClick={() => void submit(code)}>
-          {busy ? <Spinner /> : <LockIcon />}{busy ? "正在开门…" : "进入房间"}
+        <button type="button" className="g-btn g-btn-primary" disabled={code.length !== 4 || busy} onClick={() => void submit(code)}>
+          {busy ? <Spinner /> : <LockIcon />}{busy ? "正在开门…" : "进入展厅"}
         </button>
       </>}
     >
@@ -94,11 +94,6 @@ export function CodeGate({ onClose, onUnlocked, initial = "" }: { onClose: () =>
           ))}
         </div>
         {error ? <p role="alert" style={{ margin: "10px 0 0", textAlign: "center", fontSize: 12.6, color: "var(--danger)" }}>{message(error)}</p> : null}
-        <div className="g-code-hint">
-          <InfoIcon />
-          <span>只是想先看看效果？测试口令 <b style={{ fontFamily: "var(--font-display)", letterSpacing: ".12em" }}>0507</b> 对应《周末露营与挚友派对实况》。</span>
-          <button type="button" className="g-btn g-btn-sm g-btn-quiet" onClick={() => { setDigits(["0", "5", "0", "7"]); void submit("0507"); }}>一键填入</button>
-        </div>
       </div>
     </DialogShell>
   );

@@ -63,7 +63,6 @@ export function RoomCard({ room, index = 0, catalogNo }: { room: Room; index?: n
           <span className="g-card-creator">
             <Avatar name={room.creator_name} src={room.creator_avatar} size={18} />
             <b>{room.creator_name}</b>
-            {room.is_seed ? <em className="g-seed-mark">样板</em> : null}
           </span>
           <div className="g-card-tags">
             {tags.slice(0, 2).map(tag => <span key={tag} className="g-tag">{tag}</span>)}
