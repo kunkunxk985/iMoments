@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftIcon, CameraIcon, CheckIcon, CheckSquareIcon, CopyIcon, DownloadIcon, EyeIcon, FilmIcon, GiftIcon, HomeIcon, ImageIcon, KeyRoundIcon, LayoutGridIcon, LinkIcon, LockIcon, PlusIcon, QrCodeIcon, RefreshCwIcon, Trash2Icon, TrophyIcon, TvIcon, UsersIcon, UserIcon } from "lucide-react";
+import { ArrowLeftIcon, CameraIcon, CheckIcon, CheckSquareIcon, CopyIcon, DownloadIcon, EyeIcon, FilmIcon, GiftIcon, HomeIcon, ImageIcon, KeyRoundIcon, LayersIcon, LayoutGridIcon, LinkIcon, LockIcon, PlusIcon, QrCodeIcon, RefreshCwIcon, Trash2Icon, TrophyIcon, TvIcon, UsersIcon, UserIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, message, timeAgo, type Account, type Moment, type RoomView } from "@/src/api";
 import { MODES, THEMES, themeClass, type ThemeId } from "@/src/config/theme";
@@ -454,10 +454,16 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
         </div>
       </section>
 
-      {/* Mobile Clean Floating Room Card + Centered 2-Tab Bar (1:1 Faithful to Wu Yueqi's Ideal Wall Mockup #4!) */}
+      {/* Mobile Clean Floating Room Card + Centered 2-Tab Bar (With Delicate Botanical Line Watermark) */}
       <section className="g-mroom-top">
         <div className="g-wrap">
-          <div className="g-mroom-card">
+          <div className="g-mroom-card m-tactile-card">
+            <svg className="m-botanical-mark" viewBox="0 0 80 80" fill="none" aria-hidden="true">
+              <path d="M24 68C28 50 38 34 52 16" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+              <path d="M37 46C28 44 21 38 19 29C27 29 35 35 37 46Z" stroke="currentColor" strokeWidth="1.1" />
+              <path d="M42 34C51 32 58 26 60 17C52 17 44 23 42 34Z" stroke="currentColor" strokeWidth="1.1" />
+              <circle cx="52" cy="15" r="3.2" stroke="currentColor" strokeWidth="1.1" />
+            </svg>
             <button type="button" className="g-mroom-back" onClick={() => navigate("/")} aria-label="返回首页">
               <ArrowLeftIcon />
             </button>
@@ -521,6 +527,9 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
               ))}
             </div>
             <div className="g-display-toggle g-en-only" role="group" aria-label="桌面展陈模式切换">
+              <button type="button" aria-pressed={wallLayout === "table"} onClick={() => setWallLayout("table")} title="可拖拽暗房自由光桌">
+                <LayersIcon /><span>光桌</span>
+              </button>
               <button type="button" aria-pressed={wallLayout === "masonry"} onClick={() => setWallLayout("masonry")} title="画廊瀑布流展墙">
                 <LayoutGridIcon /><span>展墙</span>
               </button>

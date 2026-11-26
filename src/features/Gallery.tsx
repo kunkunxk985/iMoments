@@ -3,8 +3,9 @@ import { ArrowUpRightIcon, CameraIcon, CheckIcon, CrownIcon, EyeOffIcon, HeartIc
 import type { Moment } from "@/src/api";
 import type { ModeId } from "@/src/config/theme";
 import { Avatar, Medal } from "@/src/components/bits";
+import { GalleryRedDots, LightTable } from "@/src/desktop/LightTable";
 
-export type WallLayout = "masonry" | "strip";
+export type WallLayout = "table" | "masonry" | "strip";
 
 export type ShotActions = {
   onOpen: (id: string) => void;
@@ -115,6 +116,9 @@ export function ShotCard({ moment, rank, mode, revealed, remaining, actions, ind
         <div className="g-shot-placard">
           <span className="g-plate-no">PLATE {plateNo}</span>
           <span className="g-shot-cat">{moment.tag}</span>
+          {canVote && !sealed && (moment.votes ?? 0) > 0 ? (
+            <GalleryRedDots count={moment.votes ?? 0} id={moment.id} bump={bump === "vote"} />
+          ) : null}
           {moment.place ? (
             <span className="g-shot-place"><MapPinIcon /><span>{moment.place}</span></span>
           ) : null}
@@ -279,6 +283,15 @@ function FilmStripWall({ moments, ranks, mode, revealed, remaining, actions, onU
 export function Gallery({ moments, ranks, mode, revealed, remaining, actions, onUpload, layout = "masonry" }: {
   moments: Moment[]; ranks: Map<string, number>; mode: ModeId; revealed: boolean; remaining: number; actions: ShotActions; onUpload?: () => void; layout?: WallLayout;
 }) {
+  if (layout === "table" && moments.length > 0) {
+    return (
+      <LightTable
+        moments={moments} ranks={ranks} mode={mode} revealed={revealed}
+        remaining={remaining} actions={actions} onUpload={onUpload}
+      />
+    );
+  }
+
   if (layout === "strip" && moments.length > 0) {
     return (
       <FilmStripWall
