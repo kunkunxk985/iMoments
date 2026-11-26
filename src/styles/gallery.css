@@ -4766,3 +4766,128 @@
     box-shadow: 0 4px 12px -3px rgba(217, 67, 78, 0.5);
   }
 }
+
+/* ==========================================================================
+   15. Lossless Stage Projection Badge & Global Immersive Fullscreen Mode
+   ========================================================================== */
+.g-stage-photo {
+  image-rendering: high-quality;
+}
+@keyframes g-stage-kenburns {
+  from { opacity: 0; transform: scale(0.985); }
+  to { opacity: 1; transform: scale(1); }
+}
+.g-stage-orig-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  font-family: var(--font-editorial-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  background: rgba(16, 14, 11, 0.72);
+  color: #e8f5e9;
+  border: 1px solid rgba(165, 214, 167, 0.42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.g-stage-orig-pill[data-loading="true"] {
+  color: #ffe7b8;
+  border-color: rgba(255, 231, 184, 0.36);
+}
+
+/* Global Immersive Fullscreen Mode (Desktop + Mobile, Home + Room) */
+:root[data-immersive="true"] {
+  --nav-h: 0px;
+}
+:root[data-immersive="true"] .g-nav {
+  transform: translateY(-110%);
+  opacity: 0;
+  pointer-events: none;
+}
+:root[data-immersive="true"] .g-plaza-tabbar {
+  transform: translateY(110%);
+  opacity: 0;
+  pointer-events: none;
+}
+:root[data-immersive="true"] .g-mfab-upload {
+  bottom: calc(20px + env(safe-area-inset-bottom));
+}
+:root[data-immersive="true"] .g-dl-bar {
+  bottom: calc(16px + env(safe-area-inset-bottom));
+}
+
+.g-immersive-exit {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top));
+  right: 16px;
+  z-index: 78;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 250, 242, 0.24);
+  background: rgba(16, 14, 12, 0.68);
+  color: #fcf9f4;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font: inherit;
+  font-size: 12.2px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.55);
+  transition: background-color 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+.g-immersive-exit svg {
+  width: 14px;
+  height: 14px;
+}
+.g-immersive-exit:hover {
+  background: rgba(16, 14, 12, 0.88);
+  transform: translateY(-1px);
+}
+.g-immersive-exit:active {
+  transform: scale(0.96);
+}
+
+@media (max-width: 760px) {
+  .g-mhome-title-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .g-mhome-fs-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 12px;
+    margin-top: 4px;
+    border-radius: 99px;
+    border: 1px solid color-mix(in oklab, #cfa96e 38%, var(--site-border));
+    background: var(--site-surface);
+    color: #6b522c;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+    flex: none;
+    box-shadow: 0 4px 12px -8px rgba(72, 52, 24, 0.2);
+    transition: transform 160ms var(--ease-out);
+  }
+  .g-mhome-fs-btn svg {
+    width: 13px;
+    height: 13px;
+  }
+  .g-mhome-fs-btn:active {
+    transform: scale(0.95);
+  }
+  @media (prefers-color-scheme: dark) {
+    .g-mhome-fs-btn {
+      color: #e5cca1;
+    }
+  }
+}

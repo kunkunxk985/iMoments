@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeftIcon, ArrowRightIcon, ArrowUpRightIcon, CompassIcon, KeyRoundIcon, LayoutGridIcon, ListIcon, LockIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, ArrowUpRightIcon, CompassIcon, KeyRoundIcon, LayoutGridIcon, ListIcon, LockIcon, Maximize2Icon, Minimize2Icon, PlusIcon, SearchIcon, XIcon } from "lucide-react";
 import type { Plaza as PlazaData, Room } from "@/src/api";
 import { timeAgo } from "@/src/api";
 import { MODES, MODE_IDS, themeClass, type ModeId } from "@/src/config/theme";
@@ -96,6 +96,8 @@ export function DesktopPlaza({
   onQueryChange,
   onRetry,
   onCreate,
+  immersive,
+  onToggleImmersive,
 }: {
   data: PlazaData | null;
   rooms: Room[];
@@ -108,6 +110,8 @@ export function DesktopPlaza({
   onQueryChange: (next: string) => void;
   onRetry: () => void;
   onCreate: () => void;
+  immersive: boolean;
+  onToggleImmersive: () => void;
 }) {
   const [stageIdx, setStageIdx] = useState(0);
   const [display, setDisplay] = useState<DisplayMode>("folio");
@@ -233,6 +237,10 @@ export function DesktopPlaza({
                     <button type="button" aria-label="下一间展厅" onClick={() => stepStage(1)}><ArrowRightIcon /></button>
                   </div>
                 ) : null}
+                <button type="button" className="d-cinema-scroll" onClick={onToggleImmersive} title={immersive ? "退出沉浸全屏" : "进入沉浸全屏浏览"}>
+                  {immersive ? <Minimize2Icon /> : <Maximize2Icon />}
+                  <span>{immersive ? "退出全屏" : "沉浸全屏"}</span>
+                </button>
                 <button type="button" className="d-cinema-scroll" onClick={scrollToArchive}>
                   <span>探索全部目录</span>
                   <ArrowUpRightIcon style={{ transform: "rotate(135deg)" }} />

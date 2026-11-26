@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { DownloadIcon, HomeIcon, ImageIcon, KeyRoundIcon, LockIcon, PlusIcon, QrCodeIcon, TrophyIcon, UserIcon } from "lucide-react";
+import { DownloadIcon, HomeIcon, ImageIcon, KeyRoundIcon, LockIcon, Maximize2Icon, Minimize2Icon, PlusIcon, QrCodeIcon, TrophyIcon, UserIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, type Account, type Plaza as PlazaData } from "@/src/api";
 import { MODES, type ModeId } from "@/src/config/theme";
@@ -10,7 +10,7 @@ import { DesktopPlaza } from "@/src/desktop/DesktopPlaza";
 
 type Sort = "hot" | "new";
 
-export function Plaza({ route, version, account }: { route: Route; version: number; account: Account | null }) {
+export function Plaza({ route, version, account, immersive, onToggleImmersive }: { route: Route; version: number; account: Account | null; immersive: boolean; onToggleImmersive: () => void }) {
   const isMobile = useIsMobile();
   const openCreate = () => {
     if (!account) {
@@ -91,6 +91,8 @@ export function Plaza({ route, version, account }: { route: Route; version: numb
         onQueryChange={setQuery}
         onRetry={() => { setLoading(true); void load(); }}
         onCreate={openCreate}
+        immersive={immersive}
+        onToggleImmersive={onToggleImmersive}
       />
     );
   }
@@ -113,9 +115,20 @@ export function Plaza({ route, version, account }: { route: Route; version: numb
     <div className="g-wrap g-plaza m-silk-canvas">
       <header className="g-editorial-header">
         <div className="g-mhome-hero">
-          <div className="g-mhome-title">
-            <h1>我的实时相册</h1>
-            <p>实时收集照片，投票选出最佳瞬间</p>
+          <div className="g-mhome-title-row">
+            <div className="g-mhome-title">
+              <h1>我的实时相册</h1>
+              <p>实时收集照片，投票选出最佳瞬间</p>
+            </div>
+            <button
+              type="button"
+              className="g-mhome-fs-btn"
+              onClick={onToggleImmersive}
+              aria-label={immersive ? "退出沉浸全屏" : "进入沉浸全屏"}
+            >
+              {immersive ? <Minimize2Icon /> : <Maximize2Icon />}
+              <span>{immersive ? "退出" : "全屏"}</span>
+            </button>
           </div>
 
           {/* Row 1: Two Tall Primary Cards — 当前活动 (Left) + 排行榜 (Right) */}

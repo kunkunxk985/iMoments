@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
+import { Minimize2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "@/src/components/Toaster";
 import { api, type Account } from "@/src/api";
 import { useRoute, setParams } from "@/src/lib/router";
+import { useImmersiveFullscreen } from "@/src/lib/immersive";
 import { cachedAccount, clearAccountToken, setCachedAccount, setStoredAppearance, storedAppearance, type Appearance } from "@/src/lib/visitor";
 import { themeClass, plazaThemeFor, type ThemeId } from "@/src/config/theme";
 import { Nav } from "@/src/components/Nav";
@@ -24,6 +26,7 @@ export default function App() {
     if (saved) return saved;
     return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   });
+  const immersive = useImmersiveFullscreen();
   const onTheme = useCallback((next: ThemeId) => setTheme(next), []);
   const bump = useCallback(() => setVersion(value => value + 1), []);
 
@@ -76,12 +79,32 @@ export default function App() {
   return (
     <div className={`g-shell ${themeClass(route.name === "room" ? theme : plazaTheme)}`}>
       <div className="g-bg" aria-hidden="true" />
-      <Nav route={route} account={account} appearance={appearance} onToggleAppearance={toggleAppearance} />
+      <Nav
+        route={route}
+        account={account}
+        appearance={appearance}
+        onToggleAppearance={toggleAppearance}
+        immersive={immersive.active}
+        onToggleImmersive={immersive.toggle}
+      />
       <main className="g-main">
         {route.name === "room" && route.slug
           ? <Room slug={route.slug} route={route} version={version} account={account} onTheme={onTheme} />
-          : <Plaza route={route} version={version} account={account} />}
+          : <Plaza route={route} version={version} account={account} immersive={immersive.active} onToggleImmersive={immersive.toggle} />}
       </main>
+
+      {immersive.active ? (
+        <button
+          type="button"
+          className="g-immersive-exit"
+          onClick={() => void immersive.exit()}
+          title="退出沉浸全屏浏览（Esc）"
+          aria-label="退出沉浸全屏浏览"
+        >
+          <Minimize2Icon />
+          <span>退出沉浸</span>
+        </button>
+      ) : null}
 
       {route.params.get("create") === "1" && account ? <CreateRoom account={account} onClose={() => setParams({ create: null })} onCreated={bump} /> : null}
       {route.params.get("gate") === "1" ? <CodeGate onClose={() => setParams({ gate: null })} onUnlocked={bump} /> : null}

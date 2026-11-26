@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ApertureIcon, KeyRoundIcon, MoonIcon, PlusIcon, SunIcon, UserIcon } from "lucide-react";
+import { ApertureIcon, KeyRoundIcon, Maximize2Icon, Minimize2Icon, MoonIcon, PlusIcon, SunIcon, UserIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { Account } from "@/src/api";
 import type { Appearance } from "@/src/lib/visitor";
@@ -11,11 +11,15 @@ export function Nav({
   account,
   appearance,
   onToggleAppearance,
+  immersive,
+  onToggleImmersive,
 }: {
   route: Route;
   account: Account | null;
   appearance: Appearance;
   onToggleAppearance: () => void;
+  immersive: boolean;
+  onToggleImmersive: () => void;
 }) {
   const [scrolled, setScrolled] = useState(false);
   const now = useNow(30_000);
@@ -44,6 +48,17 @@ export function Nav({
         </span>
 
         <div className="g-nav-actions">
+          <button
+            type="button"
+            className="g-btn g-btn-ghost g-theme-switch"
+            onClick={onToggleImmersive}
+            title={immersive ? "退出沉浸全屏浏览" : "进入沉浸全屏浏览"}
+            aria-label={immersive ? "退出沉浸全屏浏览" : "进入沉浸全屏浏览"}
+          >
+            {immersive ? <Minimize2Icon /> : <Maximize2Icon />}
+            <span className="g-btn-text">{immersive ? "退出全屏" : "全屏"}</span>
+          </button>
+
           <button
             type="button"
             className="g-btn g-btn-ghost g-theme-switch"

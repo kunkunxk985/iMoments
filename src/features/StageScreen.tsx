@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, CopyIcon, CrownIcon, HeartIcon, KeyRoundIcon, MapPinIcon, Maximize2Icon, MessageCircleIcon, Minimize2Icon, PauseIcon, PlayIcon, SparklesIcon, TicketIcon, TvIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, type Comment, type Moment, type Room } from "@/src/api";
@@ -26,8 +26,16 @@ export function StageScreen({
 
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
-  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreen, setFullscreen] = useState(() => Boolean(document.fullscreenElement));
   const [feed, setFeed] = useState<Comment[]>([]);
+  const [originalSrcs, setOriginalSrcs] = useState<Record<string, string>>({});
+  const [loadingOrigId, setLoadingOrigId] = useState<string | null>(null);
+  const blobUrlsRef = useRef<string[]>([]);
+
+  useEffect(() => () => {
+    for (const url of blobUrlsRef.current) URL.revokeObjectURL(url);
+    blobUrlsRef.current = [];
+  }, []);
 
   const loadFeed = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -81,6 +89,63 @@ export function StageScreen({
   };
 
   const current = ordered[index % Math.max(1, ordered.length)];
+
+  // Progressively load lossless original photo for projection (handles both direct & chunked originals, safely falling back on non-renderable formats)
+  useEffect(() => {
+    if (!current || originalSrcs[current.id]) return;
+    const directOrig = current.original_url && current.original_url !== current.image_url ? current.original_url : null;
+    if (!directOrig && !current.original_chunked) return;
+
+    let cancelled = false;
+    setLoadingOrigId(current.id);
+
+    const verifyAndCommit = (url: string, isBlob: boolean) => {
+      const probe = new Image();
+      probe.decoding = "async";
+      probe.onload = () => {
+        if (cancelled) {
+          if (isBlob) URL.revokeObjectURL(url);
+          return;
+        }
+        if (isBlob) blobUrlsRef.current.push(url);
+        setOriginalSrcs(prev => ({ ...prev, [current.id]: url }));
+        setLoadingOrigId(curr => (curr === current.id ? null : curr));
+      };
+      probe.onerror = () => {
+        if (isBlob) URL.revokeObjectURL(url);
+        if (!cancelled) setLoadingOrigId(curr => (curr === current.id ? null : curr));
+      };
+      probe.src = url;
+    };
+
+    if (directOrig) {
+      verifyAndCommit(directOrig, false);
+    } else if (current.original_chunked) {
+      void (async () => {
+        try {
+          const manifest = await api.originalParts(current.id, code);
+          if (cancelled) return;
+          const chunks: Blob[] = [];
+          for (const part of manifest.parts) {
+            const res = await fetch(part.signedUrl, { credentials: "same-origin" });
+            if (!res.ok) throw new Error("part_fetch_failed");
+            chunks.push(await res.blob());
+            if (cancelled) return;
+          }
+          const blob = new Blob(chunks, { type: manifest.content_type || "image/jpeg" });
+          const objectUrl = URL.createObjectURL(blob);
+          verifyAndCommit(objectUrl, true);
+        } catch {
+          if (!cancelled) setLoadingOrigId(curr => (curr === current.id ? null : curr));
+        }
+      })();
+    }
+
+    return () => { cancelled = true; };
+  }, [current, code, originalSrcs]);
+
+  const displaySrc = current ? (originalSrcs[current.id] ?? current.image_url ?? current.thumb_url) : null;
+  const showingOriginal = Boolean(current && (originalSrcs[current.id] || (current.has_original && current.original_url && current.original_url === current.image_url)));
   const showsVotes = room.mode === "ballot" || (room.mode === "blind" && room.revealed);
   const top3 = ordered.slice(0, 3);
   const link = shareLink(room.slug, room.code);
@@ -114,9 +179,13 @@ export function StageScreen({
         <section className="g-stage-main">
           {current ? (
             <div className="g-stage-frame" key={current.id}>
-              {current.image_url ? <img className="g-stage-backdrop" src={current.image_url} alt="" aria-hidden="true" /> : null}
+              {current.thumb_url || current.image_url ? (
+                <img className="g-stage-backdrop" src={current.thumb_url || current.image_url || ""} alt="" aria-hidden="true" />
+              ) : null}
               <div className="g-stage-photo-wrap">
-                {current.image_url ? <img className="g-stage-photo" src={current.image_url} alt={current.story || current.author_name} /> : null}
+                {displaySrc ? (
+                  <img className="g-stage-photo" src={displaySrc} alt={current.story || current.author_name} decoding="async" />
+                ) : null}
               </div>
 
               <div className="g-stage-badges">
@@ -126,6 +195,13 @@ export function StageScreen({
                   </span>
                 ) : null}
                 <span className="g-stage-tag-pill">{current.tag}</span>
+                {showingOriginal ? (
+                  <span className="g-stage-orig-pill">
+                    无损原图{current.original_width > 0 && current.original_height > 0 ? ` · ${current.original_width}×${current.original_height}` : ""}
+                  </span>
+                ) : loadingOrigId === current.id ? (
+                  <span className="g-stage-orig-pill" data-loading="true">原图加载中…</span>
+                ) : null}
               </div>
 
               {ordered.length > 1 ? (
