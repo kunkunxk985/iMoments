@@ -16,7 +16,7 @@ import { celebrate } from "@/src/lib/celebrate";
 const W = 1080, H = 1920;
 const SERIF = '"Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", serif';
 const SANS = '-apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
-const INK = "#2b231b", MUTED = "#8a7b68", GOLD = "#b08a4a", PAPER = "#fbf7f0";
+const INK = "#111111", MUTED = "#6b6b70", ACCENT = "#111111";
 
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -73,14 +73,14 @@ export function ReportDialog({ room, moments, code, accountName, onClose }: {
 
     // paper
     const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#fbf7f0"); bg.addColorStop(1, "#f1e7d8");
+    bg.addColorStop(0, "#ffffff"); bg.addColorStop(1, "#f2f2f3");
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = "rgba(176, 138, 74, .35)"; ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(17, 17, 17, .12)"; ctx.lineWidth = 2;
     ctx.strokeRect(40, 40, W - 80, H - 80);
 
     // header
     ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
-    ctx.fillStyle = GOLD; ctx.font = `600 26px ${SANS}`;
+    ctx.fillStyle = MUTED; ctx.font = `600 26px ${SANS}`;
     ctx.fillText("i M O M E N T S  ·  拾 光 报 告", 96, 150);
     ctx.fillStyle = MUTED; ctx.font = `400 28px ${SANS}`;
     ctx.fillText(`《${room.title}》`, 96, 200);
@@ -91,9 +91,16 @@ export function ReportDialog({ room, moments, code, accountName, onClose }: {
     ctx.textAlign = "left";
     ctx.fillStyle = MUTED; ctx.font = `500 30px ${SANS}`;
     ctx.fillText(`${accountName} 的摄影人格`, 96, 300);
-    ctx.fillStyle = INK; ctx.font = `800 104px ${SERIF}`;
+    // Long AI titles shrink to fit the card width instead of running off the edge.
+    let titleSize = 104;
+    ctx.font = `800 ${titleSize}px ${SERIF}`;
+    while (titleSize > 56 && ctx.measureText(data.persona.title).width > W - 192) {
+      titleSize -= 4;
+      ctx.font = `800 ${titleSize}px ${SERIF}`;
+    }
+    ctx.fillStyle = INK;
     ctx.fillText(data.persona.title, 92, 420);
-    ctx.fillStyle = GOLD; ctx.fillRect(96, 456, 120, 6);
+    ctx.fillStyle = ACCENT; ctx.fillRect(96, 456, 120, 6);
 
     // photos
     const top = 520, gap = 20, gw = W - 192;
@@ -120,8 +127,8 @@ export function ReportDialog({ room, moments, code, accountName, onClose }: {
     ctx.font = `600 28px ${SANS}`;
     for (const k of data.persona.keywords) {
       const w = ctx.measureText(k).width + 48;
-      ctx.fillStyle = "rgba(176, 138, 74, .14)"; ctx.beginPath(); ctx.roundRect(x, y - 40, w, 56, 28); ctx.fill();
-      ctx.fillStyle = "#8a6a2e"; ctx.fillText(k, x + 24, y - 2);
+      ctx.fillStyle = "rgba(17, 17, 17, .06)"; ctx.beginPath(); ctx.roundRect(x, y - 40, w, 56, 28); ctx.fill();
+      ctx.fillStyle = INK; ctx.fillText(k, x + 24, y - 2);
       x += w + 16;
     }
 
@@ -143,7 +150,7 @@ export function ReportDialog({ room, moments, code, accountName, onClose }: {
 
     // palette
     y += 160;
-    const palette = data.colors.length ? data.colors : ["#c9b18a"];
+    const palette = data.colors.length ? data.colors : ["#d4d4d8"];
     const pw = gw / palette.length;
     palette.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(96 + i * pw, y, Math.ceil(pw), 22); });
     ctx.fillStyle = MUTED; ctx.font = `500 22px ${SANS}`; ctx.fillText("你的照片色谱", 96, y + 58);

@@ -1,0 +1,141 @@
+/* iMoments · "Museum White" skin.
+   Neutral gallery walls so the photographs carry all the colour:
+   near-white canvas, true-black type, one restrained cobalt accent for live/AI states,
+   no beige washes, gold gradients or ornaments. Loaded last; remove its @import in
+   globals.css to return to the champagne look. */
+
+/* ---------- tokens ---------- */
+html:root,
+html:root[data-appearance="light"] {
+  --site-bg: #fafafa;
+  --site-surface: #ffffff;
+  --site-fg: #111111;
+  --site-accent: #111111;
+  --site-on-accent: #ffffff;
+  --site-muted: #6b6b70;
+  --site-border: rgba(17, 17, 17, 0.09);
+  --paper: #f4f4f5;
+  --ink-soft: #2e2e33;
+  --gold: #111111;
+  --accent-live: #3157f6;
+  --accent-live-soft: rgba(49, 87, 246, 0.1);
+  --champagne: #e4e4e7;
+  --champagne-deep: #111111;
+  --champagne-soft: #f4f4f5;
+  --champagne-ink: #111111;
+  --shadow-soft: 0 1px 2px rgba(17, 17, 17, 0.04), 0 4px 14px -6px rgba(17, 17, 17, 0.08);
+  --shadow-lift: 0 2px 6px rgba(17, 17, 17, 0.05), 0 18px 40px -18px rgba(17, 17, 17, 0.2);
+}
+@media (prefers-color-scheme: dark) {
+  html:root:not([data-appearance="light"]) {
+    --site-bg: #0b0b0c; --site-surface: #141416; --site-fg: #f4f4f5; --site-accent: #f4f4f5; --site-on-accent: #0b0b0c;
+    --site-muted: #9a9aa1; --site-border: rgba(255, 255, 255, 0.09); --paper: #18181b; --ink-soft: #d4d4d8;
+    --gold: #f4f4f5; --accent-live: #7a95ff; --accent-live-soft: rgba(122, 149, 255, 0.14);
+    --champagne: #27272a; --champagne-deep: #f4f4f5; --champagne-soft: #18181b; --champagne-ink: #f4f4f5;
+  }
+}
+html:root[data-appearance="dark"] {
+  --site-bg: #0b0b0c; --site-surface: #141416; --site-fg: #f4f4f5; --site-accent: #f4f4f5; --site-on-accent: #0b0b0c;
+  --site-muted: #9a9aa1; --site-border: rgba(255, 255, 255, 0.09); --paper: #18181b; --ink-soft: #d4d4d8;
+  --gold: #f4f4f5; --accent-live: #7a95ff; --accent-live-soft: rgba(122, 149, 255, 0.14);
+  --champagne: #27272a; --champagne-deep: #f4f4f5; --champagne-soft: #18181b; --champagne-ink: #f4f4f5;
+}
+@media (max-width: 760px) {
+  html:root:not([data-appearance="dark"]) {
+    --site-bg: #fafafa; --paper: #f4f4f5; --site-border: rgba(17, 17, 17, 0.09);
+    --champagne: #e4e4e7; --champagne-deep: #111111; --champagne-soft: #f4f4f5; --champagne-ink: #111111;
+  }
+}
+
+/* ---------- remove beige washes and ornaments ---------- */
+.g-bg::before, .g-bg::after { display: none !important; }
+.m-silk-canvas { background-image: none !important; }
+.m-botanical-mark { display: none !important; }
+.m-tactile-card {
+  border: 1px solid var(--site-border) !important;
+  box-shadow: var(--shadow-soft) !important;
+}
+.g-mcard-big, .g-mcard-slim, .g-mhome-records, .g-mroom-card, .g-mrank-row {
+  box-shadow: var(--shadow-soft) !important;
+  border-color: var(--site-border) !important;
+}
+
+/* ---------- selected states & primary pills: black, not gold ---------- */
+.g-mroom-tabs button[aria-selected="true"] { color: var(--site-fg); }
+.g-mroom-tabs button[aria-selected="true"] span { background: var(--site-fg); color: var(--site-bg); box-shadow: none; }
+.g-mroom-tabs button[aria-selected="true"]::after { display: none; }
+.g-mjoin-pill, .g-mroom-qr em, .g-dl-submit, .g-ptab-plus {
+  background: var(--site-fg) !important; color: var(--site-bg) !important; box-shadow: none !important;
+}
+.g-mtrophy-icon, .g-mrecord-go, .g-mhome-fs-btn { color: var(--site-fg) !important; border-color: var(--site-border) !important; }
+.g-mslim-icon { background: var(--paper) !important; color: var(--site-fg) !important; }
+.g-mbars i, .g-mrank-bar i { background: var(--site-fg) !important; }
+.g-mpill-live, .g-mpill-sync { background: var(--accent-live-soft) !important; color: var(--accent-live) !important; }
+
+/* Light text on photo overlays: pure white instead of cream */
+.g-badge-dark, .g-shot-overlay, .g-shot-rank, .g-lb-nav, .g-podium-votes, .g-card-bottom,
+.d-cinema-center h1, .d-cinema-enter, .d-cinema-curator b, .d-cinema-arrows button, .g-immersive-exit { color: #ffffff; }
+.g-lb-bar, .g-lb-bar .g-btn-ghost, .g-lb-tools .g-btn { color: #f4f4f5; }
+
+/* ---------- chips, inputs, buttons ---------- */
+.g-chip[aria-pressed="true"], .g-chip-theme[aria-pressed="true"],
+.theme-ginkgo .g-chip-theme[aria-pressed="true"], .theme-amber .g-chip-theme[aria-pressed="true"] {
+  background: var(--site-fg); color: var(--site-bg); border-color: var(--site-fg);
+}
+.g-tag { background: var(--paper); color: var(--ink-soft); border-color: transparent; }
+.g-input:focus, .g-textarea:focus, .g-psearch-bar:focus-within {
+  border-color: var(--site-fg);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--site-fg) 10%, transparent);
+}
+.g-btn-theme, .theme-amber .g-btn-theme, .theme-ginkgo .g-btn-theme {
+  --btn-bg: var(--site-fg); --btn-fg: var(--site-bg); --btn-bd: transparent;
+  background: var(--site-fg); color: var(--site-bg); box-shadow: none;
+}
+
+/* ---------- room header: quieter kicker, calmer theme accent ---------- */
+.g-hero::after { background: var(--site-border); height: 1px; opacity: 1; }
+.g-hero-bg { background: none !important; }
+.g-room-masthead .g-hero-kicker .g-mono-label { display: none; }
+
+/* ---------- AI dock & challenge: monochrome tiles, one accent for "live" ---------- */
+.g-dock-tile, .g-dock-tile[data-tone] { --tone: var(--site-fg); --tone-bg: var(--paper); }
+.g-dock-tile[data-live], .g-dock-tile[aria-pressed="true"] {
+  border-color: var(--site-fg);
+  box-shadow: 0 0 0 1px var(--site-fg), var(--shadow-soft);
+}
+.g-dock-tile[data-live] .g-dock-icon { background: var(--accent-live-soft); color: var(--accent-live); }
+.g-dock-live { background: var(--accent-live); }
+.g-dock-bar i { background: var(--site-fg); }
+.g-ch[data-state="live"] { border-color: var(--site-fg); box-shadow: 0 0 0 1px var(--site-fg), var(--shadow-soft); }
+.g-ch-live { color: var(--accent-live); }
+.g-ch-live i { background: var(--accent-live); }
+.g-ch-icon { background: var(--site-fg); color: var(--site-bg); }
+.g-upload-challenge { background: var(--paper); border-color: var(--site-border); }
+.g-upload-challenge-tag { color: var(--accent-live); }
+.g-mosaic-bar i, .g-film-progress i, .g-demo-bar i { background: var(--site-fg); }
+.g-curator-icon, .g-sealed-icon { background: var(--site-fg); color: var(--site-bg); }
+.theme-ginkgo .g-curator-icon, .theme-amber .g-curator-icon { color: var(--site-bg); }
+.g-mroom-ai button svg, .g-psearch-spark, .g-psearch-why svg { color: var(--site-fg); }
+
+/* ---------- quick start & menus ---------- */
+.g-qs { box-shadow: none; }
+.g-qs-num { background: var(--site-fg); color: var(--site-bg); }
+.g-menu { box-shadow: 0 1px 2px rgba(17, 17, 17, 0.06), 0 16px 40px -16px rgba(17, 17, 17, 0.28); }
+
+/* ---------- dark stage & lightbox: neutral blacks instead of brown ---------- */
+.g-stage { background: #0b0b0c; color: #f4f4f5; }
+.g-lb { background: rgba(10, 10, 11, 0.94); }
+
+/* View switches & display toggles: black selection, no theme tint */
+.g-viewswitch button[aria-pressed="true"], .g-display-toggle button[aria-pressed="true"] {
+  background: var(--site-fg); color: var(--site-bg); box-shadow: none;
+}
+.g-viewswitch button[aria-pressed="true"] svg, .g-display-toggle button[aria-pressed="true"] svg { color: currentColor; }
+
+/* Phone bottom nav & floating upload: black instead of bronze/red */
+.g-ptab[data-active="true"] { color: var(--site-fg) !important; }
+.g-mfab-upload {
+  background: var(--site-fg) !important; color: var(--site-bg) !important;
+  box-shadow: 0 10px 24px -10px rgba(17, 17, 17, 0.5) !important;
+}
+.g-dlg-overlay { background: rgba(10, 10, 11, 0.5); }
