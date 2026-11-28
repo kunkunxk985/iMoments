@@ -4,7 +4,7 @@
 import { ensureSeed } from './seed.mjs';
 import {
   generateRoomVibe, judgeMomentSubmission, generateRoomAward, hasUnsafeText,
-  generateChallenge, judgeChallengeShot, generateFilmScript,
+  generateChallenge, judgeChallengeShot, generateFilmScript, generatePersona,
 } from './ai.mjs';
 import {
   hashPassword, isValidAvatar, isValidHandle, isValidPassword,
@@ -809,6 +809,39 @@ export function application({ db, storage, getUser, BackendError }) {
         starts_at: new Date(now).toISOString(), ends_at: new Date(now + minutes * 60_000).toISOString(),
       }).select(CHALLENGE_COLS));
       return Response.json({ challenge: publicChallenge(created?.[0]) }, { status: 201 });
+    }
+
+    // v5 · Personal "拾光报告": AI persona + stats for the signed-in participant in this room
+    const reportRoute = path.match(/^\/api\/rooms\/([a-z0-9-]{3,40})\/my-report$/);
+    if (reportRoute && method === 'POST') {
+      await seeded();
+      requireAccount(ident);
+      const room = await roomBySlug(reportRoute[1]);
+      assertAccess(room, ident, roomCode(request));
+      const all = (rows(await db.from('moments').select(MOMENT_COLS).eq('room_id', room.id).eq('status', 'ready').limit(240)) || []).filter(m => !m.seed_key);
+      const mine = all.filter(m => m.author_id === ident.id).sort((a, b) => (b.likes + b.votes * 3) - (a.likes + a.votes * 3));
+      if (!mine.length) fail('no_moments_yet', 409);
+      const extras = await loadExtras(room.id);
+      const ranks = rankMap(all);
+      const scores = mine.map(m => extras.get(m.id)?.challenge_score).filter(v => typeof v === 'number');
+      const persona = await generatePersona({
+        room,
+        moments: mine.map(m => ({ place: m.place, tag: m.tag, story: m.story, ai_caption: m.ai_caption, color: extras.get(m.id)?.color || null })),
+      });
+      return Response.json({
+        persona,
+        stats: {
+          photos: mine.length,
+          room_photos: all.length,
+          likes: mine.reduce((sum, m) => sum + (Number(m.likes) || 0), 0),
+          votes: showsVotes(room) ? mine.reduce((sum, m) => sum + (Number(m.votes) || 0), 0) : null,
+          best_rank: showsVotes(room) ? Math.min(...mine.map(m => ranks.get(m.id) || 999)) : null,
+          best_score: scores.length ? Math.max(...scores) : null,
+          places: new Set(mine.map(m => m.place).filter(Boolean)).size,
+        },
+        moment_ids: mine.map(m => m.id),
+        colors: mine.map(m => extras.get(m.id)?.color).filter(Boolean).slice(0, 12),
+      });
     }
 
     // v4 · AI one-click film: storyboard (order + captions) for the whole room

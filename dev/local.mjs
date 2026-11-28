@@ -189,6 +189,8 @@ export async function startLocalBackend(application, { port = 0 } = {}) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // Local secrets (e.g. OPENAI_API_KEY for real Zhipu AI) live in .env.local, which .gitignore keeps out of the repo.
+  try { process.loadEnvFile(fileURLToPath(new URL('../.env.local', import.meta.url))); console.log('Loaded .env.local'); } catch { /* optional */ }
   const { application } = await import(/* @vite-ignore */ new URL('../functions/routes.mjs', import.meta.url).href);
   const probe = async origin => {
     try {

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftIcon, CameraIcon, ClapperboardIcon, CheckIcon, CheckSquareIcon, CopyIcon, DownloadIcon, EyeIcon, FilmIcon, GiftIcon, HomeIcon, ImageIcon, KeyRoundIcon, LayersIcon, LayoutGridIcon, LinkIcon, LockIcon, PuzzleIcon, PlusIcon, QrCodeIcon, RefreshCwIcon, Trash2Icon, TrophyIcon, TvIcon, UsersIcon, UserIcon } from "lucide-react";
+import { ArrowLeftIcon, CameraIcon, ClapperboardIcon, ScrollTextIcon, CheckIcon, CheckSquareIcon, CopyIcon, DownloadIcon, EyeIcon, FilmIcon, GiftIcon, HomeIcon, ImageIcon, KeyRoundIcon, LayersIcon, LayoutGridIcon, LinkIcon, LockIcon, PuzzleIcon, PlusIcon, QrCodeIcon, RefreshCwIcon, Trash2Icon, TrophyIcon, TvIcon, UsersIcon, UserIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, message, timeAgo, type Account, type Moment, type RoomView } from "@/src/api";
 import { MODES, THEMES, themeClass, type ThemeId } from "@/src/config/theme";
@@ -21,6 +21,7 @@ const Upload = lazy(() => import("@/src/dialogs/Upload").then(m => ({ default: m
 const StageScreen = lazy(() => import("@/src/features/StageScreen").then(m => ({ default: m.StageScreen })));
 const PosterDialog = lazy(() => import("@/src/dialogs/PosterDialog").then(m => ({ default: m.PosterDialog })));
 const FilmDialog = lazy(() => import("@/src/dialogs/FilmDialog").then(m => ({ default: m.FilmDialog })));
+const ReportDialog = lazy(() => import("@/src/dialogs/ReportDialog").then(m => ({ default: m.ReportDialog })));
 const Mosaic = lazy(() => import("@/src/features/Mosaic").then(m => ({ default: m.Mosaic })));
 
 type RoomTab = "gallery" | "rank" | "download" | "mosaic";
@@ -55,6 +56,7 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
   const posterOpen = route.params.get("poster") === "1";
   const qrOpen = route.params.get("qr") === "1";
   const filmOpen = route.params.get("film") === "1";
+  const reportOpen = route.params.get("report") === "1";
   const autoTried = useRef<string | null>(null);
   const heroBgRef = useRef<HTMLDivElement>(null);
 
@@ -484,6 +486,11 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
                 <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={() => setParams({ film: "1", m: null })} title="AI 编排顺序与字幕，生成可下载的光影短片">
                   <ClapperboardIcon />AI 一键成片
                 </button>
+                {account && moments.some(m => m.mine) ? (
+                  <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={() => setParams({ report: "1", m: null })} title="AI 看完你拍的照片，生成专属摄影人格卡片">
+                    <ScrollTextIcon />我的拾光报告
+                  </button>
+                ) : null}
                 <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={async () => toast[await copyText(link) ? "success" : "error"](room.visibility === "private" ? "分享链接已复制，对方打开即自动解锁" : "展厅链接已复制")}>
                   <LinkIcon />复制链接
                 </button>
@@ -570,6 +577,14 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
               >
                 <span>拼图</span>
               </button>
+            </div>
+          ) : null}
+          {view !== "download" && moments.length > 0 ? (
+            <div className="g-mroom-ai">
+              <button type="button" onClick={() => setParams({ film: "1", m: null })}><ClapperboardIcon />AI 一键成片</button>
+              {account && moments.some(m => m.mine) ? (
+                <button type="button" onClick={() => setParams({ report: "1", m: null })}><ScrollTextIcon />我的拾光报告</button>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -869,6 +884,10 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
           challenge={data.challenge} clockOffset={data.clock_offset}
           onClose={() => setParams({ stage: null })}
         />
+      ) : null}
+
+      {reportOpen && account ? (
+        <ReportDialog room={room} moments={moments} code={code} accountName={account.display_name} onClose={() => setParams({ report: null })} />
       ) : null}
 
       {filmOpen ? (

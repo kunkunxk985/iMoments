@@ -5076,3 +5076,35 @@
 }
 /* Three mobile room tabs (photo wall · leaderboard · mosaic) share one row */
 .g-mroom-tabs:has(> button:nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.g-mroom-tabs button span { white-space: nowrap; }
+.g-mroom-tabs:has(> button:nth-child(3)) button span { padding-inline: clamp(10px, 4vw, 22px); }
+
+/* ---------- v8: Demo kit · Personal report · Mobile AI entries ---------- */
+.g-demo { display: flex; flex-direction: column; gap: 14px; }
+.g-demo-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.g-demo-steps li { display: flex; align-items: center; gap: 10px; font-size: 13.4px; color: var(--site-muted); }
+.g-demo-steps li svg { width: 18px; height: 18px; padding: 3px; border-radius: 50%; border: 1px solid var(--site-border); color: transparent; flex: none; }
+.g-demo-steps li[data-done="true"] { color: var(--site-fg); }
+.g-demo-steps li[data-done="true"] svg { background: var(--site-fg); border-color: var(--site-fg); color: var(--site-bg); }
+.g-demo-bar { height: 6px; border-radius: 99px; background: color-mix(in oklab, var(--site-fg) 8%, transparent); overflow: hidden; }
+.g-demo-bar i { display: block; height: 100%; background: var(--t1, var(--gold)); transition: width 300ms ease; }
+.g-demo-tip { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--paper); font-size: 12.6px; line-height: 1.7; color: var(--ink-soft); }
+
+.g-report { display: flex; justify-content: center; }
+.g-report-img { display: block; width: min(100%, 380px); height: auto; border-radius: 14px; box-shadow: 0 24px 50px -24px rgba(43, 35, 27, .45); }
+.g-report-canvas { position: absolute; width: 1px; height: 1px; pointer-events: none; }
+.g-report-loading { width: min(100%, 380px); aspect-ratio: 9 / 16; border-radius: 14px; background: var(--paper); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 20px; color: var(--site-muted); }
+.g-report-loading b { color: var(--site-fg); font-size: 14.5px; }
+.g-report-loading span { display: inline-flex; align-items: center; gap: 6px; font-size: 12.4px; }
+.g-report-loading svg { width: 14px; height: 14px; }
+
+.g-mroom-ai { display: none; }
+@media (max-width: 760px) {
+  .g-mroom-ai { display: flex; gap: 8px; padding: 4px 0 2px; }
+  .g-mroom-ai button {
+    flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0;
+    font: inherit; font-size: 12.8px; font-weight: 650; padding: 9px 8px; border-radius: 99px; cursor: pointer; white-space: nowrap;
+    border: 1px solid var(--site-border); background: var(--site-surface); color: var(--site-fg);
+  }
+  .g-mroom-ai button svg { width: 15px; height: 15px; color: var(--gold); flex: none; }
+}

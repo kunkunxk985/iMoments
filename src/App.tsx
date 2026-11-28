@@ -15,6 +15,7 @@ import { Room } from "@/src/pages/Room";
 const CreateRoom = lazy(() => import("@/src/dialogs/CreateRoom").then(m => ({ default: m.CreateRoom })));
 const CodeGate = lazy(() => import("@/src/dialogs/CodeGate").then(m => ({ default: m.CodeGate })));
 const AccountDialog = lazy(() => import("@/src/dialogs/AccountDialog").then(m => ({ default: m.AccountDialog })));
+const DemoKit = lazy(() => import("@/src/dialogs/DemoKit").then(m => ({ default: m.DemoKit })));
 
 export default function App() {
   const route = useRoute();
@@ -111,6 +112,7 @@ export default function App() {
       <Suspense fallback={null}>
         {route.params.get("create") === "1" && account ? <CreateRoom account={account} onClose={() => setParams({ create: null })} onCreated={bump} /> : null}
         {route.params.get("gate") === "1" ? <CodeGate onClose={() => setParams({ gate: null })} onUnlocked={bump} /> : null}
+        {route.params.get("demo") === "1" ? <DemoKit account={account} onClose={() => { setParams({ demo: null }); bump(); }} /> : null}
         {route.params.get("account") === "1" ? (
           <AccountDialog
             account={account}

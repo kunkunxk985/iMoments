@@ -321,6 +321,59 @@ export function ruleFilmScript({ room, moments }) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// v5 · Personal "拾光报告": a short persona of how one participant sees the world
+// ---------------------------------------------------------------------------
+
+function colourProfile(moments) {
+  const rgbs = moments.map(m => /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(m.color || ''))).filter(Boolean)
+    .map(m => [1, 2, 3].map(i => parseInt(m[i], 16)));
+  if (!rgbs.length) return { warm: 0.5, bright: 0.5 };
+  const avg = [0, 1, 2].map(i => rgbs.reduce((s, c) => s + c[i], 0) / rgbs.length);
+  return { warm: (avg[0] - avg[2] + 255) / 510, bright: (avg[0] * 0.2126 + avg[1] * 0.7152 + avg[2] * 0.0722) / 255 };
+}
+
+/** Offline persona from colour temperature and brightness of the participant's photos. */
+export function rulePersona({ moments }) {
+  const { warm, bright } = colourProfile(moments);
+  const places = new Set(moments.map(m => m.place).filter(Boolean)).size;
+  const pick = warm > 0.56
+    ? (bright < 0.32 ? { title: '暮色收藏家', keywords: ['暖调', '低光', '余晖'], text: '你偏爱太阳落下之后的那几分钟，画面里总留着一点不肯熄灭的暖。' }
+      : { title: '暖光捕手', keywords: ['暖调', '逆光', '温度'], text: '你的镜头总朝着有温度的地方，橙色和金色是你最常用的语言。' })
+    : warm < 0.46
+      ? { title: '冷调观察者', keywords: ['冷调', '安静', '留白'], text: '你喜欢偏蓝的、克制的画面，用安静的颜色记录热闹的城市。' }
+      : (bright < 0.32 ? { title: '夜色漫游者', keywords: ['夜景', '灯光', '城市'], text: '你更愿意在天黑之后出门，灯光和影子是你画面里的主角。' }
+        : { title: '日常诗人', keywords: ['日常', '平衡', '细节'], text: '你的照片色彩均衡、不刻意，最普通的角落也被你拍出了耐看的细节。' });
+  return {
+    ...pick,
+    text: `${pick.text}${places > 1 ? `这一次你走过了 ${places} 个地方。` : ''}`,
+    engine: 'rules',
+    model: '',
+  };
+}
+
+export async function generatePersona({ room, moments }) {
+  const list = moments.slice(0, 12).map((m, i) => `${i + 1}. 地点=${m.place || '未填'} 主色=${m.color || '未知'} 分栏=${m.tag} 故事=${(m.story || '').slice(0, 40)} AI画面注脚=${(m.ai_caption || '').slice(0, 50)}`).join('\n');
+  try {
+    const { data, model } = await callTextLLM(
+      '你是一位温柔又敏锐的摄影老师。根据一位参与者在这次活动里拍的全部照片，总结他的观看方式。要具体、有画面感，像朋友一样说话，用「你」称呼，不要空泛夸奖。只返回 JSON：{"title":"4到8字的摄影人格称号，例如「低处的光捕手」","text":"50到90字，说出他反复被什么吸引、画面有什么共同点，可以点名一张具体的照片","keywords":["2到4字关键词","关键词","关键词"]}',
+      `活动：《${room.title}》——${room.tagline}\n他拍的照片（共 ${moments.length} 张）：\n${list}`,
+      0.85,
+    );
+    const keywords = Array.isArray(data?.keywords) ? data.keywords.map(k => String(k).trim().slice(0, 6)).filter(Boolean).slice(0, 3) : [];
+    if (typeof data?.title === 'string' && data.title.trim() && typeof data?.text === 'string' && data.text.trim().length >= 20) {
+      return {
+        title: data.title.trim().replace(/^[「“"]|[」”"]$/g, '').slice(0, 12),
+        text: data.text.trim().slice(0, 140),
+        keywords: keywords.length ? keywords : rulePersona({ moments }).keywords,
+        engine: 'cloud-llm',
+        model,
+      };
+    }
+  } catch { /* fall back to rules */ }
+  return rulePersona({ moments });
+}
+
 export async function generateFilmScript({ room, moments }) {
   const list = moments.slice(0, 24).map((m, i) => `${i + 1}. id=${m.id.slice(0, 8)} 作者=${m.author_name} 地点=${m.place || '未填'} 主色=${m.color || '未知'} 分栏=${m.tag} 故事=${(m.story || '').slice(0, 40)} AI注脚=${(m.ai_caption || '').slice(0, 40)}`).join('\n');
   try {

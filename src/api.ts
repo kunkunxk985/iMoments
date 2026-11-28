@@ -29,6 +29,12 @@ export type Challenge = {
   id: string; prompt: string; hint: string; criteria: string[]; engine: string;
   starts_at: string; ends_at: string; active: boolean;
 };
+export type PersonalReport = {
+  persona: { title: string; text: string; keywords: string[]; engine: string };
+  stats: { photos: number; room_photos: number; likes: number; votes: number | null; best_rank: number | null; best_score: number | null; places: number };
+  moment_ids: string[];
+  colors: string[];
+};
 export type FilmScript = {
   title: string; opening: string; closing: string; engine: string;
   shots: { id: string; line: string }[];
@@ -354,6 +360,20 @@ export const api = {
     if (!isRecord(body)) throw new RequestError("invalid_response");
     return { score: num(body.score), comment: str(body.comment), engine: str(body.engine) };
   },
+  async myReport(slug: string, code: string | null): Promise<PersonalReport> {
+    const body = await request(`/api/rooms/${slug}/my-report`, { method: "POST", code, body: {}, signal: AbortSignal.timeout(40_000) });
+    if (!isRecord(body) || !isRecord(body.persona) || !isRecord(body.stats)) throw new RequestError("invalid_response");
+    const p = body.persona, st = body.stats;
+    return {
+      persona: { title: str(p.title), text: str(p.text), keywords: strings(p.keywords), engine: str(p.engine) },
+      stats: {
+        photos: num(st.photos), room_photos: num(st.room_photos), likes: num(st.likes), votes: nullableNum(st.votes),
+        best_rank: nullableNum(st.best_rank), best_score: nullableNum(st.best_score), places: num(st.places),
+      },
+      moment_ids: strings(body.moment_ids),
+      colors: strings(body.colors).filter(c => /^#[0-9a-f]{6}$/i.test(c)),
+    };
+  },
   async filmScript(slug: string, code: string | null): Promise<FilmScript> {
     const body = await request(`/api/rooms/${slug}/film-script`, { method: "POST", code, body: {}, signal: AbortSignal.timeout(40_000) });
     const s = isRecord(body) && isRecord(body.script) ? body.script : null;
@@ -511,6 +531,7 @@ export function message(error: unknown): string {
     feature_unavailable: "这个功能需要的数据表还没有上线，请联系站点管理员同步 schema.sql。",
     not_a_challenge_entry: "这张作品不是挑战赛作品。",
     not_enough_moments: "至少需要 2 张作品才能生成短片。",
+    no_moments_yet: "你在这个相册里还没有上传照片，先拍一张再来领报告吧。",
   } as Record<string, string>)[code] ?? "暂时无法完成操作，请稍后重试。";
 }
 
