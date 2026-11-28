@@ -139,3 +139,13 @@ html:root[data-appearance="dark"] {
   box-shadow: 0 10px 24px -10px rgba(17, 17, 17, 0.5) !important;
 }
 .g-dlg-overlay { background: rgba(10, 10, 11, 0.5); }
+
+/* Narrow phones: dock titles stay on one line */
+@media (max-width: 760px) {
+  .g-dock-text b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 360px) {
+  .g-dock-tile { padding: 9px 8px; gap: 7px; }
+  .g-dock-icon { width: 30px; height: 30px; }
+  .g-dock-text b { font-size: 12.4px; }
+}
