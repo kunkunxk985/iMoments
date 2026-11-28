@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { ChevronLeftIcon, ChevronRightIcon, CrownIcon, DownloadIcon, ExternalLinkIcon, HeartIcon, LogInIcon, MapPinIcon, MessageCircleIcon, SendIcon, ShieldCheckIcon, SparklesIcon, TicketIcon, Trash2Icon, XIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, CrownIcon, DownloadIcon, ExternalLinkIcon, HeartIcon, LogInIcon, MapPinIcon, Maximize2Icon, MessageCircleIcon, Minimize2Icon, SendIcon, ShieldCheckIcon, SparklesIcon, TicketIcon, Trash2Icon, XIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, message, timeAgo, type Account, type Comment, type Moment } from "@/src/api";
 import { MODES, medalName, themeClass, type ModeId, type ThemeId } from "@/src/config/theme";
@@ -24,11 +24,13 @@ export function Lightbox({
   const [draft, setDraft] = useState("");
   const [posting, setPosting] = useState(false);
   const [zoom, setZoom] = useState(false);
+  const [theater, setTheater] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [reassembledUrl, setReassembledUrl] = useState<string | null>(null);
   const [reassembledVerified, setReassembledVerified] = useState(false);
   const [assemblingLabel, setAssemblingLabel] = useState<string | null>(null);
+  const [autoOrigUrl, setAutoOrigUrl] = useState<string | null>(null);
   const blobUrlCache = useRef<Map<string, { url: string; ext: string; verified: boolean }>>(new Map());
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -52,13 +54,25 @@ export function Lightbox({
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true); setZoom(false); setConfirmDelete(false); setAssemblingLabel(null);
+    setLoading(true); setZoom(false); setConfirmDelete(false); setAssemblingLabel(null); setAutoOrigUrl(null);
     const cached = id ? blobUrlCache.current.get(id) : undefined;
     setReassembledUrl(cached?.url ?? null);
     setReassembledVerified(Boolean(cached?.verified));
     void loadComments(controller.signal);
     return () => controller.abort();
   }, [id, loadComments]);
+
+  // Silently upgrade single-file lossless originals in the background so Lightbox shows razor-sharp pixels
+  useEffect(() => {
+    if (!moment || moment.original_chunked) return;
+    if (!moment.original_url || moment.original_url === moment.image_url) return;
+    let cancelled = false;
+    const probe = new Image();
+    probe.decoding = "async";
+    probe.onload = () => { if (!cancelled) setAutoOrigUrl(moment.original_url); };
+    probe.src = moment.original_url;
+    return () => { cancelled = true; };
+  }, [moment]);
 
   useEffect(() => {
     const timer = window.setInterval(() => { if (document.visibilityState === "visible") void loadComments(); }, 10_000);
@@ -71,6 +85,7 @@ export function Lightbox({
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
       if (event.key === "ArrowLeft" && index > 0) onNavigate(moments[index - 1].id);
       if (event.key === "ArrowRight" && index < moments.length - 1) onNavigate(moments[index + 1].id);
+      if (event.key === "f" || event.key === "F") setTheater(v => !v);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -163,7 +178,7 @@ export function Lightbox({
     <DialogPrimitive.Root open onOpenChange={open => { if (!open) onClose(); }}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="g-dlg-overlay" style={{ background: "transparent", backdropFilter: "none" }} />
-        <DialogPrimitive.Content className={`g-lb ${themeClass(theme)}`}>
+        <DialogPrimitive.Content className={`g-lb ${themeClass(theme)}`} data-theater={theater}>
           <DialogPrimitive.Title className="g-sr">{roomTitle} · {moment.author_name} 的瞬间大图</DialogPrimitive.Title>
           <DialogPrimitive.Description className="g-sr">{moment.story || "摄影作品详情、点赞、选票与短评"}</DialogPrimitive.Description>
 
@@ -171,12 +186,22 @@ export function Lightbox({
             <div className="g-lb-bar">
               <span className="g-lb-count">{String(index + 1).padStart(2, "0")} / {String(moments.length).padStart(2, "0")}</span>
               <span style={{ fontSize: 12.6, opacity: .78, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{roomTitle}</span>
-              {reassembledVerified ? (
+              {reassembledVerified || autoOrigUrl ? (
                 <span className="g-badge g-badge-dark" style={{ marginLeft: 6, color: "#a8e6c1", borderColor: "rgba(168,230,193,0.4)" }}>
-                  <ShieldCheckIcon />原图
+                  <ShieldCheckIcon />无损原图
                 </span>
               ) : null}
               <span style={{ marginLeft: "auto" }} />
+              <button
+                type="button"
+                className="g-btn g-btn-sm g-btn-ghost"
+                onClick={() => setTheater(v => !v)}
+                title={theater ? "展开右侧短评栏（F）" : "隐藏侧栏纯净全屏看图（F）"}
+                aria-label={theater ? "展开侧栏" : "纯净全屏看图"}
+              >
+                {theater ? <Minimize2Icon /> : <Maximize2Icon />}
+                <span>{theater ? "展开信息" : "纯净看图"}</span>
+              </button>
               <button type="button" className="g-btn g-btn-icon g-btn-ghost" onClick={onClose} aria-label="关闭大图（Esc）"><XIcon /></button>
             </div>
             <div
@@ -200,7 +225,7 @@ export function Lightbox({
               {moment.image_url ? (
                 <img
                   key={`${moment.id}-${zoom && origTarget ? "orig" : "full"}`}
-                  src={zoom && origTarget ? origTarget : moment.image_url}
+                  src={zoom && origTarget ? origTarget : (autoOrigUrl ?? moment.image_url)}
                   alt={moment.story || `${moment.author_name} 的摄影作品`}
                   onClick={() => void handleZoomToggle()}
                   title={zoom ? "点击切回标准图" : "点击切换原图画质"}

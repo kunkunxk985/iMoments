@@ -4891,3 +4891,15 @@
     }
   }
 }
+
+/* Lightbox Pure Theater Mode (Full-Bleed Photo Inspection on Desktop & Mobile) */
+.g-lb[data-theater="true"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.g-lb[data-theater="true"] .g-lb-panel {
+  display: none;
+}
+.g-lb[data-theater="true"] .g-lb-canvas {
+  padding: 8px 24px 14px;
+}

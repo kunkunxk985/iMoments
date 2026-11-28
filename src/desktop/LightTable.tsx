@@ -82,6 +82,7 @@ export function LightTable({
     origY: number;
     moved: boolean;
   } | null>(null);
+  const justDraggedRef = useRef(false);
 
   const canVote = mode !== "gentle";
   const sealed = mode === "blind" && !revealed;
@@ -124,6 +125,10 @@ export function LightTable({
   };
 
   const handlePointerUpStage = () => {
+    if (dragRef.current?.moved) {
+      justDraggedRef.current = true;
+      window.setTimeout(() => { justDraggedRef.current = false; }, 120);
+    }
     dragRef.current = null;
   };
 
@@ -228,7 +233,7 @@ export function LightTable({
               }}
               onClick={e => {
                 if ((e.target as HTMLElement).closest("button")) return;
-                if (dragRef.current?.moved) return;
+                if (justDraggedRef.current || dragRef.current?.moved) return;
                 actions.onOpen(moment.id);
               }}
             >
