@@ -14,6 +14,8 @@ export type ImageTelemetry = {
   brightness: number;
   saturation: number;
   uiFlatness: number;
+  /** Average colour as #rrggbb — the photo's "tile colour" in the live mosaic. */
+  color: string;
 };
 
 export type PreparedImage = {
@@ -96,13 +98,15 @@ function extractTelemetry(source: CanvasImageSource): ImageTelemetry {
   const canvas = document.createElement("canvas");
   canvas.width = size; canvas.height = size;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return { warmth: 0.4, coolness: 0.3, greenness: 0.25, brightness: 0.5, saturation: 0.35, uiFlatness: 0.1 };
+  if (!ctx) return { warmth: 0.4, coolness: 0.3, greenness: 0.25, brightness: 0.5, saturation: 0.35, uiFlatness: 0.1, color: "#808080" };
   ctx.drawImage(source, 0, 0, size, size);
   const { data } = ctx.getImageData(0, 0, size, size);
   const total = size * size;
   let warmSum = 0, coolSum = 0, greenSum = 0, lumSum = 0, satSum = 0, flatCount = 0;
+  let rSum = 0, gSum = 0, bSum = 0;
 
   for (let i = 0; i < data.length; i += 4) {
+    rSum += data[i]; gSum += data[i + 1]; bSum += data[i + 2];
     const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
     const max = Math.max(r, g, b), min = Math.min(r, g, b);
     const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -126,6 +130,7 @@ function extractTelemetry(source: CanvasImageSource): ImageTelemetry {
     brightness: Number((lumSum / total).toFixed(3)),
     saturation: Number((satSum / total).toFixed(3)),
     uiFlatness: Number((flatCount / (total - 1)).toFixed(3)),
+    color: `#${[rSum, gSum, bSum].map(sum => Math.round(sum / total).toString(16).padStart(2, "0")).join("")}`,
   };
 }
 

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftIcon, CameraIcon, CheckIcon, CheckSquareIcon, CopyIcon, DownloadIcon, EyeIcon, FilmIcon, GiftIcon, HomeIcon, ImageIcon, KeyRoundIcon, LayersIcon, LayoutGridIcon, LinkIcon, LockIcon, PlusIcon, QrCodeIcon, RefreshCwIcon, Trash2Icon, TrophyIcon, TvIcon, UsersIcon, UserIcon } from "lucide-react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeftIcon, CameraIcon, ClapperboardIcon, CheckIcon, CheckSquareIcon, CopyIcon, DownloadIcon, EyeIcon, FilmIcon, GiftIcon, HomeIcon, ImageIcon, KeyRoundIcon, LayersIcon, LayoutGridIcon, LinkIcon, LockIcon, PuzzleIcon, PlusIcon, QrCodeIcon, RefreshCwIcon, Trash2Icon, TrophyIcon, TvIcon, UsersIcon, UserIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, message, timeAgo, type Account, type Moment, type RoomView } from "@/src/api";
 import { MODES, THEMES, themeClass, type ThemeId } from "@/src/config/theme";
@@ -11,13 +11,19 @@ import { Avatar, Ballots, Empty, ErrorState, Spinner } from "@/src/components/bi
 import { Colophon } from "@/src/components/Colophon";
 import { Gallery, type WallLayout } from "@/src/features/Gallery";
 import { CuratorAwardBox, Leaderboard } from "@/src/features/Leaderboard";
-import { Lightbox } from "@/src/features/Lightbox";
-import { Upload } from "@/src/dialogs/Upload";
-import { StageScreen } from "@/src/features/StageScreen";
-import { PosterDialog } from "@/src/dialogs/PosterDialog";
 import { QrCodeSvg, QrDialog } from "@/src/dialogs/QrDialog";
+import { ChallengePanel } from "@/src/features/Challenge";
 
-type RoomTab = "gallery" | "rank" | "download";
+// Heavy overlays load on demand. The lightbox is prefetched once the room is idle so the first tap feels instant.
+const loadLightbox = () => import("@/src/features/Lightbox");
+const Lightbox = lazy(() => loadLightbox().then(m => ({ default: m.Lightbox })));
+const Upload = lazy(() => import("@/src/dialogs/Upload").then(m => ({ default: m.Upload })));
+const StageScreen = lazy(() => import("@/src/features/StageScreen").then(m => ({ default: m.StageScreen })));
+const PosterDialog = lazy(() => import("@/src/dialogs/PosterDialog").then(m => ({ default: m.PosterDialog })));
+const FilmDialog = lazy(() => import("@/src/dialogs/FilmDialog").then(m => ({ default: m.FilmDialog })));
+const Mosaic = lazy(() => import("@/src/features/Mosaic").then(m => ({ default: m.Mosaic })));
+
+type RoomTab = "gallery" | "rank" | "download" | "mosaic";
 
 export function Room({ slug, route, version, account, onTheme }: { slug: string; route: Route; version: number; account: Account | null; onTheme: (theme: ThemeId) => void }) {
   const [data, setData] = useState<RoomView | null>(null);
@@ -25,8 +31,10 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
   const [error, setError] = useState<unknown>(null);
   const [locked, setLocked] = useState(false);
   const rawView = route.params.get("view");
-  const view: RoomTab = rawView === "rank" ? "rank" : rawView === "download" ? "download" : "gallery";
+  const view: RoomTab = rawView === "rank" || rawView === "download" || rawView === "mosaic" ? rawView : "gallery";
   const setView = (next: RoomTab) => setParams({ view: next === "gallery" ? null : next });
+  const [challengeBusy, setChallengeBusy] = useState(false);
+  const scoringRef = useRef(new Set<string>());
   const [tag, setTag] = useState<string>("all");
   const [wallLayout, setWallLayout] = useState<WallLayout>("masonry");
   const [dlSort, setDlSort] = useState<"new" | "hot">("new");
@@ -46,6 +54,7 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
   const stageOpen = route.params.get("stage") === "1";
   const posterOpen = route.params.get("poster") === "1";
   const qrOpen = route.params.get("qr") === "1";
+  const filmOpen = route.params.get("film") === "1";
   const autoTried = useRef<string | null>(null);
   const heroBgRef = useRef<HTMLDivElement>(null);
 
@@ -64,6 +73,11 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => { window.removeEventListener("scroll", onScroll); if (frame) window.cancelAnimationFrame(frame); };
   }, [slug]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void loadLightbox(); }, 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const load = useCallback(async (signal?: AbortSignal, silent = false) => {
     if (!silent) setLoading(true);
@@ -99,12 +113,14 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
     })();
   }, [locked, urlCode, load]);
 
+  // Poll faster while a live challenge is running so the big screen feels real-time.
+  const liveChallenge = Boolean(data?.challenge?.active);
   useEffect(() => {
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible" && !locked) void load(undefined, true); }, 12_000);
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible" && !locked) void load(undefined, true); }, liveChallenge ? 4_000 : 12_000);
     const onFocus = () => { if (document.visibilityState === "visible" && !locked) void load(undefined, true); };
     window.addEventListener("focus", onFocus);
     return () => { window.clearInterval(timer); window.removeEventListener("focus", onFocus); };
-  }, [load, locked]);
+  }, [load, locked, liveChallenge]);
 
   const patch = useCallback((id: string, changes: Partial<Moment>) => {
     setData(current => current ? { ...current, moments: current.moments.map(moment => moment.id === id ? { ...moment, ...changes } : moment) } : current);
@@ -126,6 +142,40 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
       setParams({ upload: null, account: "1" });
     }
   }, [uploadOpen, account]);
+
+  // Host safety net: if an entrant closed the page before the AI referee finished, score it from here.
+  useEffect(() => {
+    if (!data?.can_host || !data.challenge) return;
+    const stale = data.moments.filter(m => m.challenge?.id === data.challenge?.id && m.challenge?.score === null
+      && Date.now() - Date.parse(m.created_at) > 10_000 && !scoringRef.current.has(m.id));
+    if (!stale.length) return;
+    const next = stale[0];
+    scoringRef.current.add(next.id);
+    void api.challengeScore(next.id, code)
+      .then(result => patch(next.id, { challenge: { id: data.challenge!.id, score: result.score, comment: result.comment, engine: result.engine } }))
+      .catch(() => { scoringRef.current.delete(next.id); });
+  }, [data, code, patch]);
+
+  const startChallenge = async (minutes: number) => {
+    if (!guardLogin("发起挑战") || challengeBusy) return;
+    setChallengeBusy(true);
+    try {
+      const next = await api.startChallenge(slug, code, minutes);
+      setData(curr => curr ? { ...curr, challenge: next } : curr);
+      toast.success(`新一轮挑战：${next.prompt}`, { description: `${minutes} 分钟倒计时开始，打开投屏让大家扫码参赛` });
+    } catch (caught) { toast.error(message(caught)); }
+    finally { setChallengeBusy(false); }
+  };
+  const endChallenge = async () => {
+    if (challengeBusy) return;
+    setChallengeBusy(true);
+    try {
+      const next = await api.endChallenge(slug, code);
+      setData(curr => curr ? { ...curr, challenge: next } : curr);
+      toast.success("本轮挑战已结束，排名已锁定");
+    } catch (caught) { toast.error(message(caught)); }
+    finally { setChallengeBusy(false); }
+  };
 
   const toggleLike = useCallback(async (id: string) => {
     if (!guardLogin("点赞")) return;
@@ -431,6 +481,9 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
                     <CheckSquareIcon />{view === "download" ? "返回展墙" : "批量下载原图"}
                   </button>
                 ) : null}
+                <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={() => setParams({ film: "1", m: null })} title="AI 编排顺序与字幕，生成可下载的光影短片">
+                  <ClapperboardIcon />AI 一键成片
+                </button>
                 <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={async () => toast[await copyText(link) ? "success" : "error"](room.visibility === "private" ? "分享链接已复制，对方打开即自动解锁" : "展厅链接已复制")}>
                   <LinkIcon />复制链接
                 </button>
@@ -509,6 +562,14 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
                   <span>原图管理</span>
                 </button>
               )}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "mosaic"}
+                onClick={() => setView("mosaic")}
+              >
+                <span>拼图</span>
+              </button>
             </div>
           ) : null}
         </div>
@@ -537,12 +598,13 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
                 <FilmIcon /><span>卷轴</span>
               </button>
             </div>
-            {room.mode !== "gentle" ? (
-              <div className="g-viewswitch" role="group" aria-label="视图切换">
-                <button type="button" aria-pressed={true} onClick={() => setView("gallery")}><LayoutGridIcon />照片墙</button>
+            <div className="g-viewswitch" role="group" aria-label="视图切换">
+              <button type="button" aria-pressed={true} onClick={() => setView("gallery")}><LayoutGridIcon />照片墙</button>
+              {room.mode !== "gentle" ? (
                 <button type="button" aria-pressed={false} onClick={() => setView("rank")}><TrophyIcon />实时排行榜</button>
-              </div>
-            ) : null}
+              ) : null}
+              <button type="button" aria-pressed={false} onClick={() => setView("mosaic")}><PuzzleIcon />共创拼图</button>
+            </div>
           </div>
         </div>
       ) : null}
@@ -567,6 +629,15 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
         ) : null}
 
         {error ? <div style={{ marginBottom: 16 }}><ErrorState error={error} onRetry={() => void load()} /></div> : null}
+
+        {view !== "download" ? (
+          <ChallengePanel
+            challenge={data.challenge} moments={moments} canHost={data.can_host} clockOffset={data.clock_offset} busy={challengeBusy}
+            onStart={minutes => void startChallenge(minutes)} onEnd={() => void endChallenge()}
+            onJoin={() => { if (guardLogin("参加挑战")) setParams({ upload: "1", m: null }); }}
+            onOpen={actions.onOpen}
+          />
+        ) : null}
 
         {/* View 1: Album Management & Batch Original Download (Faithful to Mockup #2: 新人相册管理 / 打包下载全部原图) */}
         {view === "download" ? (
@@ -684,6 +755,17 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
               </button>
             </div>
           </div>
+        ) : view === "mosaic" ? (
+          <Suspense fallback={<div className="g-empty"><span className="g-empty-mark"><Spinner size={22} /></span><h3>正在拼图…</h3></div>}>
+            <div className="g-mosaic-intro">
+              <div>
+                <b>共创拼图</b>
+                <span>每张照片都是一块拼图，按颜色自动找到自己的位置，大家一起拼出这间相册的封面。点任意一块可以查看原作。</span>
+              </div>
+              <button type="button" className="g-btn g-btn-sm g-btn-quiet" onClick={() => setView("gallery")}><ArrowLeftIcon />返回照片墙</button>
+            </div>
+            <Mosaic moments={moments} targetUrl={room.cover_url} onOpen={actions.onOpen} />
+          </Suspense>
         ) : moments.length === 0 ? (
           <Empty
             icon={<CameraIcon />}
@@ -771,9 +853,11 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
         </button>
       </nav>
 
+      <Suspense fallback={null}>
       {uploadOpen && account ? (
         <Upload
           slug={room.slug} roomTitle={room.title} code={code} tags={room.tags} theme={room.theme} account={account}
+          challenge={data.challenge}
           onClose={() => setParams({ upload: null })}
           onUploaded={id => { void load(); setParams({ upload: null, m: id }); }}
         />
@@ -782,8 +866,13 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
       {stageOpen ? (
         <StageScreen
           room={room} moments={moments} ranks={ranks} code={code} stats={data.stats}
+          challenge={data.challenge} clockOffset={data.clock_offset}
           onClose={() => setParams({ stage: null })}
         />
+      ) : null}
+
+      {filmOpen ? (
+        <FilmDialog room={room} moments={moments} code={code} onClose={() => setParams({ film: null })} />
       ) : null}
 
       {posterOpen ? (
@@ -815,6 +904,7 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
           onDelete={deleteMoment}
         />
       ) : null}
+      </Suspense>
     </div>
   );
 }

@@ -1,22 +1,37 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeftIcon, ChevronRightIcon, CopyIcon, CrownIcon, HeartIcon, KeyRoundIcon, MapPinIcon, Maximize2Icon, MessageCircleIcon, Minimize2Icon, PauseIcon, PlayIcon, SparklesIcon, TicketIcon, TvIcon, XIcon } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeftIcon, ChevronRightIcon, CopyIcon, CrownIcon, GalleryHorizontalIcon, HeartIcon, KeyRoundIcon, MapPinIcon, Maximize2Icon, MessageCircleIcon, Minimize2Icon, PauseIcon, PlayIcon, PuzzleIcon, SparklesIcon, TicketIcon, TvIcon, XIcon, ZapIcon } from "lucide-react";
 import { toast } from "sonner";
-import { api, type Comment, type Moment, type Room } from "@/src/api";
+import { api, type Challenge, type Comment, type Moment, type Room } from "@/src/api";
+import { ChallengeStage } from "@/src/features/Challenge";
+
+const Mosaic = lazy(() => import("@/src/features/Mosaic").then(m => ({ default: m.Mosaic })));
 import { medalName, MODES, themeClass } from "@/src/config/theme";
 import { copyText, shareLink } from "@/src/lib/copy";
 import { Avatar } from "@/src/components/bits";
 import { QrCodeSvg } from "@/src/dialogs/QrDialog";
 
+type StageMode = "slides" | "mosaic" | "challenge";
+
 export function StageScreen({
-  room, moments, ranks, code, stats, onClose,
+  room, moments, ranks, code, stats, challenge = null, clockOffset = 0, onClose,
 }: {
   room: Room;
   moments: Moment[];
   ranks: Map<string, number>;
   code: string | null;
   stats: { moments: number; participants: number; likes: number; votes: number | null };
+  challenge?: Challenge | null;
+  clockOffset?: number;
   onClose: () => void;
 }) {
+  const [mode, setMode] = useState<StageMode>(challenge?.active ? "challenge" : "slides");
+  const lastChallenge = useRef<string | null>(challenge?.id ?? null);
+  // Jump to the challenge board whenever a new round starts.
+  useEffect(() => {
+    if (challenge?.active && challenge.id !== lastChallenge.current) setMode("challenge");
+    lastChallenge.current = challenge?.id ?? null;
+  }, [challenge?.id, challenge?.active]);
+  useEffect(() => { if (mode === "challenge" && !challenge) setMode("slides"); }, [mode, challenge]);
   const ordered = useMemo(() => {
     if (room.mode === "ballot" || (room.mode === "blind" && room.revealed)) {
       return [...moments].sort((a, b) => (b.votes ?? 0) - (a.votes ?? 0) || b.likes - a.likes);
@@ -162,6 +177,11 @@ export function StageScreen({
           <span>{MODES[room.mode].name} · {stats.moments} 帧瞬间 · {stats.participants} 人共创 · {stats.likes} 次喜欢{stats.votes !== null ? ` · ${stats.votes} 票` : ""}</span>
         </div>
         <div className="g-stage-controls">
+          <div className="g-stage-modes" role="group" aria-label="大屏模式">
+            <button type="button" aria-pressed={mode === "slides"} onClick={() => setMode("slides")}><GalleryHorizontalIcon />轮播</button>
+            <button type="button" aria-pressed={mode === "mosaic"} onClick={() => setMode("mosaic")}><PuzzleIcon />拼图</button>
+            {challenge ? <button type="button" aria-pressed={mode === "challenge"} onClick={() => setMode("challenge")}><ZapIcon />挑战</button> : null}
+          </div>
           <button type="button" className="g-stage-btn" onClick={() => setPlaying(p => !p)} title="空格键暂停或继续轮播">
             {playing ? <PauseIcon /> : <PlayIcon />}{playing ? "轮播中" : "已暂停"}
           </button>
@@ -176,8 +196,14 @@ export function StageScreen({
 
       <div className="g-stage-grid">
         {/* Main 16:9 Cinema Stage */}
-        <section className="g-stage-main">
-          {current ? (
+        <section className="g-stage-main" data-mode={mode}>
+          {mode === "challenge" && challenge ? (
+            <ChallengeStage challenge={challenge} moments={moments} clockOffset={clockOffset} />
+          ) : mode === "mosaic" ? (
+            <Suspense fallback={null}>
+              <div className="g-stage-mosaic"><Mosaic moments={moments} targetUrl={room.cover_url} variant="stage" /></div>
+            </Suspense>
+          ) : current ? (
             <div className="g-stage-frame" key={current.id}>
               {current.thumb_url || current.image_url ? (
                 <img className="g-stage-backdrop" src={current.thumb_url || current.image_url || ""} alt="" aria-hidden="true" />

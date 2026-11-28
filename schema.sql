@@ -140,3 +140,35 @@ CREATE TABLE app.moment_parts (
   UNIQUE (moment_id, part_index)
 );
 CREATE INDEX moment_parts_moment_id_idx ON app.moment_parts (moment_id, part_index);
+
+-- v4 (additive only): live photo mosaic colours and AI photo challenges.
+-- New tables only; existing tables are untouched. The Function treats both as optional,
+-- so the site keeps working if this migration has not been applied yet.
+CREATE TABLE app.moment_extras (
+  id uuid PRIMARY KEY,
+  moment_id uuid NOT NULL UNIQUE,
+  room_id uuid NOT NULL,
+  color text NOT NULL,
+  brightness integer NOT NULL,
+  saturation integer NOT NULL,
+  challenge_id uuid,
+  challenge_score integer,
+  challenge_comment text,
+  challenge_engine text,
+  created_at timestamptz NOT NULL
+);
+CREATE INDEX moment_extras_room_id_idx ON app.moment_extras (room_id);
+
+CREATE TABLE app.challenges (
+  id uuid PRIMARY KEY,
+  room_id uuid NOT NULL,
+  prompt text NOT NULL,
+  hint text NOT NULL,
+  criteria jsonb NOT NULL,
+  engine text NOT NULL,
+  creator_id text NOT NULL,
+  starts_at timestamptz NOT NULL,
+  ends_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL
+);
+CREATE INDEX challenges_room_created_at_idx ON app.challenges (room_id, created_at);

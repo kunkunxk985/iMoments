@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangleIcon, CheckIcon, HardDriveDownloadIcon, ImagePlusIcon, RefreshCwIcon, ShieldAlertIcon, SparklesIcon, UploadIcon, XIcon } from "lucide-react";
+import { AlertTriangleIcon, CheckIcon, HardDriveDownloadIcon, ImagePlusIcon, RefreshCwIcon, ShieldAlertIcon, SparklesIcon, TrophyIcon, UploadIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
-import { api, message, transfer, type Account, type AiJudgeVerdict } from "@/src/api";
+import { api, message, transfer, type Account, type AiJudgeVerdict, type Challenge } from "@/src/api";
 import { themeClass, type ThemeId } from "@/src/config/theme";
 import { DialogShell } from "@/src/dialogs/DialogShell";
 import { Avatar, Spinner } from "@/src/components/bits";
 import { MAX_SINGLE_ORIGINAL, prepareImage, sha256Blob, sliceOriginal, uploadErrorMessage, type PreparedImage } from "@/src/lib/image";
 import { nickname as storedNickname, setNickname } from "@/src/lib/visitor";
+import { celebrate } from "@/src/lib/celebrate";
 
 type Phase = "idle" | "intent" | "transfer" | "confirm" | "done";
 const STEPS: { id: Phase | "prepare"; label: string }[] = [
@@ -22,9 +23,13 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-export function Upload({ slug, roomTitle, code, tags, theme, account, onClose, onUploaded }: {
-  slug: string; roomTitle: string; code: string | null; tags: string[]; theme: ThemeId; account: Account | null; onClose: () => void; onUploaded: (id: string) => void;
+export function Upload({ slug, roomTitle, code, tags, theme, account, challenge, onClose, onUploaded }: {
+  slug: string; roomTitle: string; code: string | null; tags: string[]; theme: ThemeId; account: Account | null;
+  /** Active live challenge: the upload is submitted as an entry and scored by the AI referee. */
+  challenge?: Challenge | null;
+  onClose: () => void; onUploaded: (id: string) => void;
 }) {
+  const entryRef = useRef<string | null>(null);
   const [prepared, setPrepared] = useState<PreparedImage | null>(null);
   const [thumbDataUrl, setThumbDataUrl] = useState<string>("");
   const [fileName, setFileName] = useState("");
@@ -96,10 +101,21 @@ export function Upload({ slug, roomTitle, code, tags, theme, account, onClose, o
     try {
       await api.complete(id, code);
       if (!account) setNickname(name);
+      if (entryRef.current) {
+        setStatusLabel("AI 裁判正在看图打分…");
+        try {
+          const result = await api.challengeScore(id, code);
+          celebrate();
+          toast.success(`挑战得分 ${result.score} 分`, { description: result.comment, duration: 6000 });
+        } catch {
+          toast("作品已参赛，AI 裁判稍后会在大屏上公布得分");
+        }
+      } else {
+        toast.success("瞬间已发布");
+      }
       setPhase("done");
       setStatusLabel("");
       onUploaded(id);
-      toast.success("瞬间已发布");
       window.setTimeout(onClose, 650);
     } catch (caught) {
       setRecoverId(id);
@@ -139,8 +155,11 @@ export function Upload({ slug, roomTitle, code, tags, theme, account, onClose, o
         ai_score: verdict?.score,
         ai_caption: verdict?.caption,
         force_keep: true,
+        telemetry: prepared.telemetry,
+        challenge_id: challenge?.active ? challenge.id : undefined,
       });
       id = intent.id;
+      entryRef.current = intent.challenge_id;
       setPhase("transfer");
       const hasSingleOrig = Boolean(keepOriginal && intent.original?.signedUrl);
       const hasChunkedOrig = Boolean(keepOriginal && chunks && intent.original_parts && intent.original_parts.length === chunks.length);
@@ -208,6 +227,14 @@ export function Upload({ slug, roomTitle, code, tags, theme, account, onClose, o
       </>}
     >
       <div className={themeClass(theme)} style={{ display: "flex", flexDirection: "column", gap: 15 }}>
+        {challenge?.active ? (
+          <div className="g-upload-challenge">
+            <span className="g-upload-challenge-tag"><TrophyIcon />挑战进行中</span>
+            <b>{challenge.prompt}</b>
+            {challenge.hint ? <p>{challenge.hint}</p> : null}
+            <small>发布后自动参赛，AI 裁判会看图打分，结果实时上大屏。</small>
+          </div>
+        ) : null}
         {!prepared ? (
           <div
             className="g-drop" data-over={over} role="button" tabIndex={0}

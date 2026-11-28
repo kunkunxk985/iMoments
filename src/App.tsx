@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { Minimize2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "@/src/components/Toaster";
@@ -10,9 +10,11 @@ import { themeClass, plazaThemeFor, type ThemeId } from "@/src/config/theme";
 import { Nav } from "@/src/components/Nav";
 import { Plaza } from "@/src/pages/Plaza";
 import { Room } from "@/src/pages/Room";
-import { CreateRoom } from "@/src/dialogs/CreateRoom";
-import { CodeGate } from "@/src/dialogs/CodeGate";
-import { AccountDialog } from "@/src/dialogs/AccountDialog";
+
+// Dialogs are only needed after a click, so they load as separate chunks on demand.
+const CreateRoom = lazy(() => import("@/src/dialogs/CreateRoom").then(m => ({ default: m.CreateRoom })));
+const CodeGate = lazy(() => import("@/src/dialogs/CodeGate").then(m => ({ default: m.CodeGate })));
+const AccountDialog = lazy(() => import("@/src/dialogs/AccountDialog").then(m => ({ default: m.AccountDialog })));
 
 export default function App() {
   const route = useRoute();
@@ -106,16 +108,18 @@ export default function App() {
         </button>
       ) : null}
 
-      {route.params.get("create") === "1" && account ? <CreateRoom account={account} onClose={() => setParams({ create: null })} onCreated={bump} /> : null}
-      {route.params.get("gate") === "1" ? <CodeGate onClose={() => setParams({ gate: null })} onUnlocked={bump} /> : null}
-      {route.params.get("account") === "1" ? (
-        <AccountDialog
-          account={account}
-          stats={accountStats}
-          onClose={() => setParams({ account: null })}
-          onChanged={next => { setAccount(next); bump(); }}
-        />
-      ) : null}
+      <Suspense fallback={null}>
+        {route.params.get("create") === "1" && account ? <CreateRoom account={account} onClose={() => setParams({ create: null })} onCreated={bump} /> : null}
+        {route.params.get("gate") === "1" ? <CodeGate onClose={() => setParams({ gate: null })} onUnlocked={bump} /> : null}
+        {route.params.get("account") === "1" ? (
+          <AccountDialog
+            account={account}
+            stats={accountStats}
+            onClose={() => setParams({ account: null })}
+            onChanged={next => { setAccount(next); bump(); }}
+          />
+        ) : null}
+      </Suspense>
 
       <Toaster position="top-center" offset={80} closeButton richColors />
     </div>

@@ -24,6 +24,8 @@ const DEFAULTS = {
   accounts: { avatar_url: '', bio: '', unlocked_codes: [] },
   sessions: {},
   moment_parts: { part_index: 0, total_parts: 1, byte_size: 0, total_size: 0, content_type: 'image/jpeg', sha256: '' },
+  moment_extras: { challenge_id: null, challenge_score: null, challenge_comment: null, challenge_engine: null },
+  challenges: {},
 };
 const UNIQUE = {
   rooms: [['slug'], ['code'], ['share_code'], ['creator_id', 'idempotency_key']],
@@ -35,11 +37,12 @@ const UNIQUE = {
   accounts: [['handle']],
   sessions: [['token_hash']],
   moment_parts: [['object_path'], ['moment_id', 'part_index']],
+  moment_extras: [['moment_id']],
 };
 const matches = (row, keys, values) => keys.every(key => row[key] === values[key]);
 
 export function createMemoryRuntime() {
-  const tables = { rooms: [], moments: [], likes: [], votes: [], ballots: [], comments: [], gate_attempts: [], accounts: [], sessions: [], moment_parts: [] };
+  const tables = { rooms: [], moments: [], likes: [], votes: [], ballots: [], comments: [], gate_attempts: [], accounts: [], sessions: [], moment_parts: [], moment_extras: [], challenges: [] };
   const objects = new Map(), signatures = new Map();
   const state = { visitor: null, user: null, failList: false, loseCreate: false, loseComplete: false, ballotConflict: false };
   function reset() {

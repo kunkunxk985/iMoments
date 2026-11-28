@@ -20,6 +20,18 @@ export type Moment = {
   likes: number; comment_count: number; votes: number | null; rank: number | null; created_at: string;
   seed_key: string | null; image_url: string | null; thumb_url: string | null; original_url: string | null;
   liked: boolean; voted: boolean; mine: boolean; can_delete: boolean;
+  /** Average colour of the photo (#rrggbb), used by the live mosaic. */
+  color: string | null;
+  /** Set when the photo was submitted to a live AI challenge. */
+  challenge: { id: string; score: number | null; comment: string; engine: string } | null;
+};
+export type Challenge = {
+  id: string; prompt: string; hint: string; criteria: string[]; engine: string;
+  starts_at: string; ends_at: string; active: boolean;
+};
+export type FilmScript = {
+  title: string; opening: string; closing: string; engine: string;
+  shots: { id: string; line: string }[];
 };
 export type Comment = {
   id: string; moment_id?: string; author_name: string; author_avatar?: string;
@@ -33,6 +45,10 @@ export type MeProfile = {
 export type RoomView = {
   room: Room; moments: Moment[]; me: Me;
   stats: { moments: number; participants: number; likes: number; votes: number | null };
+  challenge: Challenge | null;
+  can_host: boolean;
+  /** Server clock minus local clock, in ms — keeps every countdown in sync. */
+  clock_offset: number;
 };
 export type Plaza = { rooms: Room[]; unlocked: Room[]; stats: { rooms: number; moments: number } };
 export type MomentDetail = { moment: Moment; comments: Comment[]; me: Me; room: { slug: string; mode: ModeId; theme: ThemeId; revealed: boolean; title: string } };
@@ -44,6 +60,7 @@ export type UploadIntent = {
   original_parts: { index: number; signedUrl: string }[] | null;
   ai_score: number;
   ai_caption: string;
+  challenge_id: string | null;
 };
 export type OriginalPartsManifest = {
   total_size: number;
@@ -161,6 +178,20 @@ function moment(value: unknown): Moment {
     original_url: bool(value.original_chunked) ? null : (typeof value.original_url === "string" ? value.original_url : imageUrl),
     liked: bool(value.liked), voted: bool(value.voted), mine: bool(value.mine),
     can_delete: value.can_delete === undefined ? bool(value.mine) : bool(value.can_delete),
+    color: typeof value.color === "string" && /^#[0-9a-f]{6}$/i.test(value.color) ? value.color : null,
+    challenge: isRecord(value.challenge) && typeof value.challenge.id === "string" ? {
+      id: value.challenge.id,
+      score: nullableNum(value.challenge.score),
+      comment: str(value.challenge.comment),
+      engine: str(value.challenge.engine),
+    } : null,
+  };
+}
+function challenge(value: unknown): Challenge | null {
+  if (!isRecord(value) || typeof value.id !== "string") return null;
+  return {
+    id: value.id, prompt: str(value.prompt), hint: str(value.hint), criteria: strings(value.criteria),
+    engine: str(value.engine), starts_at: str(value.starts_at), ends_at: str(value.ends_at), active: bool(value.active),
   };
 }
 function comment(value: unknown): Comment {
@@ -299,9 +330,37 @@ export const api = {
     const body = await request(`/api/rooms/${slug}`, { code, signal });
     if (!isRecord(body)) throw new RequestError("invalid_response");
     const stats = isRecord(body.stats) ? body.stats : {};
+    const serverNow = Date.parse(str(body.server_now));
     return {
       room: room(body.room), moments: list(body.moments).map(moment), me: me(body.me),
       stats: { moments: num(stats.moments), participants: num(stats.participants), likes: num(stats.likes), votes: nullableNum(stats.votes) },
+      challenge: challenge(body.challenge),
+      can_host: bool(body.can_host),
+      clock_offset: Number.isFinite(serverNow) ? serverNow - Date.now() : 0,
+    };
+  },
+  async startChallenge(slug: string, code: string | null, minutes: number, prompt?: string): Promise<Challenge> {
+    const body = await request(`/api/rooms/${slug}/challenges`, { method: "POST", code, body: { minutes, prompt: prompt || undefined } });
+    const parsed = isRecord(body) ? challenge(body.challenge) : null;
+    if (!parsed) throw new RequestError("invalid_response");
+    return parsed;
+  },
+  async endChallenge(slug: string, code: string | null): Promise<Challenge | null> {
+    const body = await request(`/api/rooms/${slug}/challenges/end`, { method: "POST", code });
+    return isRecord(body) ? challenge(body.challenge) : null;
+  },
+  async challengeScore(id: string, code: string | null): Promise<{ score: number; comment: string; engine: string }> {
+    const body = await request(`/api/moments/${id}/challenge-score`, { method: "POST", code, signal: AbortSignal.timeout(40_000) });
+    if (!isRecord(body)) throw new RequestError("invalid_response");
+    return { score: num(body.score), comment: str(body.comment), engine: str(body.engine) };
+  },
+  async filmScript(slug: string, code: string | null): Promise<FilmScript> {
+    const body = await request(`/api/rooms/${slug}/film-script`, { method: "POST", code, body: {}, signal: AbortSignal.timeout(40_000) });
+    const s = isRecord(body) && isRecord(body.script) ? body.script : null;
+    if (!s) throw new RequestError("invalid_response");
+    return {
+      title: str(s.title), opening: str(s.opening), closing: str(s.closing), engine: str(s.engine),
+      shots: list(s.shots).filter(isRecord).map(item => ({ id: str(item.id), line: str(item.line) })).filter(item => item.id),
     };
   },
   async reveal(slug: string, code: string | null): Promise<void> {
@@ -342,6 +401,7 @@ export const api = {
     keep_original?: boolean; original_size?: number; original_width?: number; original_height?: number; original_type?: string;
     original_parts?: number[]; original_sha256?: string;
     file_name?: string; telemetry?: ImageTelemetry; ai_score?: number; ai_caption?: string; force_keep?: boolean;
+    challenge_id?: string;
   }): Promise<UploadIntent> {
     const body = await request(`/api/rooms/${slug}/uploads`, { method: "POST", code, body: payload });
     if (!isRecord(body) || typeof body.id !== "string") throw new RequestError("invalid_response");
@@ -359,6 +419,7 @@ export const api = {
       original_parts: rawParts.length ? rawParts : null,
       ai_score: score,
       ai_caption: caption,
+      challenge_id: typeof body.challenge_id === "string" ? body.challenge_id : null,
     };
   },
   async complete(id: string, code: string | null): Promise<{ id: string; status: string; slug?: string }> {
@@ -447,6 +508,9 @@ export function message(error: unknown): string {
     invalid_user_context: "登录状态已失效，请刷新页面。",
     ai_not_configured: "站点尚未配置云端大模型密钥，暂无法使用 AI 生成。",
     ai_unavailable: "云端 AI 暂时未响应，请稍后再试或手动填写。",
+    feature_unavailable: "这个功能需要的数据表还没有上线，请联系站点管理员同步 schema.sql。",
+    not_a_challenge_entry: "这张作品不是挑战赛作品。",
+    not_enough_moments: "至少需要 2 张作品才能生成短片。",
   } as Record<string, string>)[code] ?? "暂时无法完成操作，请稍后重试。";
 }
 

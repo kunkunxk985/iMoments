@@ -2,7 +2,10 @@
 // Dependency injection exists only for the local fixture runner; index.ts keeps Deno.serve.
 // Object paths, visitor identity and counters are never taken from client claims alone.
 import { ensureSeed } from './seed.mjs';
-import { generateRoomVibe, judgeMomentSubmission, generateRoomAward, hasUnsafeText } from './ai.mjs';
+import {
+  generateRoomVibe, judgeMomentSubmission, generateRoomAward, hasUnsafeText,
+  generateChallenge, judgeChallengeShot, generateFilmScript,
+} from './ai.mjs';
 import {
   hashPassword, isValidAvatar, isValidHandle, isValidPassword,
   normalizeHandle, publicAccount, randomHex, sha256Hex, shortUid, verifyPassword,
@@ -24,6 +27,11 @@ const MAX_CHUNKED_ORIGINAL = 60 * 1024 * 1024; // chunked lossless original ceil
 const MAX_PARTS = 7;
 const PART_COLS = 'id,moment_id,part_index,total_parts,object_path,byte_size,total_size,content_type,sha256,created_at';
 const GATE_ALL = '00000000-0000-4000-8000-000000000000';
+const EXTRA_COLS = 'id,moment_id,room_id,color,brightness,saturation,challenge_id,challenge_score,challenge_comment,challenge_engine';
+const CHALLENGE_COLS = 'id,room_id,prompt,hint,criteria,engine,creator_id,starts_at,ends_at,created_at';
+const CHALLENGE_MINUTES = [3, 5, 10, 15];
+const CHALLENGE_SHOW_AFTER_MS = 30 * 60 * 1000; // results stay on screen for 30 min after the round ends
+const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export function application({ db, storage, getUser, BackendError }) {
@@ -240,6 +248,45 @@ export function application({ db, storage, getUser, BackendError }) {
     }
     return map;
   }
+  // v4 tables are optional: if the migration has not run yet, these degrade to "no data".
+  async function loadExtras(roomId) {
+    try {
+      const list = rows(await db.from('moment_extras').select(EXTRA_COLS).eq('room_id', roomId).limit(400)) || [];
+      return new Map(list.map(row => [row.moment_id, row]));
+    } catch { return new Map(); }
+  }
+  async function latestChallenge(roomId) {
+    try {
+      const list = rows(await db.from('challenges').select(CHALLENGE_COLS).eq('room_id', roomId).order('created_at', { ascending: false }).limit(1)) || [];
+      const found = list[0];
+      if (!found || Date.parse(found.ends_at) + CHALLENGE_SHOW_AFTER_MS < Date.now()) return null;
+      return found;
+    } catch { return null; }
+  }
+  const challengeActive = challenge => Boolean(challenge && Date.parse(challenge.starts_at) <= Date.now() && Date.parse(challenge.ends_at) > Date.now());
+  function publicChallenge(challenge) {
+    if (!challenge) return null;
+    return {
+      id: challenge.id, prompt: challenge.prompt, hint: challenge.hint,
+      criteria: Array.isArray(challenge.criteria) ? challenge.criteria : [],
+      engine: challenge.engine, starts_at: challenge.starts_at, ends_at: challenge.ends_at,
+      active: challengeActive(challenge),
+    };
+  }
+  const canHost = (room, ident) => isActor(ident, room.creator_id);
+
+  async function readObjectAsDataUrl(objectPath, maxBytes) {
+    const response = await storage.download(objectPath);
+    if (!response.ok) return '';
+    const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() || 'image/jpeg';
+    if (!IMAGE_TYPES.includes(type)) return '';
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (!bytes.length || bytes.length > maxBytes) return '';
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return `data:${type};base64,${btoa(binary)}`;
+  }
+
   async function coverUrl(room) {
     if (room.cover_seed_key) return `/seed/thumb/${room.cover_seed_key}.jpg`;
     if (!room.cover_thumb_path) return null;
@@ -263,8 +310,9 @@ export function application({ db, storage, getUser, BackendError }) {
   }
   const showsVotes = room => room.mode === 'ballot' || (room.mode === 'blind' && room.revealed);
 
-  function publicMoment(moment, images, state, room, ranks, profiles) {
+  function publicMoment(moment, images, state, room, ranks, profiles, extras) {
     const urls = images.get(moment.id) || {};
+    const extra = extras?.get(moment.id);
     const origW = Number(moment.original_width) || moment.width;
     const origH = Number(moment.original_height) || moment.height;
     const prof = profiles?.get(moment.author_id);
@@ -292,6 +340,13 @@ export function application({ db, storage, getUser, BackendError }) {
       liked: state.liked.includes(moment.id), voted: state.voted.includes(moment.id),
       mine: isActor(state.ident, moment.author_id),
       can_delete: isActor(state.ident, moment.author_id) || isActor(state.ident, room.creator_id),
+      color: extra?.color || null,
+      challenge: extra?.challenge_id ? {
+        id: extra.challenge_id,
+        score: typeof extra.challenge_score === 'number' ? extra.challenge_score : null,
+        comment: extra.challenge_comment || '',
+        engine: extra.challenge_engine || '',
+      } : null,
     };
   }
   function publicRoom(room, cover, ident, profiles) {
@@ -320,10 +375,15 @@ export function application({ db, storage, getUser, BackendError }) {
     state.ident = ident;
     const ranks = rankMap(moments);
     const profiles = await loadProfiles([room.creator_id, ...moments.map(m => m.author_id)]);
-    const items = moments.map(moment => publicMoment(moment, images, state, room, ranks, profiles));
+    const extras = await loadExtras(room.id);
+    const challenge = await latestChallenge(room.id);
+    const items = moments.map(moment => publicMoment(moment, images, state, room, ranks, profiles, extras));
     const participants = new Set(moments.map(moment => moment.author_id)).size;
     return {
       room: publicRoom(room, await coverUrl(room), ident, profiles),
+      challenge: publicChallenge(challenge),
+      can_host: canHost(room, ident),
+      server_now: new Date().toISOString(),
       moments: items,
       me: { liked: state.liked, voted: state.voted, used: state.used, remaining: state.remaining, authenticated: ident.authenticated, name: ident.name, avatar_url: ident.avatar_url },
       stats: {
@@ -715,6 +775,60 @@ export function application({ db, storage, getUser, BackendError }) {
       });
     }
 
+    // v4 · AI live challenge: start a timed round (AI writes the brief) or end it early
+    const challengeRoute = path.match(/^\/api\/rooms\/([a-z0-9-]{3,40})\/challenges(\/end)?$/);
+    if (challengeRoute && method === 'POST') {
+      await seeded();
+      requireAccount(ident);
+      const room = await roomBySlug(challengeRoute[1]);
+      assertAccess(room, ident, roomCode(request));
+      if (!canHost(room, ident)) fail('forbidden', 403);
+      const current = await latestChallenge(room.id);
+      if (challengeRoute[2] === '/end') {
+        if (!challengeActive(current)) return Response.json({ challenge: publicChallenge(current) });
+        const ended = rows(await db.from('challenges').update({ ends_at: new Date().toISOString() }).eq('id', current.id).select(CHALLENGE_COLS));
+        return Response.json({ challenge: publicChallenge(ended?.[0] || current) });
+      }
+      const body = await input(request);
+      const minutes = CHALLENGE_MINUTES.includes(Number(body?.minutes)) ? Number(body.minutes) : 5;
+      let previous = [];
+      try {
+        previous = (rows(await db.from('challenges').select('prompt').eq('room_id', room.id).order('created_at', { ascending: false }).limit(8)) || []).map(r => r.prompt);
+      } catch { fail('feature_unavailable', 503); }
+      const custom = typeof body?.prompt === 'string' && clean(body.prompt, 30, true) && !hasUnsafeText(body.prompt) ? body.prompt.trim() : '';
+      const brief = custom
+        ? { prompt: custom, hint: '', criteria: ['切题程度', '画面完成度', '创意'], engine: 'host', model: '' }
+        : await generateChallenge({ room, avoid: previous });
+      if (challengeActive(current)) {
+        rows(await db.from('challenges').update({ ends_at: new Date().toISOString() }).eq('id', current.id).select('id'));
+      }
+      const now = Date.now();
+      const created = rows(await db.from('challenges').insert({
+        ...stamp(), room_id: room.id, prompt: brief.prompt, hint: brief.hint, criteria: brief.criteria,
+        engine: brief.engine, creator_id: ident.id,
+        starts_at: new Date(now).toISOString(), ends_at: new Date(now + minutes * 60_000).toISOString(),
+      }).select(CHALLENGE_COLS));
+      return Response.json({ challenge: publicChallenge(created?.[0]) }, { status: 201 });
+    }
+
+    // v4 · AI one-click film: storyboard (order + captions) for the whole room
+    const filmRoute = path.match(/^\/api\/rooms\/([a-z0-9-]{3,40})\/film-script$/);
+    if (filmRoute && method === 'POST') {
+      await seeded();
+      const room = await roomBySlug(filmRoute[1]);
+      assertAccess(room, ident, roomCode(request));
+      const raw = (rows(await db.from('moments').select(MOMENT_COLS).eq('room_id', room.id).eq('status', 'ready').order('created_at', { ascending: true }).limit(40)) || []).filter(m => !m.seed_key);
+      if (raw.length < 2) fail('not_enough_moments', 409);
+      const extras = await loadExtras(room.id);
+      const profiles = await loadProfiles(raw.map(m => m.author_id));
+      const moments = raw.map(m => ({
+        id: m.id, author_name: profiles.get(m.author_id)?.display_name || m.author_name,
+        place: m.place, tag: m.tag, story: m.story, ai_caption: m.ai_caption,
+        color: extras.get(m.id)?.color || null,
+      }));
+      return Response.json({ script: await generateFilmScript({ room, moments }) });
+    }
+
     const roomRoute = path.match(/^\/api\/rooms\/([a-z0-9-]{3,40})(\/reveal|\/delete)?$/);
     if (roomRoute) {
       await seeded();
@@ -825,8 +939,7 @@ export function application({ db, storage, getUser, BackendError }) {
         full = await storage.createSignedUploadUrl(objectPath, { upsert: false, contentType: body.content_type });
         thumb = await storage.createSignedUploadUrl(thumbPath, { upsert: false, contentType: 'image/jpeg' });
         if (originalPath && !isChunked) {
-          original = await storage.createSignedUploadUrl(originalPath, { upsert: false, contentType: origType });
-        } else if (isChunked && rawParts) {
+          original = await storage.createSignedUploadUrl(originalPath, { upsert: false, contentType: origType });        } else if (isChunked && rawParts) {
           original_parts = [];
           for (let idx = 0; idx < rawParts.length; idx++) {
             const signedPart = await storage.createSignedUploadUrl(`moments/${id}/part-${idx}`, { upsert: false, contentType: 'application/octet-stream' });
@@ -834,8 +947,26 @@ export function application({ db, storage, getUser, BackendError }) {
           }
         }
       } catch { fail('storage_unavailable', 503); }
+
+      // v4: colour for the live mosaic + challenge entry (optional table, never blocks the upload)
+      let challengeEntry = null;
+      try {
+        const telemetry = body?.telemetry && typeof body.telemetry === 'object' ? body.telemetry : {};
+        const color = isHex(telemetry.color) ? telemetry.color.toLowerCase() : null;
+        const pct = v => Math.max(0, Math.min(100, Math.round(Number(v) * 100) || 0));
+        const current = isUuid(body?.challenge_id) ? await latestChallenge(room.id) : null;
+        if (current && current.id === body.challenge_id && challengeActive(current)) challengeEntry = current.id;
+        if (color || challengeEntry) {
+          rows(await db.from('moment_extras').insert({
+            ...stamp(), moment_id: id, room_id: room.id,
+            color: color || '#808080', brightness: pct(telemetry.brightness), saturation: pct(telemetry.saturation),
+            challenge_id: challengeEntry, challenge_score: null, challenge_comment: null, challenge_engine: null,
+          }));
+        }
+      } catch { challengeEntry = null; }
+
       return Response.json({
-        id, full, thumb, original, original_parts,
+        id, full, thumb, original, original_parts, challenge_id: challengeEntry,
         ai_score: aiScore, ai_caption: aiCaption,
         max_full: MAX_FULL, max_thumb: MAX_THUMB, max_original: MAX_CHUNKED_ORIGINAL,
       }, { status: 201 });
@@ -899,6 +1030,32 @@ export function application({ db, storage, getUser, BackendError }) {
         sha256: parts[0].sha256 || '',
         parts: signedParts,
       });
+    }
+
+    // v4 · AI referee scores a challenge entry from the stored thumbnail (never from client claims)
+    const challengeScoreRoute = path.match(/^\/api\/moments\/([0-9a-f-]{36})\/challenge-score$/);
+    if (challengeScoreRoute && method === 'POST') {
+      requireAccount(ident);
+      const { moment, room } = await momentInRoom(challengeScoreRoute[1], request, ident);
+      let extra = null;
+      try { extra = await one('moment_extras', EXTRA_COLS, [['moment_id', moment.id]]); } catch { fail('feature_unavailable', 503); }
+      if (!extra?.challenge_id) fail('not_a_challenge_entry', 409);
+      if (typeof extra.challenge_score === 'number') {
+        return Response.json({ score: extra.challenge_score, comment: extra.challenge_comment || '', engine: extra.challenge_engine || '' });
+      }
+      if (!isActor(ident, moment.author_id) && !canHost(room, ident)) fail('forbidden', 403);
+      const challenge = await one('challenges', CHALLENGE_COLS, [['id', extra.challenge_id]]);
+      if (!challenge) fail('not_found', 404);
+      let imageDataUrl = '';
+      try { imageDataUrl = moment.thumb_path ? await readObjectAsDataUrl(moment.thumb_path, 900 * 1024) : ''; } catch { imageDataUrl = ''; }
+      const verdict = await judgeChallengeShot({
+        challenge, imageDataUrl,
+        fallback: { brightness: Number(extra.brightness) || 50, saturation: Number(extra.saturation) || 35 },
+      });
+      rows(await db.from('moment_extras').update({
+        challenge_score: verdict.score, challenge_comment: verdict.comment, challenge_engine: verdict.engine,
+      }).eq('id', extra.id).select('id'));
+      return Response.json({ score: verdict.score, comment: verdict.comment, engine: verdict.engine });
     }
 
     const deleteMomentRoute = path.match(/^\/api\/moments\/([0-9a-f-]{36})\/delete$/);

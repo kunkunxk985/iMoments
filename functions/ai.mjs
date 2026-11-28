@@ -224,3 +224,130 @@ export async function generateRoomAward({ room, moments, topComments }) {
   }
   return cloud.award.trim().slice(0, 260);
 }
+
+// ---------------------------------------------------------------------------
+// v4 · Live AI photo challenges & one-click film storyboard
+// Every AI call has an explicit, labelled offline path (engine: 'preset' / 'rules')
+// so a live demo never stalls when the model is unreachable or unconfigured.
+// ---------------------------------------------------------------------------
+
+const PRESET_CHALLENGES = [
+  { prompt: '找一个圆形的红色物体', hint: '杯盖、路牌、灯笼、一颗番茄都可以，让红色成为画面主角。', criteria: ['画面里有明确的圆形红色主体', '主体足够突出', '构图干净'] },
+  { prompt: '拍一张让人感觉温暖的影子', hint: '低角度的光会拉长影子，试试窗边、路灯下或阳光斜照的墙面。', criteria: ['影子是画面重点', '光线带来温暖感', '影子形状有趣'] },
+  { prompt: '用三种颜色讲一个故事', hint: '找一个只包含三种主色的角落，让颜色本身形成对比或呼应。', criteria: ['画面主色清晰可数', '色彩之间有关系', '画面有叙事感'] },
+  { prompt: '此刻离你最近的一束光', hint: '屏幕、台灯、窗外、手机闪光，把光源和它照亮的东西一起拍进来。', criteria: ['光源或光线明显', '明暗层次', '有现场的真实感'] },
+  { prompt: '找到一个在等待的东西', hint: '一把空椅子、一杯没喝完的咖啡、一辆停着的单车，让它看起来在等谁。', criteria: ['主体有等待的情绪', '留白或氛围感', '构图稳定'] },
+  { prompt: '拍一个重复的图案', hint: '楼梯、窗格、地砖、键盘按键，用规律感制造节奏。', criteria: ['画面有明显重复元素', '规律中有一个变化点更佳', '线条清晰'] },
+  { prompt: '一张只拍局部的人像', hint: '手、侧脸的轮廓、被风吹起的一缕头发，不要拍全脸。', criteria: ['拍的是人的局部', '细节有表现力', '光线自然'] },
+  { prompt: '把天空放进画面的一半', hint: '让天空和地面或建筑各占一半，找一条干净的分界线。', criteria: ['天空占比接近一半', '分界线清楚', '色彩或云层有看点'] },
+];
+
+export async function generateChallenge({ room, avoid = [] }) {
+  const avoidList = avoid.map(v => String(v || '').slice(0, 30)).filter(Boolean).slice(0, 8);
+  try {
+    const { data, model } = await callTextLLM(
+      '你是线下摄影快闪活动的出题人。题目要能在 3 到 10 分钟内、用手机在室内或附近完成，具体、可判定、有趣，不要空泛的情绪词。只返回 JSON：{"prompt":"6到16字的拍摄任务","hint":"20到40字的拍摄提示","criteria":["评分要点1","评分要点2","评分要点3"]}，每个要点 4 到 14 字。',
+      `活动房间：《${room.title}》——${room.tagline}。${avoidList.length ? `不要和这些题目重复：${avoidList.join('、')}。` : ''}随机种子 ${Math.floor(Math.random() * 100000)}。`,
+      0.92,
+    );
+    const criteria = Array.isArray(data?.criteria) ? data.criteria.map(c => String(c).trim().slice(0, 20)).filter(Boolean).slice(0, 3) : [];
+    if (typeof data?.prompt === 'string' && data.prompt.trim().length >= 4 && criteria.length >= 2) {
+      return { prompt: data.prompt.trim().slice(0, 30), hint: String(data.hint || '').trim().slice(0, 80), criteria, engine: 'cloud-llm', model };
+    }
+  } catch { /* fall through to the preset bank */ }
+  const pool = PRESET_CHALLENGES.filter(item => !avoidList.includes(item.prompt));
+  const bank = pool.length ? pool : PRESET_CHALLENGES;
+  return { ...bank[Math.floor(Math.random() * bank.length)], engine: 'preset', model: '' };
+}
+
+function clampScore(value) {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : null;
+}
+
+/** Offline rule-based score from the photo's measured brightness / saturation (0-100 each). */
+export function ruleChallengeScore({ brightness = 50, saturation = 35 } = {}) {
+  const exposure = 100 - Math.min(100, Math.abs(brightness - 52) * 2.2);
+  const colour = Math.min(100, saturation * 1.6);
+  const score = Math.max(40, Math.min(95, Math.round(52 + exposure * 0.22 + colour * 0.2)));
+  const comment = brightness < 22 ? '画面偏暗。AI 未接入，按曝光与色彩临时估分。'
+    : saturation > 55 ? '色彩饱满抢眼。AI 未接入，按曝光与色彩临时估分。'
+      : '曝光均衡。AI 未接入，按曝光与色彩临时估分。';
+  return { score, comment, matches: true, engine: 'rules', model: '' };
+}
+
+export async function judgeChallengeShot({ challenge, imageDataUrl, fallback }) {
+  const prompt = [
+    '你是摄影快闪挑战的现场裁判，先认真看图，再严格按题目打分。',
+    `题目：「${challenge.prompt}」`,
+    `评分要点：${(Array.isArray(challenge.criteria) ? challenge.criteria : []).join('；')}`,
+    '切题是前提：明显不切题的作品总分不超过 40。',
+    '只返回 JSON：{"matches":true或false,"score":0到100的整数,"comment":"18到32字的现场点评，具体说出画面里的东西，像主持人一样有温度，不要套话"}',
+  ].join('\n');
+  if (imageDataUrl) {
+    try {
+      const { data, model } = await callVisionLLM(imageDataUrl, prompt);
+      const score = clampScore(data?.score);
+      const comment = typeof data?.comment === 'string' ? data.comment.trim().replace(/^[「“"]|[」”"]$/g, '').slice(0, 60) : '';
+      if (score !== null && comment) {
+        return { score: data?.matches === false ? Math.min(score, 40) : score, comment, matches: data?.matches !== false, engine: 'cloud-vision', model };
+      }
+    } catch { /* fall back to rules */ }
+  }
+  return ruleChallengeScore(fallback);
+}
+
+function hueOf(hex) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex || ''));
+  if (!m) return 999;
+  const [r, g, b] = [1, 2, 3].map(i => parseInt(m[i], 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  if (d < 0.06) return 500 + (1 - max) * 100; // greys and near-blacks last, light to dark
+  let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h *= 60; if (h < 0) h += 360;
+  return (h + 30) % 360; // magenta-reds first, then oranges, yellows, greens, ending at cool blues
+}
+
+/** Offline storyboard: a warm-to-cool colour journey, captions from existing AI notes and stories. */
+export function ruleFilmScript({ room, moments }) {
+  const ordered = [...moments].sort((a, b) => hueOf(a.color) - hueOf(b.color));
+  return {
+    title: room.title.slice(0, 24),
+    opening: room.tagline.slice(0, 40),
+    shots: ordered.map(m => ({ id: m.id, line: String(m.ai_caption || m.story || `${m.author_name} · ${m.place || m.tag}`).slice(0, 34) })),
+    closing: `${new Set(moments.map(m => m.author_name)).size} 位拍摄者，${moments.length} 个瞬间，一起留住了这一刻。`,
+    engine: 'rules',
+    model: '',
+  };
+}
+
+export async function generateFilmScript({ room, moments }) {
+  const list = moments.slice(0, 24).map((m, i) => `${i + 1}. id=${m.id.slice(0, 8)} 作者=${m.author_name} 地点=${m.place || '未填'} 主色=${m.color || '未知'} 分栏=${m.tag} 故事=${(m.story || '').slice(0, 40)} AI注脚=${(m.ai_caption || '').slice(0, 40)}`).join('\n');
+  try {
+    const { data, model } = await callTextLLM(
+      '你是一位短片导演，要把一组摄影作品剪成 30 到 60 秒的光影短片。请决定出场顺序（让色彩或情绪有连贯的流动，开头抓人、结尾有余韵），并为每张写一句字幕。字幕 8 到 22 字，具体、有画面感、口语化，前后能连成一段叙事，不要反复使用「光」「瞬间」这类词。只返回 JSON：{"title":"6到14字片名","opening":"10到24字开场字幕","shots":[{"id":"作品id的前8位","line":"字幕"}],"closing":"12到30字结尾字幕"}，shots 要包含全部作品且每张只出现一次。',
+      `房间：《${room.title}》——${room.tagline}\n作品：\n${list}`,
+      0.82,
+    );
+    const byPrefix = new Map(moments.map(m => [m.id.slice(0, 8), m]));
+    const seen = new Set();
+    const shots = [];
+    for (const s of Array.isArray(data?.shots) ? data.shots : []) {
+      const m = byPrefix.get(String(s?.id || '').slice(0, 8));
+      const line = String(s?.line || '').trim().slice(0, 34);
+      if (m && line && !seen.has(m.id)) { seen.add(m.id); shots.push({ id: m.id, line }); }
+    }
+    for (const m of moments) if (!seen.has(m.id)) shots.push({ id: m.id, line: String(m.ai_caption || m.story || m.place || m.tag).slice(0, 34) });
+    if (shots.length && typeof data?.title === 'string' && data.title.trim()) {
+      return {
+        title: data.title.trim().slice(0, 24),
+        opening: String(data.opening || room.tagline).trim().slice(0, 40),
+        shots,
+        closing: String(data.closing || '').trim().slice(0, 48) || ruleFilmScript({ room, moments }).closing,
+        engine: 'cloud-llm',
+        model,
+      };
+    }
+  } catch { /* fall back to rules */ }
+  return ruleFilmScript({ room, moments });
+}
