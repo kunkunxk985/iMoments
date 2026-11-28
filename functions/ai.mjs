@@ -181,6 +181,8 @@ export async function judgeMomentSubmission({ room, tag, place, story, fileName,
     `- 拍摄地点：${place || '未填'}`,
     `- 用户故事：${story || '未填'}`,
     ``,
+    `判断是否偏题时只看画面内容与房间主题是否契合；用户填写的地点、故事只作参考，即使与画面对不上也不能据此判为偏题。要宽松：只要画面和主题沾边（相近的时间、色调、场景或情绪）就算契合，只有完全无关（例如主题是落日，照片却是一份文件截图）才判为偏题。`,
+    ``,
     `请严格只返回一段 JSON（不要输出其他文字）：`,
     `{"matches":true或false,"reason":"若画面内容与房间主题明显无关，请用25字以内如实说明你看到的画面是什么、为什么偏题；若契合则填空字符串","caption":"20到38字之间，严格基于你真实看到的画面细节写一句克制、有质感的摄影注脚，禁止空洞套话，不要加引号"}`,
   ].join('\n');
@@ -214,15 +216,16 @@ export async function generateRoomAward({ room, moments, topComments }) {
   const totalLikes = moments.reduce((s, m) => s + (Number(m.likes) || 0), 0);
   const totalVotes = moments.reduce((s, m) => s + (Number(m.votes) || 0), 0);
 
+  const modeName = { gentle: '温柔共赏', ballot: '稀缺选票冲榜', blind: '盲盒开奖' }[room.mode] || '共创';
   const { data: cloud } = await callTextLLM(
-    '你是「iMoments 拾光房间」的首席策展人。请根据当前房间排名前三的作品与评论氛围，只返回 JSON（不要输出其他文字）：{"award":"100到160字之间、克制有温度的本场高光策展小记与前三名点名点评"}。',
-    `房间：《${room.title}》（赛制：${room.mode}，共${moments.length}件作品，${totalLikes}次喜欢，${totalVotes}张选票）\n前三名：${top3.map((m, i) => `第${i + 1}名 ${m.author_name}(${m.place || m.tag}, ${m.votes || 0}票/${m.likes}赞): ${m.story || m.ai_caption || '无文字'}`).join('；')}\n精选短评：${(topComments || []).slice(0, 4).map(c => c.body).join(' / ')}`,
+    '你是「iMoments 拾光画廊」的首席策展人。请根据当前房间排名前三的作品与评论氛围，只返回 JSON（不要输出其他文字）：{"award":"100到160字之间、克制有温度的本场高光策展小记与前三名点名点评"}。不要出现英文或系统字段名；还没有人投票时不要提选票，改从画面和地点去点评。作品没有标题，用「拍摄者 + 地点」来指代，不要把房间标题当作作品名。',
+    `房间：《${room.title}》（赛制：${modeName}，共${moments.length}件作品，${totalLikes}次喜欢，${totalVotes}张选票）\n前三名：${top3.map((m, i) => `第${i + 1}名 ${m.author_name}(${m.place || m.tag}, ${m.votes || 0}票/${m.likes}赞): ${m.story || m.ai_caption || '无文字'}`).join('；')}\n精选短评：${(topComments || []).slice(0, 4).map(c => c.body).join(' / ')}`,
     0.78
   );
   if (!cloud || typeof cloud.award !== 'string' || cloud.award.trim().length < 15) {
     throw aiError('ai_unavailable', 503);
   }
-  return cloud.award.trim().slice(0, 260);
+  return tidyText(cloud.award, 170);
 }
 
 // ---------------------------------------------------------------------------
@@ -242,12 +245,19 @@ const PRESET_CHALLENGES = [
   { prompt: '把天空放进画面的一半', hint: '让天空和地面或建筑各占一半，找一条干净的分界线。', criteria: ['天空占比接近一半', '分界线清楚', '色彩或云层有看点'] },
 ];
 
+// Each round leans on a different angle so consecutive briefs don't collapse into the same idea.
+const CHALLENGE_ANGLES = [
+  '某种具体颜色', '某种几何形状', '带文字或数字的东西', '人的手或手势', '影子', '物体的纹理和质感',
+  '成对或重复出现的东西', '强烈的对比（大小、明暗、新旧）', '一个表情或情绪', '从一个不寻常的角度看日常物件',
+];
+
 export async function generateChallenge({ room, avoid = [] }) {
   const avoidList = avoid.map(v => String(v || '').slice(0, 30)).filter(Boolean).slice(0, 8);
+  const angle = CHALLENGE_ANGLES[Math.floor(Math.random() * CHALLENGE_ANGLES.length)];
   try {
     const { data, model } = await callTextLLM(
-      '你是线下摄影快闪活动的出题人。题目要能在 3 到 10 分钟内、用手机在室内或附近完成，具体、可判定、有趣，不要空泛的情绪词。只返回 JSON：{"prompt":"6到16字的拍摄任务","hint":"20到40字的拍摄提示","criteria":["评分要点1","评分要点2","评分要点3"]}，每个要点 4 到 14 字。',
-      `活动房间：《${room.title}》——${room.tagline}。${avoidList.length ? `不要和这些题目重复：${avoidList.join('、')}。` : ''}随机种子 ${Math.floor(Math.random() * 100000)}。`,
+      '你是线下摄影快闪活动的出题人。参与者此刻在一个室内会场（教室、展厅、会议室）里，只有手机，限时 3 到 10 分钟。题目必须保证在会场里马上就能拍到：围绕身边的物件、颜色、形状、光影、人和动作出题，可以借用活动主题的情绪，但绝不能要求特定时间、天气、户外风景、窗外自然光或需要“模拟”的场景，优先出“找到某种物件或颜色”这类在任何会场都一定存在的题目。题目要具体、可判定、有一点好玩，例如「找一个圆形的红色物体」「拍下一张写着数字的东西」「让两只手讲一个故事」。只返回 JSON：{"prompt":"6到14字的拍摄任务","hint":"16到36字的拍摄提示，告诉大家去会场哪里找","criteria":["评分要点1","评分要点2","评分要点3"]}，每个要点 4 到 12 字。',
+      `活动主题：《${room.title}》——${room.tagline}。这一轮请围绕「${angle}」出题。${avoidList.length ? `不要和这些题目重复：${avoidList.join('、')}。` : ''}随机种子 ${Math.floor(Math.random() * 100000)}。`,
       0.92,
     );
     const criteria = Array.isArray(data?.criteria) ? data.criteria.map(c => String(c).trim().slice(0, 20)).filter(Boolean).slice(0, 3) : [];
@@ -258,6 +268,18 @@ export async function generateChallenge({ room, avoid = [] }) {
   const pool = PRESET_CHALLENGES.filter(item => !avoidList.includes(item.prompt));
   const bank = pool.length ? pool : PRESET_CHALLENGES;
   return { ...bank[Math.floor(Math.random() * bank.length)], engine: 'preset', model: '' };
+}
+
+/** Removes stock openers and trims to the last full sentence/clause that fits, so text never ends mid-word. */
+export function tidyText(raw, max) {
+  let text = String(raw || '').trim().replace(/^[「“"]|[」”"]$/g, '')
+    .replace(/^(这张照片|这幅作品|画面中的?|图片中的?|照片中的?|在这张照片中，?)/, '').trim();
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const stop = Math.max(cut.lastIndexOf('。'), cut.lastIndexOf('！'), cut.lastIndexOf('？'));
+  if (stop >= max * 0.35) return cut.slice(0, stop + 1);
+  const comma = Math.max(cut.lastIndexOf('，'), cut.lastIndexOf('；'), cut.lastIndexOf('、'));
+  return (comma >= max * 0.5 ? cut.slice(0, comma) : cut.slice(0, max - 1)) + '。';
 }
 
 function clampScore(value) {
@@ -281,14 +303,15 @@ export async function judgeChallengeShot({ challenge, imageDataUrl, fallback }) 
     '你是摄影快闪挑战的现场裁判，先认真看图，再严格按题目打分。',
     `题目：「${challenge.prompt}」`,
     `评分要点：${(Array.isArray(challenge.criteria) ? challenge.criteria : []).join('；')}`,
-    '切题是前提：明显不切题的作品总分不超过 40。',
-    '只返回 JSON：{"matches":true或false,"score":0到100的整数,"comment":"18到32字的现场点评，具体说出画面里的东西，像主持人一样有温度，不要套话"}',
+    '切题是前提：明显不切题的作品总分不超过 40。分数要拉开差距：勉强切题 55-70，完成得好 75-88，构图或创意让人眼前一亮才给 90 以上。',
+    '点评像现场主持人对着大屏说话：先点出画面里一个具体的东西，再给一句有温度或俏皮的评价。不要以「画面中」「图片中」「这张照片」开头，不要套话。不切题时直接、友好地说出还差什么（例如「可爱的小猫，可惜画面里没有红色圆形」），不要说「勉强符合」。',
+    '只返回 JSON：{"matches":true或false,"score":0到100的整数,"comment":"16到30字的现场点评"}',
   ].join('\n');
   if (imageDataUrl) {
     try {
       const { data, model } = await callVisionLLM(imageDataUrl, prompt);
       const score = clampScore(data?.score);
-      const comment = typeof data?.comment === 'string' ? data.comment.trim().replace(/^[「“"]|[」”"]$/g, '').slice(0, 60) : '';
+      const comment = typeof data?.comment === 'string' ? tidyText(data.comment, 34) : '';
       if (score !== null && comment) {
         return { score: data?.matches === false ? Math.min(score, 40) : score, comment, matches: data?.matches !== false, engine: 'cloud-vision', model };
       }
@@ -356,7 +379,7 @@ export async function generatePersona({ room, moments }) {
   const list = moments.slice(0, 12).map((m, i) => `${i + 1}. 地点=${m.place || '未填'} 主色=${m.color || '未知'} 分栏=${m.tag} 故事=${(m.story || '').slice(0, 40)} AI画面注脚=${(m.ai_caption || '').slice(0, 50)}`).join('\n');
   try {
     const { data, model } = await callTextLLM(
-      '你是一位温柔又敏锐的摄影老师。根据一位参与者在这次活动里拍的全部照片，总结他的观看方式。要具体、有画面感，像朋友一样说话，用「你」称呼，不要空泛夸奖。只返回 JSON：{"title":"4到8字的摄影人格称号，例如「低处的光捕手」","text":"50到90字，说出他反复被什么吸引、画面有什么共同点，可以点名一张具体的照片","keywords":["2到4字关键词","关键词","关键词"]}',
+      '你是一位温柔又敏锐的摄影老师。根据一位参与者在这次活动里拍的全部照片，总结他的观看方式。要具体、有画面感，像朋友一样说话，用「你」称呼，不要空泛夸奖。只返回 JSON：{"title":"4到8字的摄影人格称号，例如「低处的光捕手」","text":"40到70字，说出他反复被什么吸引、画面有什么共同点；提到具体照片时用地点或画面内容来指代，不要说「第几张」","keywords":["2到4字关键词","关键词","关键词"]}',
       `活动：《${room.title}》——${room.tagline}\n他拍的照片（共 ${moments.length} 张）：\n${list}`,
       0.85,
     );
@@ -364,7 +387,7 @@ export async function generatePersona({ room, moments }) {
     if (typeof data?.title === 'string' && data.title.trim() && typeof data?.text === 'string' && data.text.trim().length >= 20) {
       return {
         title: data.title.trim().replace(/^[「“"]|[」”"]$/g, '').slice(0, 12),
-        text: data.text.trim().slice(0, 140),
+        text: tidyText(data.text, 88),
         keywords: keywords.length ? keywords : rulePersona({ moments }).keywords,
         engine: 'cloud-llm',
         model,
@@ -378,7 +401,7 @@ export async function generateFilmScript({ room, moments }) {
   const list = moments.slice(0, 24).map((m, i) => `${i + 1}. id=${m.id.slice(0, 8)} 作者=${m.author_name} 地点=${m.place || '未填'} 主色=${m.color || '未知'} 分栏=${m.tag} 故事=${(m.story || '').slice(0, 40)} AI注脚=${(m.ai_caption || '').slice(0, 40)}`).join('\n');
   try {
     const { data, model } = await callTextLLM(
-      '你是一位短片导演，要把一组摄影作品剪成 30 到 60 秒的光影短片。请决定出场顺序（让色彩或情绪有连贯的流动，开头抓人、结尾有余韵），并为每张写一句字幕。字幕 8 到 22 字，具体、有画面感、口语化，前后能连成一段叙事，不要反复使用「光」「瞬间」这类词。只返回 JSON：{"title":"6到14字片名","opening":"10到24字开场字幕","shots":[{"id":"作品id的前8位","line":"字幕"}],"closing":"12到30字结尾字幕"}，shots 要包含全部作品且每张只出现一次。',
+      '你是一位短片导演，要把一组摄影作品剪成 30 到 60 秒的光影短片。请决定出场顺序（让色彩或情绪有连贯的流动，开头抓人、结尾有余韵），并为每张写一句字幕。字幕 8 到 22 字，具体、有画面感、口语化，前后能连成一段叙事，不要反复使用「光」「瞬间」这类词。只返回 JSON：{"title":"6到14字片名","opening":"10到24字开场字幕","shots":[{"id":"作品id的前8位","line":"字幕"}],"closing":"12到30字结尾字幕"}，shots 要包含全部作品且每张只出现一次。开场和结尾要用自己的话，不要照抄房间导语或用户的原话。',
       `房间：《${room.title}》——${room.tagline}\n作品：\n${list}`,
       0.82,
     );
