@@ -7,6 +7,7 @@ import { navigate, setParams } from "@/src/lib/router";
 import { Avatar, Empty, ErrorState, SkeletonCard, clockText, lightPhrase, useNow } from "@/src/components/bits";
 import { RoomCard } from "@/src/components/RoomCard";
 import { Colophon } from "@/src/components/Colophon";
+import { QuickStart } from "@/src/components/QuickStart";
 
 type Sort = "hot" | "new";
 type DisplayMode = "folio" | "index";
@@ -257,6 +258,7 @@ export function DesktopPlaza({
 
       {/* Curated Exhibition Archive & Index Below the Curtain */}
       <div id="desktop-archive" className="g-wrap d-archive">
+        <QuickStart demoRoom={rooms[0] ?? null} onCreate={onCreate} />
         <div className="d-archive-head">
           <div>
             <span className="g-mono-label">EXHIBITION ARCHIVE · 全部公开策展</span>

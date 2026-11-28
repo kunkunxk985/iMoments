@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftIcon, CameraIcon, ClapperboardIcon, ScrollTextIcon, CheckIcon, CheckSquareIcon, CopyIcon, DownloadIcon, EyeIcon, FilmIcon, GiftIcon, HomeIcon, ImageIcon, KeyRoundIcon, LayersIcon, LayoutGridIcon, LinkIcon, LockIcon, PuzzleIcon, PlusIcon, QrCodeIcon, RefreshCwIcon, Trash2Icon, TrophyIcon, TvIcon, UsersIcon, UserIcon } from "lucide-react";
+import { ArrowLeftIcon, CameraIcon, ClapperboardIcon, EllipsisIcon, ScrollTextIcon, Share2Icon, CheckIcon, CheckSquareIcon, CopyIcon, DownloadIcon, EyeIcon, FilmIcon, GiftIcon, HomeIcon, ImageIcon, KeyRoundIcon, LayersIcon, LayoutGridIcon, LinkIcon, LockIcon, PuzzleIcon, PlusIcon, QrCodeIcon, RefreshCwIcon, Trash2Icon, TrophyIcon, TvIcon, UsersIcon, UserIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, message, timeAgo, type Account, type Moment, type RoomView } from "@/src/api";
 import { MODES, THEMES, themeClass, type ThemeId } from "@/src/config/theme";
@@ -14,6 +14,8 @@ import { CuratorAwardBox, Leaderboard } from "@/src/features/Leaderboard";
 import { QrCodeSvg, QrDialog } from "@/src/dialogs/QrDialog";
 import { ChallengePanel } from "@/src/features/Challenge";
 import { PhotoSearch } from "@/src/features/PhotoSearch";
+import { AiDock } from "@/src/features/AiDock";
+import { ActionMenu } from "@/src/components/ActionMenu";
 
 // Heavy overlays load on demand. The lightbox is prefetched once the room is idle so the first tap feels instant.
 const loadLightbox = () => import("@/src/features/Lightbox");
@@ -36,6 +38,7 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
   const view: RoomTab = rawView === "rank" || rawView === "download" || rawView === "mosaic" ? rawView : "gallery";
   const setView = (next: RoomTab) => setParams({ view: next === "gallery" ? null : next });
   const [challengeBusy, setChallengeBusy] = useState(false);
+  const [challengeSetup, setChallengeSetup] = useState(false);
   const scoringRef = useRef(new Set<string>());
   const [tag, setTag] = useState<string>("all");
   const [wallLayout, setWallLayout] = useState<WallLayout>("masonry");
@@ -158,6 +161,13 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
       .then(result => patch(next.id, { challenge: { id: data.challenge!.id, score: result.score, comment: result.comment, engine: result.engine } }))
       .catch(() => { scoringRef.current.delete(next.id); });
   }, [data, code, patch]);
+
+  const openChallenge = () => {
+    const scroll = () => window.setTimeout(() => document.getElementById("room-challenge")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+    if (data?.challenge) { scroll(); return; }
+    if (data?.can_host) { setChallengeSetup(true); scroll(); return; }
+    toast("主持人开出题目后，这里会亮起倒计时，点它就能参赛");
+  };
 
   const startChallenge = async (minutes: number) => {
     if (!guardLogin("发起挑战") || challengeBusy) return;
@@ -456,59 +466,29 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
             <div className="g-hero-side">
               {room.mode !== "gentle" && account ? <Ballots remaining={data.me.remaining} /> : null}
               <div className="g-hero-actions">
-                <button type="button" className="g-btn g-btn-primary g-btn-lg" onClick={() => { if (guardLogin("上传照片")) setParams({ upload: "1", m: null }); }}><CameraIcon />投递作品</button>
-                <button type="button" className="g-btn g-btn-stage" onClick={() => setParams({ stage: "1", m: null })} title="开启 16:9 现场流光投屏大屏">
-                  <TvIcon />16:9 投屏
+                <button type="button" className="g-btn g-btn-primary g-btn-lg" onClick={() => { if (guardLogin("上传照片")) setParams({ upload: "1", m: null }); }}><CameraIcon />上传照片</button>
+                <button type="button" className="g-btn g-btn-quiet g-btn-lg" onClick={() => setParams({ stage: "1", m: null })} title="开启 16:9 现场投屏大屏">
+                  <TvIcon />投屏
                 </button>
-                <button type="button" className="g-btn g-btn-ghost g-btn-icon" title="重新同步房间数据" aria-label="重新同步房间数据" onClick={() => void load()}><RefreshCwIcon /></button>
-              </div>
-              <div className="g-share">
-                {room.visibility === "private" ? (
-                  <button type="button" className="g-code-pill" title="点击复制 4 位口令" onClick={async () => toast[await copyText(room.code ?? "") ? "success" : "error"]("口令已复制")}>
-                    <KeyRoundIcon />{room.code}<CopyIcon />
-                  </button>
-                ) : null}
-                <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={() => setParams({ qr: "1", m: null })}>
-                  <QrCodeIcon />二维码
-                </button>
-                <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={() => setParams({ poster: "1", m: null })}>
-                  <ImageIcon />九宫格海报
-                </button>
-                {moments.length > 0 ? (
-                  <button
-                    type="button"
-                    className="g-btn g-btn-sm g-btn-ghost"
-                    aria-pressed={view === "download"}
-                    onClick={() => setView(view === "download" ? "gallery" : "download")}
-                  >
-                    <CheckSquareIcon />{view === "download" ? "返回展墙" : "批量下载原图"}
-                  </button>
-                ) : null}
-                <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={() => setParams({ film: "1", m: null })} title="AI 编排顺序与字幕，生成可下载的光影短片">
-                  <ClapperboardIcon />AI 一键成片
-                </button>
-                {account && moments.some(m => m.mine) ? (
-                  <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={() => setParams({ report: "1", m: null })} title="AI 看完你拍的照片，生成专属摄影人格卡片">
-                    <ScrollTextIcon />我的拾光报告
-                  </button>
-                ) : null}
-                <button type="button" className="g-btn g-btn-sm g-btn-ghost" onClick={async () => toast[await copyText(link) ? "success" : "error"](room.visibility === "private" ? "分享链接已复制，对方打开即自动解锁" : "展厅链接已复制")}>
-                  <LinkIcon />复制链接
-                </button>
-                {room.is_creator ? (
-                  confirmDeleteRoom ? (
-                    <span style={{ display: "inline-flex", gap: 6 }}>
-                      <button type="button" className="g-btn g-btn-sm g-btn-ghost" disabled={deletingRoom} onClick={() => setConfirmDeleteRoom(false)}>取消</button>
-                      <button type="button" className="g-btn g-btn-sm g-btn-danger" disabled={deletingRoom} onClick={() => void deleteRoom()}>
-                        {deletingRoom ? <Spinner size={12} /> : <Trash2Icon />}{deletingRoom ? "删除中…" : "确认删除"}
-                      </button>
-                    </span>
-                  ) : (
-                    <button type="button" className="g-btn g-btn-sm g-btn-ghost g-btn-danger" onClick={() => setConfirmDeleteRoom(true)} title="删除这个活动房间">
-                      <Trash2Icon />删除活动
-                    </button>
-                  )
-                ) : null}
+                <ActionMenu
+                  label="分享这间相册"
+                  trigger={<button type="button" className="g-btn g-btn-quiet g-btn-lg"><Share2Icon />分享</button>}
+                  items={[
+                    { icon: <QrCodeIcon />, label: "邀请二维码", hint: "现场扫码加入", onSelect: () => setParams({ qr: "1", m: null }) },
+                    { icon: <ImageIcon />, label: "九宫格海报", hint: "生成分享图", onSelect: () => setParams({ poster: "1", m: null }) },
+                    { icon: <LinkIcon />, label: "复制链接", hint: room.visibility === "private" ? "对方打开即自动解锁" : undefined, onSelect: () => { void copyText(link).then(ok => toast[ok ? "success" : "error"](ok ? "链接已复制" : "复制失败")); } },
+                    ...(room.visibility === "private" && room.code ? [{ icon: <KeyRoundIcon />, label: `复制口令 ${room.code}`, onSelect: () => { void copyText(room.code ?? "").then(ok => toast[ok ? "success" : "error"](ok ? "口令已复制" : "复制失败")); } }] : []),
+                  ]}
+                />
+                <ActionMenu
+                  label="更多操作"
+                  trigger={<button type="button" className="g-btn g-btn-quiet g-btn-lg g-btn-icon" title="更多操作"><EllipsisIcon /></button>}
+                  items={[
+                    ...(moments.length > 0 ? [{ icon: <CheckSquareIcon />, label: "批量下载原图", onSelect: () => setView("download") }] : []),
+                    { icon: <RefreshCwIcon />, label: "刷新数据", onSelect: () => void load() },
+                    ...(room.is_creator ? ["separator" as const, { icon: <Trash2Icon />, label: "删除活动", hint: "删除后无法恢复", danger: true, onSelect: () => { if (window.confirm(`确定删除《${room.title}》吗？删除后无法恢复。`)) void deleteRoom(); } }] : []),
+                  ]}
+                />
               </div>
             </div>
           </div>
@@ -580,21 +560,14 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
               </button>
             </div>
           ) : null}
-          {view !== "download" && moments.length > 0 ? (
-            <div className="g-mroom-ai">
-              <button type="button" onClick={() => setParams({ film: "1", m: null })}><ClapperboardIcon />AI 一键成片</button>
-              {account && moments.some(m => m.mine) ? (
-                <button type="button" onClick={() => setParams({ report: "1", m: null })}><ScrollTextIcon />我的拾光报告</button>
-              ) : null}
-            </div>
-          ) : null}
         </div>
       </section>
 
       {/* Subbar Tag Strip (Shown in Gallery view) */}
-      {view === "gallery" ? (
+      {view !== "download" ? (
         <div className="g-subbar">
           <div className="g-wrap g-subbar-in">
+            {view === "gallery" ? (
             <div className="g-tags" role="group" aria-label="子分栏筛选">
               <button type="button" className="g-chip g-chip-theme" aria-pressed={tag === "all"} onClick={() => setTag("all")}>全部<span className="g-chip-count">{moments.length}</span></button>
               {room.tags.map(item => (
@@ -603,6 +576,8 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
                 </button>
               ))}
             </div>
+            ) : <span className="g-subbar-title">{view === "rank" ? "实时排行榜" : "共创拼图"}</span>}
+            {view === "gallery" ? (
             <div className="g-display-toggle g-en-only" role="group" aria-label="桌面展陈模式切换">
               <button type="button" aria-pressed={wallLayout === "table"} onClick={() => setWallLayout("table")} title="可拖拽暗房自由光桌">
                 <LayersIcon /><span>光桌</span>
@@ -614,12 +589,13 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
                 <FilmIcon /><span>卷轴</span>
               </button>
             </div>
+            ) : null}
             <div className="g-viewswitch" role="group" aria-label="视图切换">
-              <button type="button" aria-pressed={true} onClick={() => setView("gallery")}><LayoutGridIcon />照片墙</button>
+              <button type="button" aria-pressed={view === "gallery"} onClick={() => setView("gallery")}><LayoutGridIcon />照片墙</button>
               {room.mode !== "gentle" ? (
-                <button type="button" aria-pressed={false} onClick={() => setView("rank")}><TrophyIcon />实时排行榜</button>
+                <button type="button" aria-pressed={view === "rank"} onClick={() => setView("rank")}><TrophyIcon />排行榜</button>
               ) : null}
-              <button type="button" aria-pressed={false} onClick={() => setView("mosaic")}><PuzzleIcon />共创拼图</button>
+              <button type="button" aria-pressed={view === "mosaic"} onClick={() => setView("mosaic")}><PuzzleIcon />共创拼图</button>
             </div>
           </div>
         </div>
@@ -647,12 +623,29 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
         {error ? <div style={{ marginBottom: 16 }}><ErrorState error={error} onRetry={() => void load()} /></div> : null}
 
         {view !== "download" ? (
+          <AiDock
+            challenge={data.challenge} clockOffset={data.clock_offset} canHost={data.can_host} moments={moments}
+            signedIn={Boolean(account)} hasMine={moments.some(m => m.mine)} active={view === "mosaic" ? "mosaic" : null}
+            onChallenge={openChallenge}
+            onMosaic={() => setView(view === "mosaic" ? "gallery" : "mosaic")}
+            onFilm={() => setParams({ film: "1", m: null })}
+            onReport={() => {
+              if (!guardLogin("查看拾光报告")) return;
+              if (moments.some(m => m.mine)) setParams({ report: "1", m: null });
+              else { toast("先上传一张照片，AI 才能读懂你的摄影风格"); setParams({ upload: "1", m: null }); }
+            }}
+          />
+        ) : null}
+
+        {view !== "download" && (data.challenge || challengeSetup) ? (
+          <div id="room-challenge">
           <ChallengePanel
             challenge={data.challenge} moments={moments} canHost={data.can_host} clockOffset={data.clock_offset} busy={challengeBusy}
             onStart={minutes => void startChallenge(minutes)} onEnd={() => void endChallenge()}
             onJoin={() => { if (guardLogin("参加挑战")) setParams({ upload: "1", m: null }); }}
             onOpen={actions.onOpen}
           />
+          </div>
         ) : null}
 
         {/* View 1: Album Management & Batch Original Download (Faithful to Mockup #2: 新人相册管理 / 打包下载全部原图) */}
