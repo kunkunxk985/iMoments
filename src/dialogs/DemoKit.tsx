@@ -48,6 +48,15 @@ const PHOTOS: { key: string; tag: string; place: string; story: string }[] = [
 
 type Step = "idle" | "running" | "done";
 
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("read_failed"));
+    reader.onerror = () => reject(new Error("read_failed"));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export function DemoKit({ account, onClose }: { account: Account | null; onClose: () => void }) {
   const [step, setStep] = useState<Step>("idle");
   const [done, setDone] = useState(0);
@@ -63,6 +72,7 @@ export function DemoKit({ account, onClose }: { account: Account | null; onClose
       setLabel("正在创建房间…");
       const room = await api.createRoom({ ...ROOM, visibility: "public", mode: "ballot", theme: "amber", creator_name: account.display_name }, crypto.randomUUID());
       slugRef.current = room.slug;
+      let aiOn = true;
       for (let i = 0; i < PHOTOS.length; i++) {
         if (cancelled.current) break;
         const photo = PHOTOS[i];
@@ -71,11 +81,22 @@ export function DemoKit({ account, onClose }: { account: Account | null; onClose
         if (!res.ok) continue;
         const file = new File([await res.blob()], `${photo.key}.jpg`, { type: "image/jpeg" });
         const prepared = await prepareImage(file);
+        // Same AI review a real upload gets: its scene caption is what "一句话找照片" searches.
+        let caption = "";
+        if (aiOn) {
+          try {
+            const verdict = await api.aiJudge(room.slug, null, { title: room.title, theme: room.theme }, {
+              tag: photo.tag, place: photo.place, story: photo.story, file_name: file.name, image_data_url: await blobToDataUrl(prepared.thumb),
+            });
+            caption = verdict.caption;
+          } catch { aiOn = false; /* no key or AI offline: skip captions for the rest */ }
+        }
         const intent = await api.uploadIntent(room.slug, null, {
           author_name: account.display_name, place: photo.place, tag: photo.tag, story: photo.story,
           width: prepared.width, height: prepared.height,
           size: prepared.full.size, thumb_size: prepared.thumb.size, content_type: prepared.full.type,
           keep_original: false, file_name: file.name, telemetry: prepared.telemetry, force_keep: true,
+          ai_caption: caption || undefined,
         });
         await transfer(intent.full.signedUrl, prepared.full);
         await transfer(intent.thumb.signedUrl, prepared.thumb);
@@ -127,7 +148,7 @@ export function DemoKit({ account, onClose }: { account: Account | null; onClose
       <div className="g-demo">
         <ol className="g-demo-steps">
           <li data-done={step !== "idle"}><CheckIcon />创建房间《{ROOM.title}》（稀缺选票赛制）</li>
-          <li data-done={step === "done"}><CheckIcon />上传 {PHOTOS.length} 张示例照片，拼图停在「还差 1 张拼满」</li>
+          <li data-done={step === "done"}><CheckIcon />上传 {PHOTOS.length} 张示例照片并由 AI 写画面注脚，拼图停在「还差 1 张拼满」</li>
           <li data-done={step === "done"}><CheckIcon />生成 AI 展览手记（需要已配置 AI Key）</li>
         </ol>
         {step !== "idle" ? <div className="g-demo-bar"><i style={{ width: `${pct}%` }} /></div> : null}

@@ -397,6 +397,53 @@ export async function generatePersona({ room, moments }) {
   return rulePersona({ moments });
 }
 
+// ---------------------------------------------------------------------------
+// v6 · "一句话找照片": natural-language photo search over AI captions, stories and places
+// ---------------------------------------------------------------------------
+
+const describe = m => [m.ai_caption && `画面：${m.ai_caption}`, m.story && `故事：${m.story}`, m.place && `地点：${m.place}`, m.tag && `分栏：${m.tag}`]
+  .filter(Boolean).join('｜');
+
+/** Offline search: overlap of query bigrams with each photo's text. */
+export function ruleSearch({ query, moments }) {
+  const q = String(query || '').replace(/[\s，。,.!?！？的了有找张照片图]/g, '');
+  const grams = new Set();
+  for (let i = 0; i < q.length; i++) { grams.add(q[i]); if (i + 1 < q.length) grams.add(q.slice(i, i + 2)); }
+  const scored = moments.map(m => {
+    const text = describe(m);
+    let score = 0; const hits = [];
+    for (const g of grams) if (text.includes(g)) { score += g.length; if (g.length > 1 || hits.length < 2) hits.push(g); }
+    return { m, score, hits };
+  }).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 12);
+  return {
+    matches: scored.map(x => ({ id: x.m.id, why: `文字里提到「${x.hits.slice(0, 2).join('、')}」` })),
+    summary: scored.length ? `按文字找到 ${scored.length} 张` : '',
+    engine: 'rules',
+  };
+}
+
+export async function searchMoments({ room, query, moments }) {
+  const list = moments.slice(0, 120);
+  const lines = list.map((m, i) => `${i + 1}. ${describe(m) || '（无描述）'}`).join('\n');
+  try {
+    const { data } = await callTextLLM(
+      '你是摄影相册的智能检索助手。根据用户的一句话需求，从照片清单里挑出明确符合的照片（看画面描述为主，故事和地点为辅），按符合程度从高到低排序，最多 8 张。判断标准：需求的主要意思对得上就算符合；画面描述写得简短时，可以结合故事和地点合理推断（例如「雨后路面映着霓虹」可算夜晚的街道，「湖面把落日拉成金线」可算水边日落）；明显不符的不要硬凑，一张都不符合就返回空数组。why 用一个短语描述这张照片里与需求对应的具体内容，例如「巷口眯眼的橘猫」「退潮沙滩倒映晚霞」，不要写「符合要求」「画面有」这类话，只用中文。只返回 JSON：{"matches":[{"n":照片序号,"why":"6到14字的短语"}],"summary":"10到20字，概括找到了什么"}',
+      `相册：《${room.title}》\n用户想找：「${query}」\n照片清单：\n${lines}`,
+      0.2,
+    );
+    const seen = new Set();
+    const matches = [];
+    for (const item of Array.isArray(data?.matches) ? data.matches : []) {
+      const m = list[Number(item?.n) - 1];
+      if (!m || seen.has(m.id)) continue;
+      seen.add(m.id);
+      matches.push({ id: m.id, why: tidyText(String(item?.why || '').replace(/[A-Za-z]+/g, '').replace(/[。.]$/, '').trim(), 18).replace(/[。.]$/, '') });
+    }
+    return { matches: matches.slice(0, 8), summary: tidyText(data?.summary || '', 24), engine: 'cloud-llm' };
+  } catch { /* fall back to rules */ }
+  return ruleSearch({ query, moments: list });
+}
+
 export async function generateFilmScript({ room, moments }) {
   const list = moments.slice(0, 24).map((m, i) => `${i + 1}. id=${m.id.slice(0, 8)} 作者=${m.author_name} 地点=${m.place || '未填'} 主色=${m.color || '未知'} 分栏=${m.tag} 故事=${(m.story || '').slice(0, 40)} AI注脚=${(m.ai_caption || '').slice(0, 40)}`).join('\n');
   try {

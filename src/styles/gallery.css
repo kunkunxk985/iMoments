@@ -5108,3 +5108,44 @@
   }
   .g-mroom-ai button svg { width: 15px; height: 15px; color: var(--gold); flex: none; }
 }
+
+/* ---------- v9: 一句话找照片 ---------- */
+.g-psearch { margin-bottom: 18px; display: flex; flex-direction: column; gap: 10px; }
+.g-psearch-bar {
+  display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 99px;
+  background: var(--site-surface); border: 1px solid var(--site-border); box-shadow: var(--shadow-soft);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.g-psearch-bar:focus-within { border-color: color-mix(in oklab, var(--gold) 60%, var(--site-border)); box-shadow: 0 0 0 4px color-mix(in oklab, var(--gold) 16%, transparent); }
+.g-psearch-spark { width: 17px; height: 17px; color: var(--gold); flex: none; }
+.g-psearch-bar input { flex: 1 1 auto; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 14px; color: var(--site-fg); }
+.g-psearch-bar input::placeholder { color: var(--site-muted); }
+.g-psearch-bar .g-btn { border-radius: 99px; flex: none; }
+.g-psearch-clear { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 0; background: color-mix(in oklab, var(--site-fg) 7%, transparent); color: var(--site-muted); cursor: pointer; flex: none; }
+.g-psearch-clear svg { width: 13px; height: 13px; }
+.g-psearch-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.4px; color: var(--site-muted); padding-left: 6px; }
+.g-psearch-examples button {
+  font: inherit; font-size: 12.2px; padding: 4px 11px; border-radius: 99px; cursor: pointer;
+  border: 1px solid var(--site-border); background: var(--site-surface); color: var(--ink-soft);
+}
+.g-psearch-examples button:hover { border-color: var(--gold); color: var(--site-fg); }
+.g-psearch-note { margin: 0; font-size: 12.6px; color: var(--danger); padding-left: 6px; }
+.g-psearch-result { padding: 14px; border-radius: 16px; background: var(--site-surface); border: 1px solid var(--site-border); animation: g-rise 320ms ease both; }
+.g-psearch-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 12px; }
+.g-psearch-head b { font-size: 15px; }
+.g-psearch-head span { font-size: 12.6px; color: var(--site-muted); }
+.g-psearch-head .g-btn { margin-left: auto; }
+.g-psearch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.g-psearch-card {
+  display: flex; flex-direction: column; gap: 6px; padding: 0; border: 0; background: transparent; text-align: left;
+  font: inherit; color: inherit; cursor: pointer; animation: g-rise 360ms ease both;
+}
+.g-psearch-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; display: block; transition: transform 220ms ease; }
+.g-psearch-card:hover img { transform: translateY(-2px); }
+.g-psearch-why { display: inline-flex; align-items: center; gap: 5px; font-size: 12.6px; font-weight: 650; color: var(--site-fg); }
+.g-psearch-why svg { width: 13px; height: 13px; color: var(--gold); flex: none; }
+.g-psearch-by { font-size: 11.6px; color: var(--site-muted); }
+@media (max-width: 760px) {
+  .g-psearch-bar .g-btn { padding-inline: 12px; }
+  .g-psearch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}

@@ -13,6 +13,7 @@ import { Gallery, type WallLayout } from "@/src/features/Gallery";
 import { CuratorAwardBox, Leaderboard } from "@/src/features/Leaderboard";
 import { QrCodeSvg, QrDialog } from "@/src/dialogs/QrDialog";
 import { ChallengePanel } from "@/src/features/Challenge";
+import { PhotoSearch } from "@/src/features/PhotoSearch";
 
 // Heavy overlays load on demand. The lightbox is prefetched once the room is idle so the first tap feels instant.
 const loadLightbox = () => import("@/src/features/Lightbox");
@@ -790,6 +791,7 @@ export function Room({ slug, route, version, account, onTheme }: { slug: string;
           />
         ) : view === "gallery" || room.mode === "gentle" ? (
           <>
+            {moments.length >= 4 ? <PhotoSearch slug={room.slug} code={code} moments={moments} onOpen={actions.onOpen} /> : null}
             <div className="g-en-only" style={{ marginBottom: 20 }}>
               <CuratorAwardBox note={room.ai_curator_note} generating={generatingAward} onGenerate={() => void generateAward()} mode={room.mode} count={moments.length} />
             </div>

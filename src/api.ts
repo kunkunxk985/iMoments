@@ -29,6 +29,7 @@ export type Challenge = {
   id: string; prompt: string; hint: string; criteria: string[]; engine: string;
   starts_at: string; ends_at: string; active: boolean;
 };
+export type SearchResult = { matches: { id: string; why: string }[]; summary: string; engine: string };
 export type PersonalReport = {
   persona: { title: string; text: string; keywords: string[]; engine: string };
   stats: { photos: number; room_photos: number; likes: number; votes: number | null; best_rank: number | null; best_score: number | null; places: number };
@@ -359,6 +360,14 @@ export const api = {
     const body = await request(`/api/moments/${id}/challenge-score`, { method: "POST", code, signal: AbortSignal.timeout(40_000) });
     if (!isRecord(body)) throw new RequestError("invalid_response");
     return { score: num(body.score), comment: str(body.comment), engine: str(body.engine) };
+  },
+  async searchPhotos(slug: string, code: string | null, q: string): Promise<SearchResult> {
+    const body = await request(`/api/rooms/${slug}/search`, { method: "POST", code, body: { q }, signal: AbortSignal.timeout(30_000) });
+    if (!isRecord(body)) throw new RequestError("invalid_response");
+    return {
+      matches: list(body.matches).filter(isRecord).map(item => ({ id: str(item.id), why: str(item.why) })).filter(item => item.id),
+      summary: str(body.summary), engine: str(body.engine),
+    };
   },
   async myReport(slug: string, code: string | null): Promise<PersonalReport> {
     const body = await request(`/api/rooms/${slug}/my-report`, { method: "POST", code, body: {}, signal: AbortSignal.timeout(40_000) });

@@ -4,7 +4,7 @@
 import { ensureSeed } from './seed.mjs';
 import {
   generateRoomVibe, judgeMomentSubmission, generateRoomAward, hasUnsafeText,
-  generateChallenge, judgeChallengeShot, generateFilmScript, generatePersona,
+  generateChallenge, judgeChallengeShot, generateFilmScript, generatePersona, searchMoments,
 } from './ai.mjs';
 import {
   hashPassword, isValidAvatar, isValidHandle, isValidPassword,
@@ -809,6 +809,22 @@ export function application({ db, storage, getUser, BackendError }) {
         starts_at: new Date(now).toISOString(), ends_at: new Date(now + minutes * 60_000).toISOString(),
       }).select(CHALLENGE_COLS));
       return Response.json({ challenge: publicChallenge(created?.[0]) }, { status: 201 });
+    }
+
+    // v6 · "一句话找照片": natural-language search inside one room (anyone who can view the room)
+    const searchRoute = path.match(/^\/api\/rooms\/([a-z0-9-]{3,40})\/search$/);
+    if (searchRoute && method === 'POST') {
+      await seeded();
+      const room = await roomBySlug(searchRoute[1]);
+      assertAccess(room, ident, roomCode(request));
+      const body = await input(request);
+      const query = typeof body?.q === 'string' ? body.q.trim() : '';
+      if (!clean(query, 30, true) || hasUnsafeText(query)) fail('invalid_input', 400);
+      const moments = (rows(await db.from('moments').select(MOMENT_COLS).eq('room_id', room.id).eq('status', 'ready').order('created_at', { ascending: false }).limit(120)) || [])
+        .filter(m => !m.seed_key)
+        .map(m => ({ id: m.id, ai_caption: m.ai_caption, story: m.story, place: m.place, tag: m.tag }));
+      if (!moments.length) return Response.json({ matches: [], summary: '', engine: 'none' });
+      return Response.json(await searchMoments({ room, query, moments }));
     }
 
     // v5 · Personal "拾光报告": AI persona + stats for the signed-in participant in this room
