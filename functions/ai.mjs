@@ -39,7 +39,7 @@ function extractJson(raw) {
   return null;
 }
 
-async function callTextLLM(systemPrompt, userPrompt, temperature = 0.78) {
+async function callTextLLM(systemPrompt, userPrompt, temperature = 0.78, timeoutMs = 12000) {
   const { apiKey, baseUrl, model } = getAiConfig();
   if (!apiKey) throw aiError('ai_not_configured', 503);
   let res;
@@ -55,7 +55,7 @@ async function callTextLLM(systemPrompt, userPrompt, temperature = 0.78) {
           { role: 'user', content: userPrompt },
         ],
       }),
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
     throw aiError('ai_unavailable', 503);
@@ -272,7 +272,7 @@ export async function generateChallenge({ room, avoid = [] }) {
 
 /** Removes stock openers and trims to the last full sentence/clause that fits, so text never ends mid-word. */
 export function tidyText(raw, max) {
-  let text = String(raw || '').trim().replace(/^[「“"]|[」”"]$/g, '')
+  let text = String(raw || '').trim().replace(/\s*[（(]?#[0-9a-fA-F]{6}[)）]?/g, '').replace(/^[「“"]|[」”"]$/g, '')
     .replace(/^(这张照片|这幅作品|画面中的?|图片中的?|照片中的?|在这张照片中，?)/, '').trim();
   if (text.length <= max) return text;
   const cut = text.slice(0, max);
@@ -280,6 +280,21 @@ export function tidyText(raw, max) {
   if (stop >= max * 0.35) return cut.slice(0, stop + 1);
   const comma = Math.max(cut.lastIndexOf('，'), cut.lastIndexOf('；'), cut.lastIndexOf('、'));
   return (comma >= max * 0.5 ? cut.slice(0, comma) : cut.slice(0, max - 1)) + '。';
+}
+
+/** Rough Chinese name for a #rrggbb colour, so prompts (and AI output) never contain raw hex codes. */
+export function colorName(hex) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex || ''));
+  if (!m) return '未知';
+  const [r, g, b] = [1, 2, 3].map(i => parseInt(m[i], 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+  const tone = l < 0.2 ? '深' : l > 0.72 ? '浅' : '';
+  if (d < 0.08) return l < 0.2 ? '近黑' : l > 0.8 ? '近白' : '灰调';
+  let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + 360) % 360;
+  const name = h < 15 ? '红' : h < 40 ? '橙' : h < 65 ? '黄' : h < 160 ? '绿' : h < 200 ? '青' : h < 255 ? '蓝' : h < 300 ? '紫' : h < 340 ? '粉' : '红';
+  const warmth = ['红', '橙', '黄', '粉'].includes(name) ? '暖' : '冷';
+  return `${tone || warmth}${name}`;
 }
 
 function clampScore(value) {
@@ -376,12 +391,13 @@ export function rulePersona({ moments }) {
 }
 
 export async function generatePersona({ room, moments }) {
-  const list = moments.slice(0, 12).map((m, i) => `${i + 1}. 地点=${m.place || '未填'} 主色=${m.color || '未知'} 分栏=${m.tag} 故事=${(m.story || '').slice(0, 40)} AI画面注脚=${(m.ai_caption || '').slice(0, 50)}`).join('\n');
+  const list = moments.slice(0, 12).map((m, i) => `${i + 1}. 地点=${m.place || '未填'} 主色调=${colorName(m.color)} 分栏=${m.tag} 故事=${(m.story || '').slice(0, 40)} AI画面注脚=${(m.ai_caption || '').slice(0, 50)}`).join('\n');
   try {
     const { data, model } = await callTextLLM(
-      '你是一位温柔又敏锐的摄影老师。根据一位参与者在这次活动里拍的全部照片，总结他的观看方式。要具体、有画面感，像朋友一样说话，用「你」称呼，不要空泛夸奖。只返回 JSON：{"title":"4到8字的摄影人格称号，例如「低处的光捕手」","text":"40到70字，说出他反复被什么吸引、画面有什么共同点；提到具体照片时用地点或画面内容来指代，不要说「第几张」","keywords":["2到4字关键词","关键词","关键词"]}',
+      '你是一位温柔又敏锐的摄影老师。根据一位参与者在这次活动里拍的全部照片，总结他的观看方式。要具体、有画面感，像朋友一样说话，用「你」称呼，不要空泛夸奖。只返回 JSON：{"title":"4到8字的摄影人格称号，例如「低处的光捕手」，要概括他的观看方式，不要直接罗列颜色名","text":"40到70字，说出他反复被什么吸引、画面有什么共同点；提到具体照片时用地点或画面内容来指代，不要说「第几张」","keywords":["2到4字关键词","关键词","关键词"]}',
       `活动：《${room.title}》——${room.tagline}\n他拍的照片（共 ${moments.length} 张）：\n${list}`,
       0.85,
+      20000,
     );
     const keywords = Array.isArray(data?.keywords) ? data.keywords.map(k => String(k).trim().slice(0, 6)).filter(Boolean).slice(0, 3) : [];
     if (typeof data?.title === 'string' && data.title.trim() && typeof data?.text === 'string' && data.text.trim().length >= 20) {
@@ -430,6 +446,7 @@ export async function searchMoments({ room, query, moments }) {
       '你是摄影相册的智能检索助手。根据用户的一句话需求，从照片清单里挑出明确符合的照片（看画面描述为主，故事和地点为辅），按符合程度从高到低排序，最多 8 张。判断标准：需求的主要意思对得上就算符合；画面描述写得简短时，可以结合故事和地点合理推断（例如「雨后路面映着霓虹」可算夜晚的街道，「湖面把落日拉成金线」可算水边日落）；明显不符的不要硬凑，一张都不符合就返回空数组。why 用一个短语描述这张照片里与需求对应的具体内容，例如「巷口眯眼的橘猫」「退潮沙滩倒映晚霞」，不要写「符合要求」「画面有」这类话，只用中文。只返回 JSON：{"matches":[{"n":照片序号,"why":"6到14字的短语"}],"summary":"10到20字，概括找到了什么"}',
       `相册：《${room.title}》\n用户想找：「${query}」\n照片清单：\n${lines}`,
       0.2,
+      20000,
     );
     const seen = new Set();
     const matches = [];
@@ -445,12 +462,13 @@ export async function searchMoments({ room, query, moments }) {
 }
 
 export async function generateFilmScript({ room, moments }) {
-  const list = moments.slice(0, 24).map((m, i) => `${i + 1}. id=${m.id.slice(0, 8)} 作者=${m.author_name} 地点=${m.place || '未填'} 主色=${m.color || '未知'} 分栏=${m.tag} 故事=${(m.story || '').slice(0, 40)} AI注脚=${(m.ai_caption || '').slice(0, 40)}`).join('\n');
+  const list = moments.slice(0, 24).map((m, i) => `${i + 1}. id=${m.id.slice(0, 8)} 作者=${m.author_name} 地点=${m.place || '未填'} 主色调=${colorName(m.color)} 分栏=${m.tag} 故事=${(m.story || '').slice(0, 40)} AI注脚=${(m.ai_caption || '').slice(0, 40)}`).join('\n');
   try {
     const { data, model } = await callTextLLM(
       '你是一位短片导演，要把一组摄影作品剪成 30 到 60 秒的光影短片。请决定出场顺序（让色彩或情绪有连贯的流动，开头抓人、结尾有余韵），并为每张写一句字幕。字幕 8 到 22 字，具体、有画面感、口语化，前后能连成一段叙事，不要反复使用「光」「瞬间」这类词。只返回 JSON：{"title":"6到14字片名","opening":"10到24字开场字幕","shots":[{"id":"作品id的前8位","line":"字幕"}],"closing":"12到30字结尾字幕"}，shots 要包含全部作品且每张只出现一次。开场和结尾要用自己的话，不要照抄房间导语或用户的原话。',
       `房间：《${room.title}》——${room.tagline}\n作品：\n${list}`,
       0.82,
+      20000,
     );
     const byPrefix = new Map(moments.map(m => [m.id.slice(0, 8), m]));
     const seen = new Set();
