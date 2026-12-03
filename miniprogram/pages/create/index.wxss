@@ -14,12 +14,12 @@
 .ai-title {
   font-size: 28rpx;
   font-weight: 700;
-  color: #4d3512;
+  color: var(--gold-deep);
 }
 
 .ai-surprise {
   font-size: 24rpx;
-  color: #8a6329;
+  color: var(--gold);
   font-weight: 600;
 }
 
@@ -32,7 +32,7 @@
 .ai-input {
   flex: 1;
   height: 76rpx;
-  background: #ffffff;
+  background: var(--bg-card);
   border-radius: 20rpx;
   padding: 0 22rpx;
   font-size: 25rpx;
@@ -64,26 +64,26 @@
 .label {
   font-size: 26rpx;
   font-weight: 650;
-  color: #3d3226;
+  color: var(--ink-2);
 }
 
 .input {
   height: 82rpx;
-  background: #f7f3ec;
+  background: var(--bg-soft);
   border-radius: 20rpx;
   padding: 0 24rpx;
   font-size: 27rpx;
-  color: #2b241c;
+  color: var(--ink);
 }
 
 .textarea {
   width: 100%;
   height: 140rpx;
-  background: #f7f3ec;
+  background: var(--bg-soft);
   border-radius: 20rpx;
   padding: 20rpx 24rpx;
   font-size: 26rpx;
-  color: #2b241c;
+  color: var(--ink);
 }
 
 .chip-row {
@@ -95,7 +95,7 @@
 .chip {
   padding: 14rpx 26rpx;
   border-radius: 999rpx;
-  background: #f7f3ec;
+  background: var(--bg-soft);
   color: #6b5e4f;
   font-size: 24rpx;
   font-weight: 600;
@@ -104,8 +104,8 @@
 
 .chip.active {
   background: rgba(234, 213, 176, 0.45);
-  color: #5b4018;
-  border-color: #cfa96e;
+  color: var(--gold-ink);
+  border-color: var(--brand);
 }
 
 .submit-btn {

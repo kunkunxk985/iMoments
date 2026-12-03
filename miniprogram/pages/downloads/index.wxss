@@ -18,13 +18,13 @@
 
 .stat-label {
   font-size: 24rpx;
-  color: #6f6357;
+  color: var(--ink-3);
 }
 
 .stat-num {
   font-size: 52rpx;
   font-weight: 700;
-  color: #2b241c;
+  color: var(--ink);
   line-height: 1.1;
 }
 
@@ -39,12 +39,12 @@
 .dl-room-name {
   font-size: 28rpx;
   font-weight: 700;
-  color: #3d3226;
+  color: var(--ink-2);
 }
 
 .dl-select-all {
   font-size: 24rpx;
-  color: #8a6329;
+  color: var(--gold);
   font-weight: 600;
 }
 
@@ -64,7 +64,7 @@
   border-radius: 20rpx;
   overflow: hidden;
   aspect-ratio: 4 / 3;
-  background: #ede6da;
+  background: var(--bg-sunken);
 }
 
 .dl-img {
@@ -81,8 +81,8 @@
   height: 44rpx;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.85);
-  border: 2rpx solid #cfa96e;
-  color: #ffffff;
+  border: 2rpx solid var(--brand);
+  color: var(--on-accent);
   font-size: 24rpx;
   font-weight: 700;
   display: flex;
@@ -91,7 +91,7 @@
 }
 
 .dl-check.on {
-  background: #cfa96e;
+  background: var(--brand);
 }
 
 .dl-foot {
@@ -103,7 +103,7 @@
 
 .dl-author {
   font-size: 24rpx;
-  color: #3d3226;
+  color: var(--ink-2);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -137,7 +137,7 @@
 .dl-count {
   font-size: 26rpx;
   font-weight: 650;
-  color: #3d3226;
+  color: var(--ink-2);
 }
 
 .dl-save-btn {

@@ -7,17 +7,17 @@
     "pages/mine/index"
   ],
   "window": {
-    "backgroundTextStyle": "dark",
-    "navigationBarBackgroundColor": "#faf7f2",
+    "backgroundTextStyle": "@bgTextStyle",
+    "navigationBarBackgroundColor": "@navBgColor",
     "navigationBarTitleText": "拾光相册",
-    "navigationBarTextStyle": "black",
-    "backgroundColor": "#faf7f2"
+    "navigationBarTextStyle": "@navTxtStyle",
+    "backgroundColor": "@bgColor"
   },
   "tabBar": {
     "custom": true,
-    "color": "#8c7f70",
-    "selectedColor": "#a87c3b",
-    "backgroundColor": "#ffffff",
+    "color": "@tabColor",
+    "selectedColor": "@tabSelected",
+    "backgroundColor": "@tabBg",
     "list": [
       { "pagePath": "pages/home/index", "text": "首页" },
       { "pagePath": "pages/room/index", "text": "活动" },
@@ -26,6 +26,8 @@
       { "pagePath": "pages/mine/index", "text": "我的" }
     ]
   },
+  "darkmode": true,
+  "themeLocation": "theme.json",
   "style": "v2",
   "sitemapLocation": "sitemap.json"
 }

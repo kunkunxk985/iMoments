@@ -35,17 +35,17 @@
 .hero-title {
   font-size: 36rpx;
   font-weight: 700;
-  color: #2b241c;
+  color: var(--ink);
 }
 
 .hero-date {
   font-size: 24rpx;
-  color: #6f6357;
+  color: var(--ink-3);
 }
 
 .hero-code {
   font-size: 22rpx;
-  color: #8a6329;
+  color: var(--gold);
   background: rgba(234, 213, 176, 0.32);
   /* 整条口令可点复制，补到约 56rpx 高（≈28pt） */
   padding: 12rpx 18rpx;
@@ -57,7 +57,7 @@
 .invite-btn {
   margin: 0;
   padding: 10rpx 8rpx;
-  background: linear-gradient(135deg, #f3e4c9 0%, #e1c18c 100%);
+  background: linear-gradient(135deg, var(--brand-soft) 0%, var(--brand) 100%);
   border-radius: 22rpx;
   display: flex;
   flex-direction: column;
@@ -85,7 +85,7 @@
 .invite-txt {
   font-size: 20rpx;
   font-weight: 600;
-  color: #5b4018;
+  color: var(--gold-ink);
   line-height: 1.5;
   margin-top: 4rpx;
   white-space: nowrap;
@@ -104,12 +104,12 @@
   border-radius: 999rpx;
   font-size: 28rpx;
   font-weight: 600;
-  color: #6f6357;
+  color: var(--ink-3);
 }
 
 .seg-item.active {
-  background: linear-gradient(135deg, #ead5b0 0%, #cfa96e 100%);
-  color: #4d3512;
+  background: linear-gradient(135deg, var(--brand-soft) 0%, var(--brand) 100%);
+  color: var(--gold-deep);
   box-shadow: 0 8rpx 20rpx -10rpx rgba(182, 134, 62, 0.55);
 }
 
@@ -126,7 +126,7 @@
 
 .ballot-txt {
   font-size: 24rpx;
-  color: #6b522c;
+  color: var(--gold-deep);
   font-weight: 600;
 }
 
@@ -157,14 +157,14 @@
   background: rgba(255, 255, 255, 0.86);
   border: 1rpx solid rgba(207, 169, 110, 0.22);
   font-size: 23rpx;
-  color: #7a6d5e;
+  color: var(--ink-3);
   font-weight: 600;
   flex: none;
 }
 
 .tag-pill.active {
-  background: #4d3512;
-  color: #f8efdf;
+  background: var(--gold-deep);
+  color: var(--on-accent);
   border-color: transparent;
 }
 
@@ -192,7 +192,7 @@
   position: relative;
   border-radius: 26rpx;
   overflow: hidden;
-  background: #ede6da;
+  background: var(--bg-sunken);
   box-shadow: 0 12rpx 28rpx -18rpx rgba(60, 42, 18, 0.28);
 }
 
@@ -223,7 +223,7 @@
   border-radius: 999rpx;
   /* 21rpx 在 390pt 屏上算出来只有 10px，低于 HIG 11pt 最小字号，抬到 24rpx(12.5px) */
   font-size: 24rpx;
-  color: #3d3226;
+  color: var(--ink-2);
   font-weight: 600;
   max-width: 56%;
 }
@@ -232,8 +232,8 @@
   width: 28rpx;
   height: 28rpx;
   border-radius: 50%;
-  background: #ead5b0;
-  color: #5b4018;
+  background: var(--brand-soft);
+  color: var(--gold-ink);
   font-size: 18rpx;
   display: flex;
   align-items: center;
@@ -250,15 +250,15 @@
 .pill-vote {
   max-width: none;
   flex: none;
-  color: #6b522c;
+  color: var(--gold-deep);
   /* 可点区域补到 56rpx（≈28pt）：HIG 控件最小 28×28pt，原高度只有 20px */
   min-height: 56rpx;
   padding: 8rpx 16rpx;
 }
 
 .pill-vote.on {
-  background: #d9434e;
-  color: #ffffff;
+  background: var(--danger);
+  color: var(--on-accent);
 }
 
 .heart {
@@ -278,7 +278,7 @@
   height: 400rpx;
   border-radius: 22rpx;
   display: block;
-  background: #ede6da;
+  background: var(--bg-sunken);
 }
 
 .podium-sub-grid {
@@ -299,7 +299,7 @@
   height: 240rpx;
   border-radius: 18rpx;
   display: block;
-  background: #ede6da;
+  background: var(--bg-sunken);
 }
 
 .medal-badge {
@@ -328,7 +328,7 @@
 .podium-author {
   font-size: 26rpx;
   font-weight: 700;
-  color: #2b241c;
+  color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -337,7 +337,7 @@
 .podium-score {
   font-size: 24rpx;
   font-weight: 700;
-  color: #8a6329;
+  color: var(--gold);
   flex: none;
 }
 
@@ -360,14 +360,14 @@
   text-align: center;
   font-size: 26rpx;
   font-weight: 700;
-  color: #8a6329;
+  color: var(--gold);
 }
 
 .rank-thumb {
   width: 84rpx;
   height: 84rpx;
   border-radius: 16rpx;
-  background: #ede6da;
+  background: var(--bg-sunken);
   flex: none;
 }
 
@@ -382,18 +382,18 @@
 .rank-author {
   font-size: 26rpx;
   font-weight: 650;
-  color: #2b241c;
+  color: var(--ink);
 }
 
 .rank-tag {
   font-size: 21rpx;
-  color: #6f6357;
+  color: var(--ink-3);
 }
 
 .rank-score {
   font-size: 24rpx;
   font-weight: 700;
-  color: #7d5922;
+  color: var(--gold);
 }
 
 .award-card {
@@ -410,12 +410,12 @@
 .award-title {
   font-size: 28rpx;
   font-weight: 700;
-  color: #4d3512;
+  color: var(--gold-deep);
 }
 
 .award-refresh {
   font-size: 24rpx;
-  color: #8a6329;
+  color: var(--gold);
   font-weight: 600;
 }
 
@@ -435,7 +435,7 @@
   height: 126rpx;
   border-radius: 50%;
   background: linear-gradient(145deg, #e2535d 0%, #c8323d 100%);
-  color: #ffffff;
+  color: var(--on-accent);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -468,7 +468,7 @@
 }
 
 .detail-sheet {
-  background: #fffdf9;
+  background: var(--bg-sheet);
   border-radius: 36rpx 36rpx 0 0;
   max-height: 88vh;
   display: flex;
@@ -488,7 +488,7 @@
 .sheet-author {
   font-size: 28rpx;
   font-weight: 700;
-  color: #2b241c;
+  color: var(--ink);
 }
 
 .sheet-bar-actions {
@@ -499,13 +499,13 @@
 
 .sheet-action {
   font-size: 23rpx;
-  color: #8a6329;
+  color: var(--gold);
   font-weight: 600;
 }
 
 .sheet-close {
   font-size: 32rpx;
-  color: #6f6357;
+  color: var(--ink-3);
   padding: 0 6rpx;
 }
 
@@ -532,13 +532,13 @@
 .sheet-story {
   font-size: 27rpx;
   line-height: 1.65;
-  color: #2b241c;
+  color: var(--ink);
   margin-bottom: 12rpx;
 }
 
 .sheet-ai {
   font-size: 23rpx;
-  color: #7d5922;
+  color: var(--gold);
   background: rgba(234, 213, 176, 0.28);
   padding: 12rpx 18rpx;
   border-radius: 16rpx;
@@ -562,19 +562,19 @@
   padding: 10rpx 26rpx;
   border-radius: 999rpx;
   background: #f5eee2;
-  color: #5b4018;
+  color: var(--gold-ink);
   font-size: 24rpx;
   font-weight: 650;
 }
 
 .sheet-vote-btn.on {
-  background: #d9434e;
-  color: #ffffff;
+  background: var(--danger);
+  color: var(--on-accent);
 }
 
 .sheet-cmt-count {
   font-size: 23rpx;
-  color: #6f6357;
+  color: var(--ink-3);
 }
 
 .cmt-list {
@@ -599,7 +599,7 @@
 
 .cmt-floor {
   font-size: 20rpx;
-  color: #8a6329;
+  color: var(--gold);
   background: rgba(234, 213, 176, 0.3);
   padding: 4rpx 10rpx;
   border-radius: 999rpx;
@@ -616,12 +616,12 @@
 .cmt-author {
   font-size: 23rpx;
   font-weight: 650;
-  color: #4d3512;
+  color: var(--gold-deep);
 }
 
 .cmt-body {
   font-size: 25rpx;
-  color: #3d3226;
+  color: var(--ink-2);
   line-height: 1.5;
 }
 
@@ -631,13 +631,13 @@
   gap: 14rpx;
   padding: 16rpx 24rpx;
   border-top: 1rpx solid rgba(207, 169, 110, 0.2);
-  background: #ffffff;
+  background: var(--bg-card);
 }
 
 .cmt-input {
   flex: 1;
   height: 74rpx;
-  background: #f7f3ec;
+  background: var(--bg-soft);
   border-radius: 999rpx;
   padding: 0 26rpx;
   font-size: 25rpx;

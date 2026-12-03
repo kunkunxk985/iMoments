@@ -1,4 +1,17 @@
+/* 自定义 tabbar 由框架渲染在页面树之外，page 上定义的 CSS 变量不会继承到这里，
+   所以这套令牌必须在本组件自己的根节点上重新声明一份。 */
 .tabbar {
+  --bg-card: #ffffff;
+  --bg-sheet: #fffdf9;
+  --ink-3: #6f6357;
+  --gold: #8a6329;
+  --gold-deep: #4d3512;
+  --brand: #cfa96e;
+  --brand-soft: #ead5b0;
+  --tab-bg: rgba(255, 253, 249, 0.96);
+  --tab-line: rgba(207, 169, 110, 0.24);
+  --tab-shadow: rgba(72, 52, 24, 0.12);
+
   position: fixed;
   left: 0;
   right: 0;
@@ -7,11 +20,26 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-around;
-  background: rgba(255, 253, 249, 0.96);
+  background: var(--tab-bg);
   backdrop-filter: blur(20px);
-  border-top: 1rpx solid rgba(207, 169, 110, 0.24);
+  border-top: 1rpx solid var(--tab-line);
   padding: 12rpx 12rpx calc(14rpx + env(safe-area-inset-bottom));
-  box-shadow: 0 -10rpx 30rpx -16rpx rgba(72, 52, 24, 0.12);
+  box-shadow: 0 -10rpx 30rpx -16rpx var(--tab-shadow);
+}
+
+@media (prefers-color-scheme: dark) {
+  .tabbar {
+    --bg-card: #1e1a15;
+    --bg-sheet: #221d17;
+    --ink-3: #b4a897;
+    --gold: #dcb072;
+    --gold-deep: #3d2f1d;
+    --brand: #cfa96e;
+    --brand-soft: #4a3a24;
+    --tab-bg: rgba(30, 26, 21, 0.94);
+    --tab-line: rgba(207, 169, 110, 0.26);
+    --tab-shadow: rgba(0, 0, 0, 0.5);
+  }
 }
 
 .tab-item {
@@ -21,11 +49,11 @@
   align-items: center;
   justify-content: center;
   gap: 4rpx;
-  color: #6f6357;
+  color: var(--ink-3);
 }
 
 .tab-item.active {
-  color: #8a6329;
+  color: var(--gold);
 }
 
 .tab-svg {
@@ -47,19 +75,19 @@
   width: 74rpx;
   height: 74rpx;
   border-radius: 50%;
-  background: linear-gradient(135deg, #ead5b0 0%, #cfa96e 100%);
+  background: linear-gradient(135deg, var(--brand-soft) 0%, var(--brand) 100%);
   display: flex;
   align-items: center;
   justify-content: center;
   margin-top: -18rpx;
   box-shadow: 0 10rpx 22rpx -8rpx rgba(182, 134, 62, 0.65);
-  border: 4rpx solid #fffdf9;
+  border: 4rpx solid var(--bg-sheet);
 }
 
 .center-plus {
   font-size: 46rpx;
   line-height: 1;
-  color: #4d3512;
+  color: var(--gold-deep);
   font-weight: 400;
   margin-top: -4rpx;
 }

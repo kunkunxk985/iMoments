@@ -10,8 +10,8 @@
   width: 104rpx;
   height: 104rpx;
   border-radius: 50%;
-  background: linear-gradient(135deg, #ead5b0 0%, #cfa96e 100%);
-  color: #4d3512;
+  background: linear-gradient(135deg, var(--brand-soft) 0%, var(--brand) 100%);
+  color: var(--gold-deep);
   font-size: 42rpx;
   font-weight: 700;
   display: flex;
@@ -30,12 +30,12 @@
 .profile-name {
   font-size: 34rpx;
   font-weight: 700;
-  color: #2b241c;
+  color: var(--ink);
 }
 
 .profile-sub {
   font-size: 24rpx;
-  color: #6f6357;
+  color: var(--ink-3);
 }
 
 .stat-row {
@@ -56,12 +56,12 @@
 .mini-num {
   font-size: 40rpx;
   font-weight: 700;
-  color: #2b241c;
+  color: var(--ink);
 }
 
 .mini-label {
   font-size: 22rpx;
-  color: #6f6357;
+  color: var(--ink-3);
 }
 
 .action-card, .nick-card {
@@ -89,12 +89,12 @@
 .dev-title {
   font-size: 27rpx;
   font-weight: 700;
-  color: #3d3226;
+  color: var(--ink-2);
 }
 
 .dev-desc {
   font-size: 22rpx;
-  color: #6f6357;
+  color: var(--ink-3);
   line-height: 1.5;
 }
 
@@ -108,7 +108,7 @@
 .dev-input {
   flex: 1;
   height: 74rpx;
-  background: #f7f3ec;
+  background: var(--bg-soft);
   border-radius: 18rpx;
   padding: 0 20rpx;
   font-size: 24rpx;
