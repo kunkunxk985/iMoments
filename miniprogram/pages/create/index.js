@@ -1,4 +1,5 @@
 const api = require('../../utils/api');
+const { vibrateLight } = require('../../utils/haptics');
 
 Page({
   data: {
@@ -95,6 +96,7 @@ Page({
       });
       getApp().setActiveRoom(res.room.slug, 'wall');
       this.setData({ title: '', tagline: '', aiPrompt: '' });
+      vibrateLight();
       wx.showToast({
         title: res.room.code ? `创建成功，口令 ${res.room.code}` : '创建成功',
         icon: 'success',

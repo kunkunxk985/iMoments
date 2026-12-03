@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const ICONS = require('../../utils/icons');
+const { vibrateLight } = require('../../utils/haptics');
 
 function splitMasonry(list) {
   const left = [];
@@ -47,6 +48,7 @@ Page({
     sheetDragging: false,
     sheetDragY: 0,
     sheetStyle: '',
+    sheetVisible: false,
   },
 
   onLoad(options) {
@@ -63,6 +65,11 @@ Page({
     const app = getApp();
     this.setData({ activeTab: app.globalData.activeRoomTab || 'wall' });
     this.loadRoom();
+  },
+
+  onUnload() {
+    clearTimeout(this._openTimer);
+    clearTimeout(this._closeTimer);
   },
 
   onPullDownRefresh() {
@@ -174,6 +181,9 @@ Page({
     const id = e.currentTarget.dataset.id;
     const found = this.data.moments.find(m => m.id === id);
     if (!found || !this.data.room) return;
+    clearTimeout(this._openTimer);
+    clearTimeout(this._closeTimer);
+    this._closingSheet = false;
     this.toggleTabBar(false);
     this.setData({
       detailMoment: found,
@@ -183,7 +193,11 @@ Page({
       sheetDragging: false,
       sheetDragY: 0,
       sheetStyle: '',
+      sheetVisible: false,
     });
+    this._openTimer = setTimeout(() => {
+      if (this.data.detailMoment) this.setData({ sheetVisible: true });
+    }, 20);
     try {
       const res = await api.momentDetail(this.data.room.slug, id);
       this.setData({
@@ -194,17 +208,36 @@ Page({
   },
 
   closeDetail() {
+    if (!this.data.detailMoment || this._closingSheet) return;
+    this._closingSheet = true;
     this._sheetDismissedAt = Date.now();
-    this.toggleTabBar(true);
+    clearTimeout(this._openTimer);
+    clearTimeout(this._closeTimer);
+
+    const exitStyle = this.data.sheetDragY > 0
+      ? `transform: translateY(${Math.max(this.data.sheetDragY + 60, 120)}px);`
+      : '';
+
     this.setData({
-      detailMoment: null,
-      detailComments: [],
-      commentDraft: '',
-      sheetDetent: 'medium',
+      sheetVisible: false,
       sheetDragging: false,
-      sheetDragY: 0,
-      sheetStyle: '',
+      sheetStyle: exitStyle,
     });
+
+    this._closeTimer = setTimeout(() => {
+      this._closingSheet = false;
+      this.toggleTabBar(true);
+      this.setData({
+        detailMoment: null,
+        detailComments: [],
+        commentDraft: '',
+        sheetDetent: 'medium',
+        sheetDragging: false,
+        sheetDragY: 0,
+        sheetStyle: '',
+        sheetVisible: false,
+      });
+    }, 145);
   },
 
   toggleSheetDetent() {
@@ -386,12 +419,12 @@ Page({
     if (!room) return;
     try {
       await this.ensureLoggedIn();
-      wx.vibrateShort({ type: 'light' });
       if (room.mode === 'gentle') {
         await api.toggleLike(room.slug, id);
       } else {
         await api.toggleVote(room.slug, id, !active);
       }
+      vibrateLight();
       await this.loadRoom();
     } catch (err) {
       wx.showToast({
@@ -454,6 +487,7 @@ Page({
           }
           wx.hideLoading();
           this.setData({ uploading: false });
+          if (okCount > 0) vibrateLight();
           wx.showToast({ title: `已上传 ${okCount} 张原图`, icon: 'success' });
           this.loadRoom();
         },

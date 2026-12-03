@@ -60,7 +60,14 @@
 
       <view wx:else class="masonry">
         <view class="masonry-col">
-          <view wx:for="{{leftCol}}" wx:key="id" class="photo-card">
+          <view
+            wx:for="{{leftCol}}"
+            wx:key="id"
+            class="photo-card"
+            hover-class="photo-card-hover"
+            hover-start-time="0"
+            hover-stay-time="100"
+          >
             <image
               class="photo-img"
               src="{{item.thumb_url || item.image_url}}"
@@ -90,7 +97,14 @@
         </view>
 
         <view class="masonry-col">
-          <view wx:for="{{rightCol}}" wx:key="id" class="photo-card">
+          <view
+            wx:for="{{rightCol}}"
+            wx:key="id"
+            class="photo-card"
+            hover-class="photo-card-hover"
+            hover-start-time="0"
+            hover-stay-time="100"
+          >
             <image
               class="photo-img"
               src="{{item.thumb_url || item.image_url}}"
@@ -204,7 +218,7 @@
   </block>
 
   <!-- 照片详情与短评盖楼底部弹窗 -->
-  <view wx:if="{{detailMoment}}" class="sheet-mask" bindtap="closeDetail" catchtouchmove="noop">
+  <view wx:if="{{detailMoment}}" class="sheet-mask {{sheetVisible ? 'open' : ''}}" bindtap="closeDetail" catchtouchmove="noop">
     <view
       class="detail-sheet {{sheetDetent === 'large' ? 'detent-large' : 'detent-medium'}} {{sheetDragging ? 'dragging' : ''}}"
       style="{{sheetStyle}}"

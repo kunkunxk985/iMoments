@@ -89,6 +89,7 @@ view, text, button, input, textarea, image, scroll-view {
   border-radius: 999rpx;
   border: none;
   box-shadow: 0 10rpx 22rpx -10rpx rgba(182, 134, 62, 0.55);
+  transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .gold-btn::after { border: none; }
 .gold-btn:active { opacity: 0.9; transform: scale(0.98); }
@@ -99,8 +100,10 @@ view, text, button, input, textarea, image, scroll-view {
   font-weight: 600;
   border-radius: 999rpx;
   border: 1rpx solid rgba(207, 169, 110, 0.38);
+  transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .ghost-btn::after { border: none; }
+.ghost-btn:active { opacity: 0.9; transform: scale(0.98); }
 
 .muted {
   color: var(--ink-3);
@@ -123,4 +126,16 @@ view, text, button, input, textarea, image, scroll-view {
   font-size: 26rpx;
   color: var(--ink-3);
   line-height: 1.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  view, text, button, image {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+  .gold-btn:active,
+  .ghost-btn:active {
+    transform: none !important;
+  }
 }
