@@ -40,14 +40,15 @@
 
 .hero-date {
   font-size: 24rpx;
-  color: #8c7f70;
+  color: #6f6357;
 }
 
 .hero-code {
   font-size: 22rpx;
-  color: #a87c3b;
+  color: #8a6329;
   background: rgba(234, 213, 176, 0.32);
-  padding: 4rpx 16rpx;
+  /* 整条口令可点复制，补到约 56rpx 高（≈28pt） */
+  padding: 12rpx 18rpx;
   border-radius: 999rpx;
   margin-top: 4rpx;
   white-space: nowrap;
@@ -103,7 +104,7 @@
   border-radius: 999rpx;
   font-size: 28rpx;
   font-weight: 600;
-  color: #8c7f70;
+  color: #6f6357;
 }
 
 .seg-item.active {
@@ -220,7 +221,8 @@
   backdrop-filter: blur(10px);
   padding: 6rpx 14rpx;
   border-radius: 999rpx;
-  font-size: 21rpx;
+  /* 21rpx 在 390pt 屏上算出来只有 10px，低于 HIG 11pt 最小字号，抬到 24rpx(12.5px) */
+  font-size: 24rpx;
   color: #3d3226;
   font-weight: 600;
   max-width: 56%;
@@ -249,6 +251,9 @@
   max-width: none;
   flex: none;
   color: #6b522c;
+  /* 可点区域补到 56rpx（≈28pt）：HIG 控件最小 28×28pt，原高度只有 20px */
+  min-height: 56rpx;
+  padding: 8rpx 16rpx;
 }
 
 .pill-vote.on {
@@ -332,7 +337,7 @@
 .podium-score {
   font-size: 24rpx;
   font-weight: 700;
-  color: #a87c3b;
+  color: #8a6329;
   flex: none;
 }
 
@@ -355,7 +360,7 @@
   text-align: center;
   font-size: 26rpx;
   font-weight: 700;
-  color: #a87c3b;
+  color: #8a6329;
 }
 
 .rank-thumb {
@@ -382,7 +387,7 @@
 
 .rank-tag {
   font-size: 21rpx;
-  color: #8c7f70;
+  color: #6f6357;
 }
 
 .rank-score {
@@ -410,7 +415,7 @@
 
 .award-refresh {
   font-size: 24rpx;
-  color: #a87c3b;
+  color: #8a6329;
   font-weight: 600;
 }
 
@@ -494,13 +499,13 @@
 
 .sheet-action {
   font-size: 23rpx;
-  color: #a87c3b;
+  color: #8a6329;
   font-weight: 600;
 }
 
 .sheet-close {
   font-size: 32rpx;
-  color: #8c7f70;
+  color: #6f6357;
   padding: 0 6rpx;
 }
 
@@ -569,7 +574,7 @@
 
 .sheet-cmt-count {
   font-size: 23rpx;
-  color: #8c7f70;
+  color: #6f6357;
 }
 
 .cmt-list {
@@ -582,7 +587,7 @@
 .cmt-empty {
   text-align: center;
   font-size: 24rpx;
-  color: #a69888;
+  color: #736a5f;
   padding: 24rpx 0;
 }
 
@@ -594,7 +599,7 @@
 
 .cmt-floor {
   font-size: 20rpx;
-  color: #a87c3b;
+  color: #8a6329;
   background: rgba(234, 213, 176, 0.3);
   padding: 4rpx 10rpx;
   border-radius: 999rpx;

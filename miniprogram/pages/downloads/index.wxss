@@ -18,7 +18,7 @@
 
 .stat-label {
   font-size: 24rpx;
-  color: #8c7f70;
+  color: #6f6357;
 }
 
 .stat-num {
@@ -44,7 +44,7 @@
 
 .dl-select-all {
   font-size: 24rpx;
-  color: #a87c3b;
+  color: #8a6329;
   font-weight: 600;
 }
 

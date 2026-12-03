@@ -21,11 +21,11 @@
   align-items: center;
   justify-content: center;
   gap: 4rpx;
-  color: #8c7f70;
+  color: #6f6357;
 }
 
 .tab-item.active {
-  color: #a87c3b;
+  color: #8a6329;
 }
 
 .tab-svg {

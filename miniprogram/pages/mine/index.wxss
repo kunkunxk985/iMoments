@@ -35,7 +35,7 @@
 
 .profile-sub {
   font-size: 24rpx;
-  color: #8c7f70;
+  color: #6f6357;
 }
 
 .stat-row {
@@ -61,7 +61,7 @@
 
 .mini-label {
   font-size: 22rpx;
-  color: #8c7f70;
+  color: #6f6357;
 }
 
 .action-card, .nick-card {
@@ -94,7 +94,7 @@
 
 .dev-desc {
   font-size: 22rpx;
-  color: #8c7f70;
+  color: #6f6357;
   line-height: 1.5;
 }
 

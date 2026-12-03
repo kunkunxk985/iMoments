@@ -51,7 +51,7 @@ view, text, button, input, textarea, image, scroll-view {
 .ghost-btn::after { border: none; }
 
 .muted {
-  color: #8c7f70;
+  color: #6f6357;
 }
 
 .empty-box {
@@ -69,6 +69,6 @@ view, text, button, input, textarea, image, scroll-view {
 }
 .empty-desc {
   font-size: 26rpx;
-  color: #8c7f70;
+  color: #6f6357;
   line-height: 1.6;
 }

@@ -67,7 +67,7 @@
 
 .home-sub {
   font-size: 26rpx;
-  color: #8c7f70;
+  color: #6f6357;
 }
 
 .grid-primary {
@@ -166,7 +166,7 @@
 
 .slim-desc {
   font-size: 22rpx;
-  color: #8c7f70;
+  color: #6f6357;
 }
 
 .slim-badge {
@@ -203,7 +203,7 @@
 
 .scan-link {
   font-size: 24rpx;
-  color: #a87c3b;
+  color: #8a6329;
   font-weight: 600;
 }
 
@@ -269,7 +269,7 @@
   justify-content: center;
   font-size: 36rpx;
   font-weight: 700;
-  color: #a87c3b;
+  color: #8a6329;
 }
 
 .room-meta {
@@ -306,7 +306,7 @@
 
 .room-sub {
   font-size: 24rpx;
-  color: #8c7f70;
+  color: #6f6357;
 }
 
 .room-arrow {
