@@ -1,0 +1,116 @@
+<view class="silk-page">
+  <!-- 顶部身份与微信登录 -->
+  <view class="home-top">
+    <view class="user-pill" bindtap="goMine">
+      <view class="user-dot">{{account ? account.display_name[0] : '客'}}</view>
+      <text class="user-name">{{account ? account.display_name : '未登录'}}</text>
+    </view>
+    <button wx:if="{{!account}}" class="gold-btn wx-login-btn" size="mini" loading="{{loggingIn}}" bindtap="handleWechatLogin">
+      微信一键登录
+    </button>
+    <view wx:else class="uid-pill">{{account.uid}}</view>
+  </view>
+
+  <!-- 标题区 -->
+  <view class="home-header">
+    <text class="home-title">我的实时相册</text>
+    <text class="home-sub">实时收集照片，投票选出最佳瞬间</text>
+  </view>
+
+  <!-- 主次四宫格：第一排大卡（当前活动 + 排行榜） -->
+  <view class="grid-primary">
+    <view class="tactile-card card-big" bindtap="openCurrentWall">
+      <view class="card-head">
+        <text class="card-title">当前活动</text>
+        <text class="pill-live">{{currentRoom ? '进行中' : '待开启'}}</text>
+      </view>
+      <view class="card-icon-box">◫</view>
+      <text class="card-desc">{{currentRoom ? currentRoom.title : '查看所有人上传的照片'}}</text>
+    </view>
+
+    <view class="tactile-card card-big" bindtap="openCurrentRank">
+      <view class="card-head">
+        <text class="card-title">排行榜</text>
+        <text class="pill-gold">实时更新</text>
+      </view>
+      <view class="card-icon-box">♛</view>
+      <text class="card-desc">查看实时投票结果</text>
+    </view>
+  </view>
+
+  <!-- 第二排精简卡（创建实时相册 + 原图下载） -->
+  <view class="grid-slim">
+    <view class="tactile-card card-slim" bindtap="goCreate">
+      <view class="slim-left">
+        <text class="slim-title">创建实时相册</text>
+        <text class="slim-desc">主理人创建并分享</text>
+      </view>
+      <view class="slim-badge">+</view>
+    </view>
+
+    <view class="tactile-card card-slim" bindtap="goDownloads">
+      <view class="slim-left">
+        <text class="slim-title">原图下载</text>
+        <text class="slim-desc">已保存 {{savedCount}} 张</text>
+      </view>
+      <view class="slim-badge">↓</view>
+    </view>
+  </view>
+
+  <!-- 口令 / 扫码加入私密活动 -->
+  <view class="tactile-card join-card">
+    <view class="join-head">
+      <text class="section-title">口令 / 扫码加入</text>
+      <text class="scan-link" bindtap="handleScanJoin">扫一扫 ↗</text>
+    </view>
+    <view class="join-row">
+      <input
+        class="join-input"
+        placeholder="输入 4 位数字口令或邀请码"
+        maxlength="12"
+        value="{{joinCode}}"
+        bindinput="onCodeInput"
+      />
+      <button class="gold-btn join-btn" size="mini" bindtap="handleJoinCode">加入</button>
+    </view>
+  </view>
+
+  <!-- 项目记录 -->
+  <view class="records-wrap">
+    <view class="records-head">
+      <text class="section-title">项目记录</text>
+      <text class="muted records-count">{{rooms.length}} 个活动</text>
+    </view>
+
+    <view wx:if="{{loading && !rooms.length}}" class="tactile-card empty-box">
+      <text class="empty-desc">正在加载活动列表…</text>
+    </view>
+
+    <view wx:elif="{{!rooms.length}}" class="tactile-card empty-box">
+      <text class="empty-title">还没有活动相册</text>
+      <text class="empty-desc">点击上方「创建实时相册」，30 秒开启你的专属照片墙</text>
+      <button class="gold-btn empty-cta" size="mini" bindtap="goCreate">立即创建</button>
+    </view>
+
+    <view wx:else class="records-list">
+      <view
+        wx:for="{{rooms}}"
+        wx:key="slug"
+        class="tactile-card room-row"
+        data-slug="{{item.slug}}"
+        bindtap="openRoom"
+      >
+        <image wx:if="{{item.cover_url}}" class="room-thumb" src="{{item.cover_url}}" mode="aspectFill" />
+        <view wx:else class="room-thumb room-thumb-empty">{{item.title[0]}}</view>
+        <view class="room-meta">
+          <view class="room-title-line">
+            <text class="room-name">{{item.title}}</text>
+            <text wx:if="{{item.visibility === 'private'}}" class="room-lock">私密</text>
+          </view>
+          <text class="room-sub">{{item.moment_count}} 张照片 · {{item.modeLabel}}</text>
+        </view>
+        <text class="room-arrow">›</text>
+      </view>
+    </view>
+  </view>
+</view>

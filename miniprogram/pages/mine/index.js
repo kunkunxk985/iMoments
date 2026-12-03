@@ -1,0 +1,71 @@
+const api = require('../../utils/api');
+const { getApiBase, setApiBase } = require('../../utils/config');
+
+Page({
+  data: {
+    account: null,
+    stats: { rooms: 0, moments: 0 },
+    savedCount: 0,
+    apiBase: '',
+    loading: false,
+  },
+
+  onShow() {
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().setData({ selected: 4 });
+    }
+    const app = getApp();
+    this.setData({
+      account: app.globalData.account,
+      stats: app.globalData.stats || { rooms: 0, moments: 0 },
+      savedCount: app.globalData.savedCount || 0,
+      apiBase: getApiBase(),
+    });
+    this.refreshMe();
+  },
+
+  async refreshMe() {
+    try {
+      const res = await api.me();
+      const app = getApp();
+      app.globalData.account = res.account || null;
+      app.globalData.stats = res.stats || { rooms: 0, moments: 0 };
+      this.setData({ account: app.globalData.account, stats: app.globalData.stats });
+    } catch { /* ignore */ }
+  },
+
+  async handleWechatLogin() {
+    if (this.data.loading) return;
+    this.setData({ loading: true });
+    try {
+      const res = await api.wechatLogin();
+      getApp().globalData.account = res.account;
+      this.setData({ account: res.account });
+      wx.showToast({ title: '微信登录成功', icon: 'success' });
+      this.refreshMe();
+    } catch {
+      wx.showToast({ title: '登录失败，请检查后端地址', icon: 'none' });
+    } finally {
+      this.setData({ loading: false });
+    }
+  },
+
+  async handleLogout() {
+    await api.logout();
+    const app = getApp();
+    app.globalData.account = null;
+    app.globalData.stats = { rooms: 0, moments: 0 };
+    this.setData({ account: null, stats: { rooms: 0, moments: 0 } });
+    wx.showToast({ title: '已退出登录', icon: 'none' });
+  },
+
+  onApiInput(e) {
+    this.setData({ apiBase: e.detail.value });
+  },
+
+  saveApiBase() {
+    const next = setApiBase(this.data.apiBase);
+    this.setData({ apiBase: next });
+    wx.showToast({ title: '接口地址已保存', icon: 'success' });
+  },
+});

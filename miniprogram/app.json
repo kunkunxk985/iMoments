@@ -1,0 +1,31 @@
+{
+  "pages": [
+    "pages/home/index",
+    "pages/room/index",
+    "pages/create/index",
+    "pages/downloads/index",
+    "pages/mine/index"
+  ],
+  "window": {
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#faf7f2",
+    "navigationBarTitleText": "拾光相册",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#faf7f2"
+  },
+  "tabBar": {
+    "custom": true,
+    "color": "#8c7f70",
+    "selectedColor": "#a87c3b",
+    "backgroundColor": "#ffffff",
+    "list": [
+      { "pagePath": "pages/home/index", "text": "首页" },
+      { "pagePath": "pages/room/index", "text": "活动" },
+      { "pagePath": "pages/create/index", "text": "创建" },
+      { "pagePath": "pages/downloads/index", "text": "下载" },
+      { "pagePath": "pages/mine/index", "text": "我的" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

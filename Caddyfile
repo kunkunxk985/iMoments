@@ -1,0 +1,11 @@
+# 将 api.your-domain.com 替换为你已备案并配置到微信小程序后台「request/uploadFile/downloadFile 合法域名」的域名
+api.your-domain.com {
+    encode gzip zstd
+
+    # 允许上传最高 64MB 无损原图
+    request_body {
+        max_size 64MB
+    }
+
+    reverse_proxy 127.0.0.1:8000
+}

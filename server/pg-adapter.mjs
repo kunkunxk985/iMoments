@@ -1,0 +1,140 @@
+// Standalone PostgreSQL adapter implementing the exact query builder contract used by routes.mjs.
+// Automatically initializes `app` schema and tables from schema.sql on startup.
+import { readFile } from 'node:fs/promises';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ALLOWED_TABLES = new Set([
+  'rooms', 'moments', 'likes', 'votes', 'ballots',
+  'comments', 'gate_attempts', 'accounts', 'sessions', 'moment_parts',
+]);
+
+const JSONB_COLS = new Set(['tags', 'unlocked_codes']);
+const IDENT_RE = /^[a-z_][a-z0-9_]*$/;
+
+function safeIdent(name) {
+  const clean = String(name || '').trim();
+  if (!IDENT_RE.test(clean)) throw new Error(`invalid_identifier:${clean}`);
+  return `"${clean}"`;
+}
+
+function parseCols(cols) {
+  if (!cols || cols === '*') return '*';
+  return cols.split(',').map(c => safeIdent(c)).join(', ');
+}
+
+function encodeValue(key, value) {
+  if (JSONB_COLS.has(key) && value !== null && value !== undefined && typeof value !== 'string') {
+    return JSON.stringify(value);
+  }
+  return value;
+}
+
+export async function createPgDb(connectionString) {
+  const { Pool } = await import('pg');
+  const pool = new Pool({ connectionString, max: 16 });
+
+  // Bootstrap `app` schema & tables idempotently from root schema.sql
+  await pool.query('CREATE SCHEMA IF NOT EXISTS app');
+  const schemaPath = resolve(dirname(fileURLToPath(import.meta.url)), '../schema.sql');
+  const rawSql = await readFile(schemaPath, 'utf8');
+  const idempotentSql = rawSql
+    .replace(/CREATE TABLE\s+/gi, 'CREATE TABLE IF NOT EXISTS ')
+    .replace(/CREATE INDEX\s+/gi, 'CREATE INDEX IF NOT EXISTS ');
+  await pool.query(idempotentSql);
+
+  return {
+    from(table) {
+      if (!ALLOWED_TABLES.has(table)) throw new Error(`invalid_table:${table}`);
+      const tableRef = `app.${safeIdent(table)}`;
+      const filters = [];
+      const order = [];
+      let mode = 'read';
+      let payload = null;
+      let conflictCols = null;
+      let selectCols = null;
+      let limitCount = 1000;
+
+      const query = {
+        select(cols) { selectCols = cols; return query; },
+        eq(key, value) { filters.push([key, value]); return query; },
+        order(key, options = {}) { order.push([key, options.ascending !== false]); return query; },
+        limit(value) { limitCount = Math.max(1, Math.min(2000, Number(value) || 1000)); return query; },
+        insert(value) { mode = 'insert'; payload = value; return query; },
+        insertIfAbsent(value, options) {
+          mode = 'insert';
+          payload = value;
+          conflictCols = String(options?.onConflict || '').split(',').map(s => s.trim()).filter(Boolean);
+          return query;
+        },
+        update(value) { mode = 'update'; payload = value; return query; },
+        async execute() {
+          try {
+            if (mode === 'insert') {
+              const list = Array.isArray(payload) ? payload : [payload];
+              if (!list.length) return { data: [], error: null };
+              const keys = Object.keys(list[0]);
+              const colSql = keys.map(safeIdent).join(', ');
+              const params = [];
+              const valueGroups = list.map(row => {
+                const placeholders = keys.map(k => {
+                  params.push(encodeValue(k, row[k]));
+                  return `$${params.length}`;
+                });
+                return `(${placeholders.join(', ')})`;
+              });
+              const conflictSql = conflictCols?.length
+                ? ` ON CONFLICT (${conflictCols.map(safeIdent).join(', ')}) DO NOTHING`
+                : '';
+              const returningSql = ` RETURNING ${parseCols(selectCols)}`;
+              const sql = `INSERT INTO ${tableRef} (${colSql}) VALUES ${valueGroups.join(', ')}${conflictSql}${returningSql}`;
+              const res = await pool.query(sql, params);
+              return { data: res.rows, error: null };
+            }
+
+            const params = [];
+            const whereClauses = filters.map(([k, v]) => {
+              if (v === null) return `${safeIdent(k)} IS NULL`;
+              params.push(encodeValue(k, v));
+              return `${safeIdent(k)} = $${params.length}`;
+            });
+            const whereSql = whereClauses.length ? ` WHERE ${whereClauses.join(' AND ')}` : '';
+
+            if (mode === 'update') {
+              const keys = Object.keys(payload || {});
+              if (!keys.length) return { data: [], error: null };
+              const setSql = keys.map(k => {
+                params.push(encodeValue(k, payload[k]));
+                return `${safeIdent(k)} = $${params.length}`;
+              }).join(', ');
+              const sql = `UPDATE ${tableRef} SET ${setSql}${whereSql} RETURNING ${parseCols(selectCols)}`;
+              const res = await pool.query(sql, params);
+              return { data: res.rows, error: null };
+            }
+
+            const orderSql = order.length
+              ? ` ORDER BY ${order.map(([k, asc]) => `${safeIdent(k)} ${asc ? 'ASC' : 'DESC'}`).join(', ')}`
+              : '';
+            params.push(limitCount);
+            const sql = `SELECT ${parseCols(selectCols)} FROM ${tableRef}${whereSql}${orderSql} LIMIT $${params.length}`;
+            const res = await pool.query(sql, params);
+            return { data: res.rows, error: null };
+          } catch (err) {
+            if (err?.code === '23505') {
+              return { data: null, error: { code: 'duplicate_key', status: 409 } };
+            }
+            console.error('[pg-adapter]', err?.message || err);
+            return { data: null, error: { code: 'database_unavailable', status: 503 } };
+          }
+        },
+        then(fulfilled, rejected) {
+          return query.execute().then(fulfilled, rejected);
+        },
+      };
+      return query;
+    },
+    async close() {
+      await pool.end();
+    },
+  };
+}

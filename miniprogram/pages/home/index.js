@@ -1,0 +1,156 @@
+const api = require('../../utils/api');
+
+const MODE_LABELS = {
+  gentle: '温柔共赏',
+  ballot: '稀缺选票冲榜',
+  blind: '盲盒开奖',
+};
+
+Page({
+  data: {
+    account: null,
+    rooms: [],
+    currentRoom: null,
+    savedCount: 0,
+    joinCode: '',
+    loading: false,
+    loggingIn: false,
+  },
+
+  onShow() {
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().setData({ selected: 0 });
+    }
+    const app = getApp();
+    this.setData({
+      account: app.globalData.account,
+      savedCount: app.globalData.savedCount || 0,
+    });
+    this.loadRooms();
+  },
+
+  onPullDownRefresh() {
+    this.loadRooms().finally(() => wx.stopPullDownRefresh());
+  },
+
+  async loadRooms() {
+    this.setData({ loading: true });
+    try {
+      const res = await api.rooms();
+      const merged = [...(res.unlocked || []), ...(res.rooms || [])];
+      const seen = new Set();
+      const rooms = [];
+      for (const r of merged) {
+        if (seen.has(r.slug)) continue;
+        seen.add(r.slug);
+        rooms.push({ ...r, modeLabel: MODE_LABELS[r.mode] || r.mode });
+      }
+      const app = getApp();
+      const activeSlug = app.globalData.activeRoomSlug;
+      const currentRoom = rooms.find(r => r.slug === activeSlug) || rooms[0] || null;
+      if (currentRoom && !activeSlug) app.setActiveRoom(currentRoom.slug, 'wall');
+      if (res.me?.account) {
+        app.globalData.account = res.me.account;
+      }
+      this.setData({
+        rooms,
+        currentRoom,
+        account: app.globalData.account,
+      });
+    } catch {
+      wx.showToast({ title: '请先启动本地后端 npm run dev', icon: 'none' });
+    } finally {
+      this.setData({ loading: false });
+    }
+  },
+
+  async handleWechatLogin() {
+    if (this.data.loggingIn) return;
+    this.setData({ loggingIn: true });
+    try {
+      const res = await api.wechatLogin();
+      const app = getApp();
+      app.globalData.account = res.account;
+      this.setData({ account: res.account });
+      wx.showToast({ title: `欢迎，${res.account.display_name}`, icon: 'none' });
+      this.loadRooms();
+    } catch {
+      wx.showToast({ title: '登录失败，请检查后端服务', icon: 'none' });
+    } finally {
+      this.setData({ loggingIn: false });
+    }
+  },
+
+  openCurrentWall() {
+    if (!this.data.currentRoom) {
+      wx.switchTab({ url: '/pages/create/index' });
+      return;
+    }
+    getApp().setActiveRoom(this.data.currentRoom.slug, 'wall');
+    wx.switchTab({ url: '/pages/room/index' });
+  },
+
+  openCurrentRank() {
+    if (!this.data.currentRoom) {
+      wx.showToast({ title: '暂无进行中的活动', icon: 'none' });
+      return;
+    }
+    getApp().setActiveRoom(this.data.currentRoom.slug, 'rank');
+    wx.switchTab({ url: '/pages/room/index' });
+  },
+
+  openRoom(e) {
+    const slug = e.currentTarget.dataset.slug;
+    getApp().setActiveRoom(slug, 'wall');
+    wx.switchTab({ url: '/pages/room/index' });
+  },
+
+  goCreate() {
+    wx.switchTab({ url: '/pages/create/index' });
+  },
+
+  goDownloads() {
+    wx.switchTab({ url: '/pages/downloads/index' });
+  },
+
+  goMine() {
+    wx.switchTab({ url: '/pages/mine/index' });
+  },
+
+  onCodeInput(e) {
+    this.setData({ joinCode: e.detail.value });
+  },
+
+  async handleJoinCode() {
+    const code = (this.data.joinCode || '').trim().toUpperCase();
+    if (!code) {
+      wx.showToast({ title: '请输入口令或邀请码', icon: 'none' });
+      return;
+    }
+    try {
+      const res = await api.unlockRoom(code);
+      this.setData({ joinCode: '' });
+      getApp().setActiveRoom(res.room.slug, 'wall');
+      wx.showToast({ title: '已加入活动', icon: 'success' });
+      wx.switchTab({ url: '/pages/room/index' });
+    } catch (err) {
+      wx.showToast({ title: err.code === 'code_not_found' ? '口令不正确' : '加入失败', icon: 'none' });
+    }
+  },
+
+  handleScanJoin() {
+    wx.scanCode({
+      onlyFromCamera: false,
+      success: async scanRes => {
+        const text = String(scanRes.result || '').trim();
+        const codeMatch = text.match(/(?:code=|#\/r\/[a-z0-9-]+\?code=)?(SG-[A-Z0-9]{6}|\d{4})/i);
+        if (codeMatch) {
+          this.setData({ joinCode: codeMatch[1].toUpperCase() });
+          await this.handleJoinCode();
+        } else {
+          wx.showToast({ title: '未识别到活动口令', icon: 'none' });
+        }
+      },
+    });
+  },
+});

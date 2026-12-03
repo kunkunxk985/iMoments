@@ -1,76 +1,60 @@
-# iMoments · 拾光房间
+# iMoments · 拾光相册（原生微信小程序版）
 
-主题瞬间共创与互动打榜摄影画廊 Web 应用（React 19 + TypeScript + Vite 8 + Deno Edge Function + PostgreSQL）。
+专注手机侧的实时照片收集、互动投票打榜与无损原图批量下载小程序，采用 **原生微信小程序（WXML / WXSS / JS）+ 独立 Node.js / PostgreSQL 后端** 架构，已彻底脱离第三方建站平台。
 
-## 目录架构
+## 项目结构
 
 ```text
 iMoments/
-├── src/                      # 前端源码（唯一前端业务目录）
-│   ├── main.tsx              # 浏览器渲染入口
-│   ├── App.tsx               # 顶层路由壳、全局身份同步与弹窗挂载
-│   ├── api.ts                # 后端 REST 客户端、类型契约与直传进度封装
-│   ├── pages/                # 一级路由页面
-│   │   ├── Plaza.tsx         # 首页公开探索广场与已解锁私密房
-│   │   └── Room.tsx          # 房间详情页（展签头图、子栏筛选、画廊/榜单切换）
-│   ├── features/             # 房间核心展示与重交互模块
-│   │   ├── Gallery.tsx       # 自适应摄影瀑布流与单/双图居中画框
-│   │   ├── Leaderboard.tsx   # 金银铜领奖台、票数排行与 AI 展览手记
-│   │   ├── Lightbox.tsx      # 全屏大图灯箱、60 MB 分片按需拼接、SHA-256 校验与盖楼短评
-│   │   └── StageScreen.tsx   # 16:9 现场流光投屏大屏（二维码进房 + 实时弹幕流）
-│   ├── dialogs/              # 独立模态弹窗
-│   │   ├── DialogShell.tsx   # 基于 Radix Dialog 的统一弹窗骨架
-│   │   ├── CreateRoom.tsx    # 创办拾光活动（AI 自动填表 + 云端 AI 实时原创随机灵感）
-│   │   ├── Upload.tsx        # 上传瞬间（AI 命题审图 + 60 MB 自动分片无损上传）
-│   │   ├── AccountDialog.tsx # 跨设备唯一账号注册/登录与自定义头像裁剪
-│   │   ├── CodeGate.tsx      # 4 位数字口令解锁私密房
-│   │   ├── PosterDialog.tsx  # 九宫格蒙太奇分享海报生成
-│   │   └── CreditsDialog.tsx # 样板房间摄影作品署名说明
-│   ├── components/           # 全站复用的原子 UI 组件
-│   │   ├── Nav.tsx           # 顶部极简画廊导航栏
-│   │   ├── RoomCard.tsx      # 广场房间展签卡片
-│   │   ├── bits.tsx          # 头像、选票点阵、勋章、空状态与加载器
-│   │   └── Toaster.tsx       # 全局轻提示通知容器
-│   ├── lib/                  # 纯前端工具函数（无 UI 耦合）
-│   │   ├── image.ts          # 缩略图生成、色彩遥测、9 MB 切片与 SHA-256 计算
-│   │   ├── visitor.ts        # 访客 UUID、跨设备会话 Token 与本地口令缓存
-│   │   ├── router.ts         # Hash 路由与查询参数状态同步
-│   │   ├── copy.ts           # 剪贴板复制与分享链接构造
-│   │   └── aiFallback.ts     # 样板数据旁白与离线 AI 语义兜底引擎
-│   ├── config/               # 静态业务配置
-│   │   ├── theme.ts          # 5 套点缀色主题与 3 种互动赛制定义
-│   │   └── credits.ts        # 预置示例图版权信息
-│   └── styles/               # 样式与设计系统
-│       ├── globals.css       # Tailwind 入口与亮/暗中性画廊设计变量（Tokens）
-│       └── gallery.css       # 画廊排版、组件样式与响应式规则
-├── functions/                # 云端后端（Qoder Sites Deno Edge Function）
-│   ├── index.ts              # Deno.serve 生产环境入口（注入云数据库与对象存储）
-│   ├── routes.mjs            # 全站 REST API 路由、鉴权、投票幂等与分片字节校验
-│   ├── ai.mjs                # 云端大模型（智谱 GLM / OpenAI 兼容）+ 视觉遥测双引擎
-│   ├── account.mjs           # PBKDF2-SHA256 密码哈希与账号字段校验
-│   ├── auth.mjs              # 平台可信用户上下文解析
-│   └── seed.mjs              # 首次访问自动播种 5 个样板摄影房间
-├── schema.sql                # PostgreSQL 数据库表结构（rooms / moments / moment_parts / accounts 等）
-├── public/                   # 静态资源与样板房间预置图片（/seed/*）
-├── dev/                      # 本地零配置内存数据库与对象存储模拟器（不参与线上发布）
-├── scripts/                  # Node 版本检查与 Vite 生产构建脚本
-└── vendor/                   # Tailwind v4 基础样式依赖
+├── project.config.json          # 微信开发者工具工程配置（直接导入本仓库根目录即可打开）
+├── miniprogram/                 # 原生微信小程序前端（香槟暖白轻相册设计语言）
+│   ├── app.json / app.js / app.wxss
+│   ├── custom-tab-bar/          # 自定义 5 栏底部导航（首页 | 活动 | 圆金 + 创建 | 下载 | 我的）
+│   ├── utils/
+│   │   ├── config.js            # 后端接口地址切换（本地联调 / 正式 HTTPS 域名）
+│   │   └── api.js               # 微信登录、房间、投票、原生 wx.uploadFile 原图上传封装
+│   └── pages/
+│       ├── home/                # 首页（主次四宫格、项目记录、扫一扫/口令加入、微信一键登录）
+│       ├── room/                # 活动照片墙 + 排行榜双 Tab（纯净双白胶囊、红色上传球、微信转发邀请）
+│       ├── create/              # 创建实时相册（AI 一键策划 + 手动精调）
+│       ├── downloads/           # 相册管理与原图批量保存到手机系统相册
+│       └── mine/                # 我的（账号统计、登录切换、开发联调接口地址配置）
+├── server/                      # 独立 Node.js 后端（零平台耦合）
+│   ├── index.mjs                # HTTP 服务入口（默认监听本地 8000 端口）
+│   ├── pg-adapter.mjs           # PostgreSQL 适配器（自动初始化 app schema 与表结构）
+│   ├── memory-db.mjs            # 零配置本地内存库（未配 DATABASE_URL 时自动启用）
+│   ├── storage.mjs              # 磁盘对象存储 + HMAC 签名 URL（原生兼容 wx.uploadFile）
+│   └── core/
+│       ├── routes.mjs           # 全部业务 API（含 /api/auth/wechat 微信一键登录）
+│       ├── ai.mjs               # 智谱 GLM / OpenAI 兼容 AI 策展与点评引擎
+│       └── account.mjs          # PBKDF2-SHA256 密码与会话工具
+├── schema.sql                   # PostgreSQL 数据库表结构
+├── docker-compose.yml           # 本地 / 线上 PostgreSQL 容器编排
+├── Caddyfile                    # 自动 HTTPS 反向代理配置（供小程序正式合法域名使用）
+└── .env.example                 # 环境变量配置模板
 ```
 
-## 本地开发与构建
+## 快速开始（本地联调）
 
-```sh
-npm ci
-npm run dev      # 启动本地内存后端(8000) + Vite 前端热更新，浏览器打开 /__local/ 可切换测试身份
-npm run build    # TypeScript 类型检查 + 生成生产静态包至 dist/
+### 1. 启动独立后端（Node.js >= 22.13）
+
+```bash
+npm install
+npm run dev
 ```
 
-## 线上部署与环境变量（Qoder Sites）
+- 默认零配置启动（本地内存库 + `data/uploads/` 磁盘存储），打开健康检查接口 `/api/health` 返回 `{"ok":true}` 即正常。
+- 如需接入真实持久化 PostgreSQL：先运行 `docker compose up -d`，再复制 `.env.example` 为 `.env.local` 并开启 `DATABASE_URL` 后重启 `npm run dev`。
 
-线上发布仅上传前端构建产物 `dist/` 与云函数目录 `functions/`，数据库按 `schema.sql` 增量迁移。
+### 2. 打开微信开发者工具
 
-如需启用真实大模型策展、随机灵感与拍立得旁白，在 Qoder 站点设置中配置以下环境变量并在 `prepare_site.secretNames` 中声明：
+1. 打开 **微信开发者工具** → 选择「导入项目」→ 选择本仓库根目录 `iMoments/`。
+2. AppID 可先选 **测试号**（`project.config.json` 已默认关闭域名校验 `urlCheck: false`）。
+3. 进入模拟器即可跑通 **微信一键登录 → 创建实时相册 → 多选原图上传 → 投票 / 原图批量保存到相册** 全流程。
 
-- `OPENAI_API_KEY`：模型服务 API Key（如智谱 BigModel）
-- `AI_BASE_URL`：`https://open.bigmodel.cn/api/paas/v4/chat/completions`
-- `AI_MODEL`：`glm-4-flash-250414`
+## 线上部署（VPS + 微信小程序上线）
+
+1. 在服务器上配置 `.env`（`DATABASE_URL`、`PUBLIC_ORIGIN`、`WECHAT_APPID`、`WECHAT_SECRET`、`STORAGE_SIGNING_SECRET`）并运行 `npm start`。
+2. 用 [Caddyfile](./Caddyfile) 绑定已备案域名并自动签发 HTTPS 证书。
+3. 在微信公众平台将域名加入 `request`、`uploadFile`、`downloadFile` 合法域名列表。
+4. 在 `project.config.json` 填入正式 `appid`，在 `miniprogram/utils/config.js` 更新 `DEFAULT_API_BASE`，上传代码提审即可。

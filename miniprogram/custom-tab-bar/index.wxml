@@ -1,0 +1,16 @@
+<view class="tabbar">
+  <view
+    wx:for="{{list}}"
+    wx:key="pagePath"
+    class="tab-item {{selected === index ? 'active' : ''}} {{item.isCenter ? 'center' : ''}}"
+    data-index="{{index}}"
+    data-path="{{item.pagePath}}"
+    bindtap="switchTab"
+  >
+    <view wx:if="{{item.isCenter}}" class="center-pill">
+      <text class="center-plus">+</text>
+    </view>
+    <text wx:else class="tab-icon">{{item.icon}}</text>
+    <text class="tab-text">{{item.text}}</text>
+  </view>
+</view>

@@ -1,0 +1,120 @@
+.profile-card {
+  padding: 32rpx 28rpx;
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  margin-bottom: 22rpx;
+}
+
+.avatar-circle {
+  width: 104rpx;
+  height: 104rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ead5b0 0%, #cfa96e 100%);
+  color: #4d3512;
+  font-size: 42rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.profile-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  min-width: 0;
+}
+
+.profile-name {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #2b241c;
+}
+
+.profile-sub {
+  font-size: 24rpx;
+  color: #8c7f70;
+}
+
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16rpx;
+  margin-bottom: 22rpx;
+}
+
+.mini-stat {
+  padding: 24rpx 14rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6rpx;
+}
+
+.mini-num {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: #2b241c;
+}
+
+.mini-label {
+  font-size: 22rpx;
+  color: #8c7f70;
+}
+
+.action-card {
+  padding: 24rpx;
+  margin-bottom: 22rpx;
+}
+
+.full-btn {
+  width: 100%;
+  height: 86rpx;
+  line-height: 86rpx;
+  font-size: 28rpx;
+}
+
+.dev-card {
+  padding: 26rpx 24rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.dev-title {
+  font-size: 27rpx;
+  font-weight: 700;
+  color: #3d3226;
+}
+
+.dev-desc {
+  font-size: 22rpx;
+  color: #8c7f70;
+  line-height: 1.5;
+}
+
+.dev-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin-top: 6rpx;
+}
+
+.dev-input {
+  flex: 1;
+  height: 74rpx;
+  background: #f7f3ec;
+  border-radius: 18rpx;
+  padding: 0 20rpx;
+  font-size: 24rpx;
+}
+
+.dev-btn {
+  margin: 0;
+  height: 74rpx;
+  line-height: 74rpx;
+  padding: 0 28rpx;
+  font-size: 24rpx;
+}

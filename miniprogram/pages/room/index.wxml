@@ -1,0 +1,125 @@
+<view class="silk-page">
+  <view wx:if="{{!room && !loading}}" class="tactile-card empty-box">
+    <text class="empty-title">还没有选中的活动</text>
+    <text class="empty-desc">先去首页选择一个活动，或新建你的实时相册</text>
+    <button class="gold-btn empty-cta" size="mini" bindtap="goCreate">创建活动</button>
+  </view>
+
+  <block wx:if="{{room}}">
+    <!-- 顶部悬浮活动头卡（呼应吴悦萁原型第 4 张） -->
+    <view class="tactile-card room-hero">
+      <view class="botanical-mark" aria-hidden="true">✿</view>
+      <view class="hero-center">
+        <text class="hero-title">{{room.title}}</text>
+        <text class="hero-date">{{roomDate}} · {{stats.moments}} 张照片</text>
+        <text wx:if="{{room.code}}" class="hero-code" bindtap="copyRoomCode">口令 {{room.code}}（点此复制）</text>
+      </view>
+      <button class="invite-btn" open-type="share">
+        <text class="invite-qr">⊞</text>
+        <text class="invite-txt">邀请</text>
+      </button>
+    </view>
+
+    <!-- 照片墙 | 排行榜 切换栏 -->
+    <view class="seg-tabs">
+      <view class="seg-item {{activeTab === 'wall' ? 'active' : ''}}" data-tab="wall" bindtap="switchViewTab">
+        <text>照片墙</text>
+      </view>
+      <view class="seg-item {{activeTab === 'rank' ? 'active' : ''}}" data-tab="rank" bindtap="switchViewTab">
+        <text>排行榜</text>
+      </view>
+    </view>
+
+    <!-- 稀缺选票余票提示条 -->
+    <view wx:if="{{room.mode !== 'gentle'}}" class="ballot-strip">
+      <text class="ballot-txt">剩余选票：{{me.remaining}} / 5 票</text>
+      <button wx:if="{{room.mode === 'blind' && !room.revealed}}" class="gold-btn reveal-btn" size="mini" bindtap="handleReveal">
+        盲盒开奖
+      </button>
+    </view>
+
+    <!-- 照片墙（纯净双白胶囊两列瀑布） -->
+    <block wx:if="{{activeTab === 'wall'}}">
+      <view wx:if="{{!moments.length}}" class="tactile-card empty-box">
+        <text class="empty-title">还没有照片</text>
+        <text class="empty-desc">点击右下角「上传照片」，发第一张高光瞬间吧</text>
+      </view>
+
+      <view wx:else class="photo-grid">
+        <view wx:for="{{moments}}" wx:key="id" class="photo-card">
+          <image
+            class="photo-img"
+            src="{{item.thumb_url || item.image_url}}"
+            mode="aspectFill"
+            lazy-load
+            data-url="{{item.original_url || item.image_url}}"
+            bindtap="previewPhoto"
+          />
+          <view class="photo-overlay">
+            <view class="pill-author">
+              <text class="pill-avatar">{{item.author_name[0]}}</text>
+              <text class="pill-name">{{item.author_name}}</text>
+            </view>
+            <view
+              class="pill-vote {{(room.mode === 'gentle' ? item.liked : item.voted) ? 'on' : ''}}"
+              data-id="{{item.id}}"
+              data-active="{{room.mode === 'gentle' ? item.liked : item.voted}}"
+              bindtap="handleInteract"
+            >
+              <text class="heart">{{(room.mode === 'gentle' ? item.liked : item.voted) ? '♥' : '♡'}}</text>
+              <text wx:if="{{room.mode === 'gentle'}}">{{item.likes}}赞</text>
+              <text wx:elif="{{room.mode === 'blind' && !room.revealed}}">{{item.voted ? '已投' : '盲投'}}</text>
+              <text wx:else>{{item.votes || 0}}票</text>
+            </view>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 排行榜（金银铜领奖台 + 实时榜单 + AI 策展手记） -->
+    <block wx:if="{{activeTab === 'rank'}}">
+      <view wx:if="{{room.mode === 'blind' && !room.revealed}}" class="tactile-card empty-box">
+        <text class="empty-title">盲盒封存中</text>
+        <text class="empty-desc">当前票数保密，揭晓开奖后即刻呈现金银铜榜单</text>
+        <button class="gold-btn empty-cta" size="mini" bindtap="handleReveal">立即揭晓开奖</button>
+      </view>
+
+      <block wx:elif="{{rankedMoments.length}}">
+        <view class="podium">
+          <view
+            wx:for="{{top3}}"
+            wx:key="id"
+            class="tactile-card podium-card rank-{{index + 1}}"
+            data-url="{{item.original_url || item.image_url}}"
+            bindtap="previewPhoto"
+          >
+            <view class="medal-badge medal-{{index + 1}}">{{index === 0 ? '金冠' : (index === 1 ? '银冠' : '铜冠')}}</view>
+            <image class="podium-img" src="{{item.thumb_url || item.image_url}}" mode="aspectFill" />
+            <view class="podium-foot">
+              <text class="podium-author">{{item.author_name}}</text>
+              <text class="podium-score">{{room.mode === 'gentle' ? (item.likes + '赞') : ((item.votes || 0) + '票')}}</text>
+            </view>
+          </view>
+        </view>
+
+        <view class="tactile-card award-card">
+          <view class="award-head">
+            <text class="award-title">✦ AI 策展手记</text>
+            <text class="award-refresh" bindtap="handleAiAward">{{awardLoading ? '撰写中…' : '生成点评'}}</text>
+          </view>
+          <text class="award-body">{{room.ai_curator_note || '点击右上角「生成点评」，让 AI 为本场高光瞬间写一段颁奖词。'}}</text>
+        </view>
+      </block>
+
+      <view wx:else class="tactile-card empty-box">
+        <text class="empty-desc">暂无上榜作品，先去上传几张照片吧</text>
+      </view>
+    </block>
+
+    <!-- 右下角圆形红色上传悬浮球（呼应原型第 4 张） -->
+    <view class="fab-upload" bindtap="handleUploadPhoto">
+      <text class="fab-icon">＋</text>
+      <text class="fab-txt">{{uploading ? '上传中' : '上传照片'}}</text>
+    </view>
+  </block>
+</view>

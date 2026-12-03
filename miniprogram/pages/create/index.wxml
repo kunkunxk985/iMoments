@@ -1,0 +1,81 @@
+<view class="silk-page">
+  <!-- AI 一键策展聚光灯卡片 -->
+  <view class="tactile-card ai-card">
+    <view class="ai-head">
+      <text class="ai-title">✦ AI 一键策划活动</text>
+      <text class="ai-surprise" bindtap="handleAiSurprise">{{aiLoading ? '生成中…' : '随机灵感'}}</text>
+    </view>
+    <view class="ai-row">
+      <input
+        class="ai-input"
+        placeholder="一句话描述，如：五一草坪婚礼亲友抓拍"
+        value="{{aiPrompt}}"
+        bindinput="onFieldInput"
+        data-field="aiPrompt"
+      />
+      <button class="gold-btn ai-btn" size="mini" loading="{{aiLoading}}" bindtap="handleAiFill">自动填表</button>
+    </view>
+  </view>
+
+  <!-- 活动核心表单 -->
+  <view class="tactile-card form-card">
+    <view class="field">
+      <text class="label">活动标题</text>
+      <input
+        class="input"
+        placeholder="例如：新郎 & 新娘 2026.05.18"
+        maxlength="40"
+        value="{{title}}"
+        bindinput="onFieldInput"
+        data-field="title"
+      />
+    </view>
+
+    <view class="field">
+      <text class="label">一句导语</text>
+      <textarea
+        class="textarea"
+        placeholder="欢迎各位亲友随时上传现场抓拍，投票选出今天最棒的瞬间"
+        maxlength="80"
+        value="{{tagline}}"
+        bindinput="onFieldInput"
+        data-field="tagline"
+      />
+    </view>
+
+    <view class="field">
+      <text class="label">谁能进入</text>
+      <view class="chip-row">
+        <view class="chip {{visibility === 'private' ? 'active' : ''}}" data-val="private" bindtap="setVisibility">
+          私密口令房（推荐婚礼）
+        </view>
+        <view class="chip {{visibility === 'public' ? 'active' : ''}}" data-val="public" bindtap="setVisibility">
+          公开活动
+        </view>
+      </view>
+    </view>
+
+    <view class="field">
+      <text class="label">互动方式</text>
+      <view class="chip-row">
+        <view class="chip {{mode === 'ballot' ? 'active' : ''}}" data-val="ballot" bindtap="setMode">稀缺选票冲榜</view>
+        <view class="chip {{mode === 'gentle' ? 'active' : ''}}" data-val="gentle" bindtap="setMode">温柔共赏</view>
+        <view class="chip {{mode === 'blind' ? 'active' : ''}}" data-val="blind" bindtap="setMode">盲盒开奖</view>
+      </view>
+    </view>
+
+    <view class="field">
+      <text class="label">照片分栏（用空格隔开，3–4 个）</text>
+      <input
+        class="input"
+        value="{{tagsText}}"
+        bindinput="onFieldInput"
+        data-field="tagsText"
+      />
+    </view>
+  </view>
+
+  <button class="gold-btn submit-btn" loading="{{submitting}}" bindtap="handleSubmit">
+    立即创建实时相册
+  </button>
+</view>

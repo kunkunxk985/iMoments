@@ -1,0 +1,322 @@
+const { getApiBase, resolveMediaUrl } = require('./config');
+
+function makeUuid() {
+  const hex = () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0');
+  return `${hex()}${hex()}-${hex()}-4${hex().slice(1)}-a${hex().slice(1)}-${hex()}${hex()}${hex()}`;
+}
+
+function getVisitorKey() {
+  let key = wx.getStorageSync('im_visitor_key');
+  if (!key) {
+    key = makeUuid();
+    wx.setStorageSync('im_visitor_key', key);
+  }
+  return key;
+}
+
+function getAccountToken() {
+  return wx.getStorageSync('im_account_token') || '';
+}
+
+function setAccountToken(token) {
+  if (token) wx.setStorageSync('im_account_token', token);
+  else wx.removeStorageSync('im_account_token');
+}
+
+function getUnlockedCodes() {
+  const list = wx.getStorageSync('im_unlocked_codes');
+  return Array.isArray(list) ? list : [];
+}
+
+function rememberUnlockedCode(code) {
+  if (!code) return;
+  const prev = getUnlockedCodes().filter(c => c !== code);
+  wx.setStorageSync('im_unlocked_codes', [code, ...prev].slice(0, 12));
+}
+
+function getRoomCode(slug) {
+  const map = wx.getStorageSync('im_room_codes') || {};
+  return map[slug] || '';
+}
+
+function saveRoomCode(slug, code) {
+  if (!slug || !code) return;
+  const map = wx.getStorageSync('im_room_codes') || {};
+  map[slug] = code;
+  wx.setStorageSync('im_room_codes', map);
+  if (/^\d{4}$/.test(code)) rememberUnlockedCode(code);
+}
+
+function buildHeaders(extra = {}) {
+  const headers = {
+    'content-type': 'application/json',
+    'x-visitor-key': getVisitorKey(),
+    ...extra,
+  };
+  const token = getAccountToken();
+  if (token) headers['x-account-token'] = token;
+  return headers;
+}
+
+function request(path, { method = 'GET', data, headers = {} } = {}) {
+  return new Promise((resolve, reject) => {
+    wx.request({
+      url: `${getApiBase()}${path}`,
+      method,
+      data,
+      header: buildHeaders(headers),
+      timeout: 15000,
+      success(res) {
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          resolve(res.data);
+        } else {
+          const err = new Error(res.data?.error || `HTTP_${res.statusCode}`);
+          err.code = res.data?.error || 'request_failed';
+          err.status = res.statusCode;
+          reject(err);
+        }
+      },
+      fail(err) {
+        const e = new Error(err?.errMsg || 'network_error');
+        e.code = 'network_error';
+        reject(e);
+      },
+    });
+  });
+}
+
+function uploadFileToSignedUrl(signedUrl, filePath) {
+  return new Promise((resolve, reject) => {
+    wx.uploadFile({
+      url: resolveMediaUrl(signedUrl),
+      filePath,
+      name: 'file',
+      timeout: 60000,
+      success(res) {
+        if (res.statusCode >= 200 && res.statusCode < 300) resolve(true);
+        else reject(new Error(`upload_failed_${res.statusCode}`));
+      },
+      fail(err) {
+        reject(new Error(err?.errMsg || 'upload_network_error'));
+      },
+    });
+  });
+}
+
+function normalizeMoment(m) {
+  return {
+    ...m,
+    image_url: resolveMediaUrl(m.image_url),
+    thumb_url: resolveMediaUrl(m.thumb_url || m.image_url),
+    original_url: resolveMediaUrl(m.original_url || m.image_url),
+  };
+}
+
+function normalizeRoom(r) {
+  return {
+    ...r,
+    cover_url: resolveMediaUrl(r.cover_url),
+  };
+}
+
+module.exports = {
+  getAccountToken,
+  setAccountToken,
+  getUnlockedCodes,
+  saveRoomCode,
+  getRoomCode,
+  resolveMediaUrl,
+
+  me() {
+    return request('/api/me');
+  },
+
+  wechatLogin({ displayName = '', avatarUrl = '' } = {}) {
+    return new Promise((resolve, reject) => {
+      wx.login({
+        success: async loginRes => {
+          try {
+            const devId = getVisitorKey();
+            const res = await request('/api/auth/wechat', {
+              method: 'POST',
+              data: {
+                code: loginRes.code || devId,
+                dev_id: devId,
+                display_name: displayName,
+                avatar_url: avatarUrl,
+                unlocked_codes: getUnlockedCodes(),
+              },
+            });
+            if (res.token) setAccountToken(res.token);
+            resolve(res);
+          } catch (err) {
+            reject(err);
+          }
+        },
+        fail: err => reject(new Error(err?.errMsg || 'wx_login_failed')),
+      });
+    });
+  },
+
+  async login(handle, password) {
+    const res = await request('/api/auth/login', {
+      method: 'POST',
+      data: { handle, password, unlocked_codes: getUnlockedCodes() },
+    });
+    if (res.token) setAccountToken(res.token);
+    return res;
+  },
+
+  async register({ handle, password, display_name }) {
+    const res = await request('/api/auth/register', {
+      method: 'POST',
+      data: { handle, password, display_name, unlocked_codes: getUnlockedCodes() },
+    });
+    if (res.token) setAccountToken(res.token);
+    return res;
+  },
+
+  async logout() {
+    try { await request('/api/auth/logout', { method: 'POST', data: {} }); } catch { /* ignore */ }
+    setAccountToken('');
+  },
+
+  async rooms() {
+    const codes = getUnlockedCodes();
+    const qs = codes.length ? `?codes=${encodeURIComponent(codes.join(','))}` : '';
+    const res = await request(`/api/rooms${qs}`);
+    return {
+      ...res,
+      rooms: (res.rooms || []).map(normalizeRoom),
+      unlocked: (res.unlocked || []).map(normalizeRoom),
+    };
+  },
+
+  async createRoom(payload) {
+    const res = await request('/api/rooms', {
+      method: 'POST',
+      data: payload,
+      headers: { 'idempotency-key': makeUuid() },
+    });
+    if (res.room?.visibility === 'private' && res.room?.code) {
+      saveRoomCode(res.room.slug, res.room.code);
+    }
+    return { ...res, room: normalizeRoom(res.room) };
+  },
+
+  async unlockRoom(code) {
+    const res = await request('/api/rooms/unlock', {
+      method: 'POST',
+      data: { code },
+    });
+    if (res.room?.slug) saveRoomCode(res.room.slug, res.room.code || code);
+    return { ...res, room: normalizeRoom(res.room) };
+  },
+
+  async roomDetail(slug) {
+    const code = getRoomCode(slug);
+    const res = await request(`/api/rooms/${encodeURIComponent(slug)}`, {
+      headers: code ? { 'x-room-code': code } : {},
+    });
+    return {
+      ...res,
+      room: normalizeRoom(res.room),
+      moments: (res.moments || []).map(normalizeMoment),
+    };
+  },
+
+  toggleLike(slug, momentId) {
+    const code = getRoomCode(slug);
+    return request(`/api/moments/${momentId}/like`, {
+      method: 'POST',
+      data: {},
+      headers: code ? { 'x-room-code': code } : {},
+    });
+  },
+
+  toggleVote(slug, momentId, voting) {
+    const code = getRoomCode(slug);
+    return request(`/api/moments/${momentId}/${voting ? 'vote' : 'unvote'}`, {
+      method: 'POST',
+      data: {},
+      headers: code ? { 'x-room-code': code } : {},
+    });
+  },
+
+  deleteMoment(slug, momentId) {
+    const code = getRoomCode(slug);
+    return request(`/api/moments/${momentId}/delete`, {
+      method: 'POST',
+      data: {},
+      headers: code ? { 'x-room-code': code } : {},
+    });
+  },
+
+  revealRoom(slug) {
+    const code = getRoomCode(slug);
+    return request(`/api/rooms/${encodeURIComponent(slug)}/reveal`, {
+      method: 'POST',
+      data: {},
+      headers: code ? { 'x-room-code': code } : {},
+    });
+  },
+
+  aiVibe(prompt, { surprise = false } = {}) {
+    return request('/api/ai/vibe', {
+      method: 'POST',
+      data: { prompt, surprise },
+    });
+  },
+
+  aiAward(slug) {
+    const code = getRoomCode(slug);
+    return request(`/api/rooms/${encodeURIComponent(slug)}/ai-award`, {
+      method: 'POST',
+      data: {},
+      headers: code ? { 'x-room-code': code } : {},
+    });
+  },
+
+  // Native WeChat photo upload pipeline (reserves signed URLs -> wx.uploadFile -> complete)
+  async uploadPhoto({ slug, filePath, size, width, height, tag, place = '', story = '', authorName = '' }) {
+    const code = getRoomCode(slug);
+    const headers = code ? { 'x-room-code': code } : {};
+    const safeSize = Math.min(Math.max(Number(size) || 200000, 1024), 8 * 1024 * 1024);
+    const safeW = Math.min(Math.max(Number(width) || 1200, 100), 12000);
+    const safeH = Math.min(Math.max(Number(height) || 1600, 100), 12000);
+    const keepOriginal = safeSize <= 10 * 1024 * 1024;
+
+    const ticket = await request(`/api/rooms/${encodeURIComponent(slug)}/uploads`, {
+      method: 'POST',
+      headers,
+      data: {
+        author_name: authorName || '微信好友',
+        place,
+        tag,
+        story,
+        content_type: 'image/jpeg',
+        size: safeSize,
+        thumb_size: Math.min(safeSize, 1.4 * 1024 * 1024),
+        width: safeW,
+        height: safeH,
+        keep_original: keepOriginal,
+        original_size: keepOriginal ? safeSize : 0,
+        original_width: safeW,
+        original_height: safeH,
+        original_type: 'image/jpeg',
+      },
+    });
+
+    await uploadFileToSignedUrl(ticket.full.signedUrl, filePath);
+    await uploadFileToSignedUrl(ticket.thumb.signedUrl, filePath);
+    if (ticket.original?.signedUrl) {
+      await uploadFileToSignedUrl(ticket.original.signedUrl, filePath);
+    }
+
+    return request(`/api/moments/${ticket.id}/complete`, {
+      method: 'POST',
+      data: {},
+      headers,
+    });
+  },
+};

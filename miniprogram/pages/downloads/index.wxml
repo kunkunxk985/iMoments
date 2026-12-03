@@ -1,0 +1,50 @@
+<view class="silk-page dl-page">
+  <!-- 顶部双统计卡（呼应吴悦萁原型第 2 张） -->
+  <view class="stat-grid">
+    <view class="tactile-card stat-card">
+      <text class="stat-label">照片总数</text>
+      <text class="stat-num">{{stats.moments}}</text>
+    </view>
+    <view class="tactile-card stat-card">
+      <text class="stat-label">参与人数</text>
+      <text class="stat-num">{{stats.participants}}</text>
+    </view>
+  </view>
+
+  <view wx:if="{{room}}" class="dl-toolbar">
+    <text class="dl-room-name">{{room.title}}</text>
+    <text class="dl-select-all" bindtap="toggleSelectAll">{{allSelected ? '取消全选' : '全选本场'}}</text>
+  </view>
+
+  <view wx:if="{{!moments.length}}" class="tactile-card empty-box">
+    <text class="empty-title">暂无可下载的照片</text>
+    <text class="empty-desc">先去活动相册上传照片，或从首页切换其他活动</text>
+  </view>
+
+  <view wx:else class="dl-grid">
+    <view wx:for="{{moments}}" wx:key="id" class="tactile-card dl-card">
+      <view class="dl-media" data-id="{{item.id}}" bindtap="toggleSelect">
+        <image class="dl-img" src="{{item.thumb_url || item.image_url}}" mode="aspectFill" lazy-load />
+        <view class="dl-check {{item.selected ? 'on' : ''}}">{{item.selected ? '✓' : ''}}</view>
+      </view>
+      <view class="dl-foot">
+        <text class="dl-author">{{item.author_name}}</text>
+        <text wx:if="{{item.can_delete}}" class="dl-del" data-id="{{item.id}}" bindtap="handleDelete">删除</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 底部固定批量保存原图操作栏 -->
+  <view wx:if="{{moments.length}}" class="dl-bar">
+    <text class="dl-count">已选 {{selectedCount}} 张</text>
+    <button
+      class="gold-btn dl-save-btn"
+      size="mini"
+      disabled="{{selectedCount === 0 || saving}}"
+      loading="{{saving}}"
+      bindtap="handleBatchSave"
+    >
+      {{saving ? '正在保存…' : '保存全部原图到相册'}}
+    </button>
+  </view>
+</view>
