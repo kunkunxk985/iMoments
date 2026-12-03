@@ -43,6 +43,10 @@ Page({
     detailComments: [],
     commentDraft: '',
     sendingComment: false,
+    sheetDetent: 'medium',
+    sheetDragging: false,
+    sheetDragY: 0,
+    sheetStyle: '',
   },
 
   onLoad(options) {
@@ -54,7 +58,7 @@ Page({
 
   onShow() {
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
-      this.getTabBar().setData({ selected: 1, visible: true });
+      this.getTabBar().setData({ selected: 1, visible: !this.data.detailMoment });
     }
     const app = getApp();
     this.setData({ activeTab: app.globalData.activeRoomTab || 'wall' });
@@ -62,6 +66,10 @@ Page({
   },
 
   onPullDownRefresh() {
+    if (this.data.detailMoment || Date.now() - (this._sheetDismissedAt || 0) < 800) {
+      wx.stopPullDownRefresh();
+      return;
+    }
     this.loadRoom().finally(() => wx.stopPullDownRefresh());
   },
 
@@ -151,12 +159,31 @@ Page({
     wx.setClipboardData({ data: code });
   },
 
+  getRpxRatio() {
+    try {
+      const w = (wx.getWindowInfo && wx.getWindowInfo().windowWidth)
+        || (wx.getSystemInfoSync && wx.getSystemInfoSync().windowWidth)
+        || 390;
+      return w / 750;
+    } catch {
+      return 390 / 750;
+    }
+  },
+
   async openDetail(e) {
     const id = e.currentTarget.dataset.id;
     const found = this.data.moments.find(m => m.id === id);
     if (!found || !this.data.room) return;
     this.toggleTabBar(false);
-    this.setData({ detailMoment: found, detailComments: [], commentDraft: '' });
+    this.setData({
+      detailMoment: found,
+      detailComments: [],
+      commentDraft: '',
+      sheetDetent: 'medium',
+      sheetDragging: false,
+      sheetDragY: 0,
+      sheetStyle: '',
+    });
     try {
       const res = await api.momentDetail(this.data.room.slug, id);
       this.setData({
@@ -167,8 +194,100 @@ Page({
   },
 
   closeDetail() {
+    this._sheetDismissedAt = Date.now();
     this.toggleTabBar(true);
-    this.setData({ detailMoment: null, detailComments: [], commentDraft: '' });
+    this.setData({
+      detailMoment: null,
+      detailComments: [],
+      commentDraft: '',
+      sheetDetent: 'medium',
+      sheetDragging: false,
+      sheetDragY: 0,
+      sheetStyle: '',
+    });
+  },
+
+  toggleSheetDetent() {
+    const next = this.data.sheetDetent === 'medium' ? 'large' : 'medium';
+    this.setData({
+      sheetDetent: next,
+      sheetDragging: false,
+      sheetDragY: 0,
+      sheetStyle: '',
+    });
+  },
+
+  onSheetTouchStart(e) {
+    const touch = e.touches?.[0] || e.changedTouches?.[0];
+    if (!touch) return;
+    this._sheetStartY = touch.clientY;
+    this._sheetDragDelta = 0;
+    this._sheetMoved = false;
+  },
+
+  onSheetTouchMove(e) {
+    const touch = e.touches?.[0] || e.changedTouches?.[0];
+    if (!touch || this._sheetStartY == null) return;
+    const dy = touch.clientY - this._sheetStartY;
+    this._sheetDragDelta = dy;
+    if (Math.abs(dy) < 2 && !this._sheetMoved) return;
+    this._sheetMoved = true;
+
+    let sheetStyle = '';
+    if (dy >= 0) {
+      sheetStyle = `transform: translateY(${Math.round(dy)}px);`;
+    } else if (this.data.sheetDetent === 'medium') {
+      const winH = (wx.getWindowInfo && wx.getWindowInfo().windowHeight)
+        || (wx.getSystemInfoSync && wx.getSystemInfoSync().windowHeight)
+        || 753;
+      const maxExpand = Math.round(winH * 0.26);
+      const expand = Math.min(maxExpand, Math.round(-dy));
+      sheetStyle = `height: calc(62vh + ${expand}px);`;
+    }
+
+    this.setData({
+      sheetDragging: true,
+      sheetDragY: dy > 0 ? Math.round(dy) : 0,
+      sheetStyle,
+    });
+  },
+
+  onSheetTouchEnd(e) {
+    if (this._sheetStartY == null) return;
+    let dy = this._sheetDragDelta || 0;
+    if (!this._sheetMoved && e.changedTouches?.[0]) {
+      dy = e.changedTouches[0].clientY - this._sheetStartY;
+    }
+    this._sheetStartY = null;
+    this._sheetDragDelta = 0;
+
+    if (!this._sheetMoved && Math.abs(dy) < 8) {
+      if (this.data.sheetDragging) {
+        this.setData({ sheetDragging: false, sheetDragY: 0, sheetStyle: '' });
+      }
+      return;
+    }
+    this._sheetMoved = false;
+
+    const thresholdPx = 96 * this.getRpxRatio();
+    if (this.data.sheetDetent === 'medium') {
+      if (dy > thresholdPx) {
+        this.closeDetail();
+      } else if (dy < -thresholdPx) {
+        this.setData({ sheetDetent: 'large', sheetDragging: false, sheetDragY: 0, sheetStyle: '' });
+      } else {
+        this.setData({ sheetDragging: false, sheetDragY: 0, sheetStyle: '' });
+      }
+      return;
+    }
+
+    if (dy > thresholdPx * 2.5) {
+      this.closeDetail();
+    } else if (dy > thresholdPx) {
+      this.setData({ sheetDetent: 'medium', sheetDragging: false, sheetDragY: 0, sheetStyle: '' });
+    } else {
+      this.setData({ sheetDragging: false, sheetDragY: 0, sheetStyle: '' });
+    }
   },
 
   // 自定义 tabbar 由框架独立渲染在页面之上，z-index 抢不过它 —— 抽屉打开时必须显式隐藏

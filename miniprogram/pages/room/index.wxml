@@ -204,14 +204,29 @@
   </block>
 
   <!-- 照片详情与短评盖楼底部弹窗 -->
-  <view wx:if="{{detailMoment}}" class="sheet-mask" bindtap="closeDetail">
-    <view class="detail-sheet" catchtap="noop">
-      <view class="sheet-bar">
-        <text class="sheet-author">{{detailMoment.author_name}} · {{detailMoment.tag}}</text>
-        <view class="sheet-bar-actions">
-          <text class="sheet-action" bindtap="previewDetailFull">全屏原图</text>
-          <text class="sheet-action" bindtap="saveDetailOriginal">存相册</text>
-          <text class="sheet-close" bindtap="closeDetail">✕</text>
+  <view wx:if="{{detailMoment}}" class="sheet-mask" bindtap="closeDetail" catchtouchmove="noop">
+    <view
+      class="detail-sheet {{sheetDetent === 'large' ? 'detent-large' : 'detent-medium'}} {{sheetDragging ? 'dragging' : ''}}"
+      style="{{sheetStyle}}"
+      catchtap="noop"
+    >
+      <view
+        class="sheet-header"
+        catchtouchstart="onSheetTouchStart"
+        catchtouchmove="onSheetTouchMove"
+        bindtouchend="onSheetTouchEnd"
+        bindtouchcancel="onSheetTouchEnd"
+      >
+        <view class="sheet-grabber-zone" bindtap="toggleSheetDetent">
+          <view class="sheet-grabber"></view>
+        </view>
+        <view class="sheet-bar">
+          <text class="sheet-author">{{detailMoment.author_name}} · {{detailMoment.tag}}</text>
+          <view class="sheet-bar-actions">
+            <text class="sheet-action" bindtap="previewDetailFull">全屏原图</text>
+            <text class="sheet-action" bindtap="saveDetailOriginal">存相册</text>
+            <text class="sheet-close" bindtap="closeDetail">✕</text>
+          </view>
         </view>
       </view>
 
