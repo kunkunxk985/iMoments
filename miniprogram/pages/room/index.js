@@ -54,7 +54,7 @@ Page({
 
   onShow() {
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
-      this.getTabBar().setData({ selected: 1 });
+      this.getTabBar().setData({ selected: 1, visible: true });
     }
     const app = getApp();
     this.setData({ activeTab: app.globalData.activeRoomTab || 'wall' });
@@ -155,6 +155,7 @@ Page({
     const id = e.currentTarget.dataset.id;
     const found = this.data.moments.find(m => m.id === id);
     if (!found || !this.data.room) return;
+    this.toggleTabBar(false);
     this.setData({ detailMoment: found, detailComments: [], commentDraft: '' });
     try {
       const res = await api.momentDetail(this.data.room.slug, id);
@@ -166,8 +167,16 @@ Page({
   },
 
   closeDetail() {
+    this.toggleTabBar(true);
     this.setData({ detailMoment: null, detailComments: [], commentDraft: '' });
   },
+
+  // 自定义 tabbar 由框架独立渲染在页面之上，z-index 抢不过它 —— 抽屉打开时必须显式隐藏
+  toggleTabBar(visible) {
+    const bar = typeof this.getTabBar === 'function' ? this.getTabBar() : null;
+    if (bar && typeof bar.setData === 'function') bar.setData({ visible });
+  },
+
 
   noop() {},
 

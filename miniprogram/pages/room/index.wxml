@@ -216,12 +216,14 @@
       </view>
 
       <scroll-view class="sheet-scroll" scroll-y>
-        <image
-          class="sheet-photo"
-          src="{{detailMoment.image_url}}"
-          mode="aspectFit"
-          bindtap="previewDetailFull"
-        />
+        <view class="sheet-photo-wrap">
+          <image
+            class="sheet-photo"
+            src="{{detailMoment.image_url}}"
+            mode="widthFix"
+            bindtap="previewDetailFull"
+          />
+        </view>
 
         <view wx:if="{{detailMoment.story}}" class="sheet-story">{{detailMoment.story}}</view>
         <view wx:if="{{detailMoment.ai_caption}}" class="sheet-ai">✦ {{detailMoment.ai_caption}}</view>

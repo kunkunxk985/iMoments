@@ -50,11 +50,12 @@
   padding: 4rpx 16rpx;
   border-radius: 999rpx;
   margin-top: 4rpx;
+  white-space: nowrap;
 }
 
 .invite-btn {
   margin: 0;
-  padding: 12rpx 16rpx;
+  padding: 10rpx 8rpx;
   background: linear-gradient(135deg, #f3e4c9 0%, #e1c18c 100%);
   border-radius: 22rpx;
   display: flex;
@@ -62,7 +63,13 @@
   align-items: center;
   justify-content: center;
   line-height: 1.2;
-  min-width: 94rpx;
+  /* 收窄成竖向小卡，别再被 flex 撑成一整块空金板 */
+  flex: 0 0 auto;
+  /* 微信 button 自带 width:184px 默认样式，普通声明压不住，必须 !important */
+  width: 132rpx !important;
+  max-width: 132rpx;
+  height: 116rpx;
+  min-width: 0;
   border: none;
   z-index: 1;
 }
@@ -78,7 +85,9 @@
   font-size: 20rpx;
   font-weight: 600;
   color: #5b4018;
+  line-height: 1.5;
   margin-top: 4rpx;
+  white-space: nowrap;
 }
 
 .seg-tabs {
@@ -163,6 +172,11 @@
   display: flex;
   align-items: flex-start;
   gap: 18rpx;
+}
+
+/* 页面底部给上传悬浮球（fixed, 126rpx + bottom 168rpx）留出净空，避免压住最后一行内容 */
+.silk-page {
+  padding-bottom: calc(300rpx + env(safe-area-inset-bottom));
 }
 
 .masonry-col {
@@ -491,16 +505,23 @@
 }
 
 .sheet-scroll {
+  box-sizing: border-box;
   max-height: 66vh;
   padding: 20rpx 28rpx;
 }
 
-.sheet-photo {
-  width: 100%;
-  height: 520rpx;
+/* widthFix 自适应高度，竖向照片不再上下留黑边；超高时按 58vh 裁切 */
+.sheet-photo-wrap {
+  max-height: 58vh;
+  overflow: hidden;
   border-radius: 22rpx;
   background: #1b1815;
   margin-bottom: 18rpx;
+}
+
+.sheet-photo {
+  width: 100%;
+  display: block;
 }
 
 .sheet-story {

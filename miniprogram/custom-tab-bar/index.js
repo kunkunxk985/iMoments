@@ -3,6 +3,7 @@ const ICONS = require('../utils/icons');
 Component({
   data: {
     selected: 0,
+    visible: true,
     list: [
       { pagePath: '/pages/home/index', text: '首页', icon: ICONS.tabHome, activeIcon: ICONS.tabHomeOn },
       { pagePath: '/pages/room/index', text: '活动', icon: ICONS.tabRoom, activeIcon: ICONS.tabRoomOn },
