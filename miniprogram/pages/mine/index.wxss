@@ -64,9 +64,12 @@
   color: #8c7f70;
 }
 
-.action-card {
+.action-card, .nick-card {
   padding: 24rpx;
   margin-bottom: 22rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
 }
 
 .full-btn {

@@ -1,4 +1,5 @@
 const api = require('../../utils/api');
+const ICONS = require('../../utils/icons');
 
 const MODE_LABELS = {
   gentle: '温柔共赏',
@@ -8,6 +9,7 @@ const MODE_LABELS = {
 
 Page({
   data: {
+    icons: ICONS,
     account: null,
     rooms: [],
     currentRoom: null,

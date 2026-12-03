@@ -277,6 +277,38 @@ module.exports = {
     });
   },
 
+  async momentDetail(slug, momentId) {
+    const code = getRoomCode(slug);
+    const res = await request(`/api/moments/${momentId}`, {
+      headers: code ? { 'x-room-code': code } : {},
+    });
+    return {
+      ...res,
+      moment: res.moment ? normalizeMoment(res.moment) : null,
+      comments: res.comments || [],
+    };
+  },
+
+  postComment(slug, momentId, body, authorName) {
+    const code = getRoomCode(slug);
+    return request(`/api/moments/${momentId}/comments`, {
+      method: 'POST',
+      data: { body, author_name: authorName || '微信好友' },
+      headers: code ? { 'x-room-code': code } : {},
+    });
+  },
+
+  updateProfile({ display_name, avatar_url, bio }) {
+    const data = {};
+    if (display_name !== undefined) data.display_name = display_name;
+    if (avatar_url !== undefined) data.avatar_url = avatar_url;
+    if (bio !== undefined) data.bio = bio;
+    return request('/api/auth/profile', {
+      method: 'PATCH',
+      data,
+    });
+  },
+
   // Native WeChat photo upload pipeline (reserves signed URLs -> wx.uploadFile -> complete)
   async uploadPhoto({ slug, filePath, size, width, height, tag, place = '', story = '', authorName = '' }) {
     const code = getRoomCode(slug);

@@ -1,12 +1,14 @@
+const ICONS = require('../utils/icons');
+
 Component({
   data: {
     selected: 0,
     list: [
-      { pagePath: '/pages/home/index', text: '首页', icon: '⌂' },
-      { pagePath: '/pages/room/index', text: '活动', icon: '◫' },
+      { pagePath: '/pages/home/index', text: '首页', icon: ICONS.tabHome, activeIcon: ICONS.tabHomeOn },
+      { pagePath: '/pages/room/index', text: '活动', icon: ICONS.tabRoom, activeIcon: ICONS.tabRoomOn },
       { pagePath: '/pages/create/index', text: '创建', isCenter: true },
-      { pagePath: '/pages/downloads/index', text: '下载', icon: '↓' },
-      { pagePath: '/pages/mine/index', text: '我的', icon: '○' },
+      { pagePath: '/pages/downloads/index', text: '下载', icon: ICONS.tabDownload, activeIcon: ICONS.tabDownloadOn },
+      { pagePath: '/pages/mine/index', text: '我的', icon: ICONS.tabMine, activeIcon: ICONS.tabMineOn },
     ],
   },
   methods: {

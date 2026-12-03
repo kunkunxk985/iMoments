@@ -7,6 +7,8 @@ Page({
     stats: { rooms: 0, moments: 0 },
     savedCount: 0,
     apiBase: '',
+    nickDraft: '',
+    savingNick: false,
     loading: false,
   },
 
@@ -17,6 +19,7 @@ Page({
     const app = getApp();
     this.setData({
       account: app.globalData.account,
+      nickDraft: app.globalData.account?.display_name || '',
       stats: app.globalData.stats || { rooms: 0, moments: 0 },
       savedCount: app.globalData.savedCount || 0,
       apiBase: getApiBase(),
@@ -30,7 +33,11 @@ Page({
       const app = getApp();
       app.globalData.account = res.account || null;
       app.globalData.stats = res.stats || { rooms: 0, moments: 0 };
-      this.setData({ account: app.globalData.account, stats: app.globalData.stats });
+      this.setData({
+        account: app.globalData.account,
+        nickDraft: app.globalData.account?.display_name || '',
+        stats: app.globalData.stats,
+      });
     } catch { /* ignore */ }
   },
 
@@ -40,7 +47,7 @@ Page({
     try {
       const res = await api.wechatLogin();
       getApp().globalData.account = res.account;
-      this.setData({ account: res.account });
+      this.setData({ account: res.account, nickDraft: res.account.display_name || '' });
       wx.showToast({ title: '微信登录成功', icon: 'success' });
       this.refreshMe();
     } catch {
@@ -50,12 +57,32 @@ Page({
     }
   },
 
+  onNickInput(e) {
+    this.setData({ nickDraft: e.detail.value });
+  },
+
+  async saveNickname() {
+    const name = (this.data.nickDraft || '').trim();
+    if (!name || this.data.savingNick) return;
+    this.setData({ savingNick: true });
+    try {
+      const res = await api.updateProfile({ display_name: name });
+      getApp().globalData.account = res.account;
+      this.setData({ account: res.account, nickDraft: res.account.display_name });
+      wx.showToast({ title: '昵称已更新', icon: 'success' });
+    } catch {
+      wx.showToast({ title: '保存失败', icon: 'none' });
+    } finally {
+      this.setData({ savingNick: false });
+    }
+  },
+
   async handleLogout() {
     await api.logout();
     const app = getApp();
     app.globalData.account = null;
     app.globalData.stats = { rooms: 0, moments: 0 };
-    this.setData({ account: null, stats: { rooms: 0, moments: 0 } });
+    this.setData({ account: null, nickDraft: '', stats: { rooms: 0, moments: 0 } });
     wx.showToast({ title: '已退出登录', icon: 'none' });
   },
 

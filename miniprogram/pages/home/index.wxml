@@ -24,7 +24,7 @@
         <text class="card-title">当前活动</text>
         <text class="pill-live">{{currentRoom ? '进行中' : '待开启'}}</text>
       </view>
-      <view class="card-icon-box">◫</view>
+      <image class="card-svg-lg" src="{{icons.cardAlbum}}" mode="aspectFit" />
       <text class="card-desc">{{currentRoom ? currentRoom.title : '查看所有人上传的照片'}}</text>
     </view>
 
@@ -33,7 +33,7 @@
         <text class="card-title">排行榜</text>
         <text class="pill-gold">实时更新</text>
       </view>
-      <view class="card-icon-box">♛</view>
+      <image class="card-svg-lg" src="{{icons.cardTrophy}}" mode="aspectFit" />
       <text class="card-desc">查看实时投票结果</text>
     </view>
   </view>
@@ -45,7 +45,9 @@
         <text class="slim-title">创建实时相册</text>
         <text class="slim-desc">主理人创建并分享</text>
       </view>
-      <view class="slim-badge">+</view>
+      <view class="slim-badge">
+        <image class="card-svg-sm" src="{{icons.cardCreate}}" mode="aspectFit" />
+      </view>
     </view>
 
     <view class="tactile-card card-slim" bindtap="goDownloads">
@@ -53,7 +55,9 @@
         <text class="slim-title">原图下载</text>
         <text class="slim-desc">已保存 {{savedCount}} 张</text>
       </view>
-      <view class="slim-badge">↓</view>
+      <view class="slim-badge">
+        <image class="card-svg-sm" src="{{icons.cardDownload}}" mode="aspectFit" />
+      </view>
     </view>
   </view>
 

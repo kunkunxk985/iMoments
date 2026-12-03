@@ -115,11 +115,17 @@
   color: #8a6223;
 }
 
-.card-icon-box {
-  font-size: 64rpx;
-  color: #cfa96e;
-  margin: 18rpx 0;
-  line-height: 1;
+.card-svg-lg {
+  width: 96rpx;
+  height: 96rpx;
+  margin: 14rpx 0;
+  display: block;
+}
+
+.card-svg-sm {
+  width: 38rpx;
+  height: 38rpx;
+  display: block;
 }
 
 .card-desc {

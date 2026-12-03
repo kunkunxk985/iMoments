@@ -10,7 +10,12 @@
     <view wx:if="{{item.isCenter}}" class="center-pill">
       <text class="center-plus">+</text>
     </view>
-    <text wx:else class="tab-icon">{{item.icon}}</text>
+    <image
+      wx:else
+      class="tab-svg"
+      src="{{selected === index ? item.activeIcon : item.icon}}"
+      mode="aspectFit"
+    />
     <text class="tab-text">{{item.text}}</text>
   </view>
 </view>

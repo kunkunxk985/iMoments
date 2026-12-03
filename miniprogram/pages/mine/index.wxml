@@ -24,6 +24,24 @@
     </view>
   </view>
 
+  <!-- 微信昵称快捷编辑 -->
+  <view wx:if="{{account}}" class="tactile-card nick-card">
+    <text class="dev-title">自定义展示昵称</text>
+    <text class="dev-desc">点输入框可直接填入你的微信昵称，全站作品与短评即时同步</text>
+    <view class="dev-row">
+      <input
+        class="dev-input"
+        type="nickname"
+        placeholder="点此填写或使用微信昵称"
+        maxlength="24"
+        value="{{nickDraft}}"
+        bindinput="onNickInput"
+        bindblur="onNickInput"
+      />
+      <button class="gold-btn dev-btn" size="mini" loading="{{savingNick}}" bindtap="saveNickname">保存</button>
+    </view>
+  </view>
+
   <!-- 微信一键登录 / 退出 -->
   <view class="tactile-card action-card">
     <button wx:if="{{!account}}" class="gold-btn full-btn" loading="{{loading}}" bindtap="handleWechatLogin">

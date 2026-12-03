@@ -28,9 +28,10 @@
   color: #a87c3b;
 }
 
-.tab-icon {
-  font-size: 38rpx;
-  line-height: 1.1;
+.tab-svg {
+  width: 44rpx;
+  height: 44rpx;
+  display: block;
 }
 
 .tab-text {
