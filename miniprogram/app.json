@@ -21,7 +21,6 @@
     "list": [
       { "pagePath": "pages/home/index", "text": "首页" },
       { "pagePath": "pages/room/index", "text": "活动" },
-      { "pagePath": "pages/create/index", "text": "创建" },
       { "pagePath": "pages/downloads/index", "text": "下载" },
       { "pagePath": "pages/mine/index", "text": "我的" }
     ]

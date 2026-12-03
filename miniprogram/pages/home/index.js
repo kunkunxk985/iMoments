@@ -85,7 +85,7 @@ Page({
 
   openCurrentWall() {
     if (!this.data.currentRoom) {
-      wx.switchTab({ url: '/pages/create/index' });
+      wx.navigateTo({ url: '/pages/create/index' });
       return;
     }
     getApp().setActiveRoom(this.data.currentRoom.slug, 'wall');
@@ -108,7 +108,7 @@ Page({
   },
 
   goCreate() {
-    wx.switchTab({ url: '/pages/create/index' });
+    wx.navigateTo({ url: '/pages/create/index' });
   },
 
   goDownloads() {

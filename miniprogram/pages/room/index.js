@@ -373,6 +373,6 @@ Page({
   },
 
   goCreate() {
-    wx.switchTab({ url: '/pages/create/index' });
+    wx.navigateTo({ url: '/pages/create/index' });
   },
 });

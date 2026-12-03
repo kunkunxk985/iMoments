@@ -420,7 +420,7 @@
 }
 
 .award-body {
-  font-size: 25rpx;
+  font-size: 27rpx;
   line-height: 1.7;
   color: #5c5043;
 }
@@ -530,7 +530,7 @@
 }
 
 .sheet-story {
-  font-size: 27rpx;
+  font-size: 29rpx;
   line-height: 1.65;
   color: var(--ink);
   margin-bottom: 12rpx;
@@ -620,7 +620,7 @@
 }
 
 .cmt-body {
-  font-size: 25rpx;
+  font-size: 28rpx;
   color: var(--ink-2);
   line-height: 1.5;
 }
@@ -640,7 +640,7 @@
   background: var(--bg-soft);
   border-radius: 999rpx;
   padding: 0 26rpx;
-  font-size: 25rpx;
+  font-size: 28rpx;
 }
 
 .cmt-send {
