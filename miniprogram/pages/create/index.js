@@ -1,8 +1,10 @@
 const api = require('../../utils/api');
+const ICONS = require('../../utils/icons');
 const { vibrateLight } = require('../../utils/haptics');
 
 Page({
   data: {
+    icons: ICONS,
     aiPrompt: '',
     aiLoading: false,
     title: '',

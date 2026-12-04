@@ -1,8 +1,10 @@
 const api = require('../../utils/api');
+const ICONS = require('../../utils/icons');
 const { getApiBase, setApiBase } = require('../../utils/config');
 
 Page({
   data: {
+    icons: ICONS,
     account: null,
     stats: { rooms: 0, moments: 0 },
     savedCount: 0,
@@ -10,6 +12,7 @@ Page({
     nickDraft: '',
     savingNick: false,
     loading: false,
+    devExpanded: false,
   },
 
   onShow() {
@@ -94,5 +97,9 @@ Page({
     const next = setApiBase(this.data.apiBase);
     this.setData({ apiBase: next });
     wx.showToast({ title: '接口地址已保存', icon: 'success' });
+  },
+
+  toggleDevCard() {
+    this.setData({ devExpanded: !this.data.devExpanded });
   },
 });

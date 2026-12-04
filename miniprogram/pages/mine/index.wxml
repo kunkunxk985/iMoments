@@ -1,26 +1,29 @@
 <view class="silk-page">
-  <!-- 身份卡片 -->
-  <view class="tactile-card profile-card">
-    <view class="avatar-circle">{{account ? account.display_name[0] : '拾'}}</view>
-    <view class="profile-info">
-      <text class="profile-name">{{account ? account.display_name : '未登录拾光账号'}}</text>
-      <text class="profile-sub">{{account ? (account.uid + ' · @' + account.handle) : '微信一键登录，同步你的相册与选票'}}</text>
+  <!-- 一体化个人名片与数据概览 -->
+  <view class="tactile-card profile-hero">
+    <view class="profile-top">
+      <view class="avatar-circle">{{account ? account.display_name[0] : '拾'}}</view>
+      <view class="profile-info">
+        <text class="profile-name">{{account ? account.display_name : '未登录拾光账号'}}</text>
+        <text class="profile-sub tabular">{{account ? (account.uid + ' · @' + account.handle) : '微信一键登录，同步你的相册与选票'}}</text>
+      </view>
     </view>
-  </view>
 
-  <!-- 数据概览 -->
-  <view wx:if="{{account}}" class="stat-row">
-    <view class="tactile-card mini-stat">
-      <text class="mini-num">{{stats.rooms}}</text>
-      <text class="mini-label">创建的活动</text>
-    </view>
-    <view class="tactile-card mini-stat">
-      <text class="mini-num">{{stats.moments}}</text>
-      <text class="mini-label">上传的照片</text>
-    </view>
-    <view class="tactile-card mini-stat">
-      <text class="mini-num">{{savedCount}}</text>
-      <text class="mini-label">已存原图</text>
+    <view wx:if="{{account}}" class="profile-stats">
+      <view class="mini-stat">
+        <text class="mini-num tabular">{{stats.rooms}}</text>
+        <text class="mini-label">创建的活动</text>
+      </view>
+      <view class="mini-stat-sep"></view>
+      <view class="mini-stat">
+        <text class="mini-num tabular">{{stats.moments}}</text>
+        <text class="mini-label">上传的照片</text>
+      </view>
+      <view class="mini-stat-sep"></view>
+      <view class="mini-stat">
+        <text class="mini-num tabular">{{savedCount}}</text>
+        <text class="mini-label">已存原图</text>
+      </view>
     </view>
   </view>
 
@@ -33,6 +36,7 @@
         class="dev-input"
         type="nickname"
         placeholder="点此填写或使用微信昵称"
+        placeholder-class="input-placeholder"
         maxlength="24"
         value="{{nickDraft}}"
         bindinput="onNickInput"
@@ -42,23 +46,30 @@
     </view>
   </view>
 
-  <!-- 微信一键登录 / 退出 -->
-  <view class="tactile-card action-card">
-    <button wx:if="{{!account}}" class="gold-btn full-btn" loading="{{loading}}" bindtap="handleWechatLogin">
-      微信一键登录
-    </button>
-    <button wx:else class="ghost-btn full-btn" bindtap="handleLogout">
-      退出当前登录
-    </button>
-  </view>
+  <!-- 微信一键登录 / 退出（去冗余外卡，全宽居中） -->
+  <button wx:if="{{!account}}" class="gold-btn btn-block full-btn" loading="{{loading}}" bindtap="handleWechatLogin">
+    微信一键登录
+  </button>
+  <button wx:else class="ghost-btn btn-block full-btn" bindtap="handleLogout">
+    退出当前登录
+  </button>
 
-  <!-- 开发者接口地址配置（本地联调与线上域名切换） -->
+  <!-- 开发者接口地址配置（默认折叠，按需展开） -->
   <view class="tactile-card dev-card">
-    <text class="dev-title">后端服务地址（开发联调 / 上线切换）</text>
-    <text class="dev-desc">本地开发填 http://localhost:8000，正式上线填已备案 HTTPS 域名</text>
-    <view class="dev-row">
-      <input class="dev-input" value="{{apiBase}}" bindinput="onApiInput" />
-      <button class="gold-btn dev-btn" size="mini" bindtap="saveApiBase">保存</button>
+    <view class="dev-toggle" bindtap="toggleDevCard">
+      <text class="dev-title">开发者设置</text>
+      <view class="dev-toggle-right">
+        <text class="dev-status">{{apiBase === 'http://localhost:8000' ? '本地联调' : '自定义域名'}}</text>
+        <image class="dev-chevron {{devExpanded ? 'open' : ''}}" src="{{icons.chevronRight}}" mode="aspectFit" />
+      </view>
+    </view>
+
+    <view wx:if="{{devExpanded}}" class="dev-body">
+      <text class="dev-desc">本地开发填 http://localhost:8000，正式上线填已备案 HTTPS 域名</text>
+      <view class="dev-row">
+        <input class="dev-input" placeholder-class="input-placeholder" value="{{apiBase}}" bindinput="onApiInput" />
+        <button class="gold-btn dev-btn" size="mini" bindtap="saveApiBase">保存</button>
+      </view>
     </view>
   </view>
 </view>

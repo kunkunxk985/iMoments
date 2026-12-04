@@ -1,7 +1,7 @@
 .ai-card {
   padding: 24rpx;
   margin-bottom: 22rpx;
-  background: linear-gradient(150deg, #fffdf8 0%, #f8f0e1 100%);
+  background: linear-gradient(150deg, var(--bg-ai-start) 0%, var(--bg-ai-end) 100%);
 }
 
 .ai-head {
@@ -9,6 +9,19 @@
   align-items: center;
   justify-content: space-between;
   margin-bottom: 16rpx;
+}
+
+.ai-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.sparkle-svg {
+  width: 28rpx;
+  height: 28rpx;
+  display: block;
+  flex: none;
 }
 
 .ai-title {
@@ -31,20 +44,22 @@
 
 .ai-input {
   flex: 1;
+  min-width: 0;
   height: 76rpx;
   background: var(--bg-card);
+  color: var(--ink);
   border-radius: 20rpx;
   padding: 0 22rpx;
-  font-size: 27rpx;
-  border: 1rpx solid rgba(207, 169, 110, 0.3);
+  font-size: 26rpx;
+  border: 1rpx solid var(--line);
 }
 
 .ai-btn {
   margin: 0;
   height: 76rpx;
-  line-height: 76rpx;
   padding: 0 26rpx;
   font-size: 24rpx;
+  flex: none;
 }
 
 .form-card {
@@ -70,6 +85,7 @@
 .input {
   height: 82rpx;
   background: var(--bg-soft);
+  border: 1rpx solid var(--line-soft);
   border-radius: 20rpx;
   padding: 0 24rpx;
   font-size: 27rpx;
@@ -80,6 +96,7 @@
   width: 100%;
   height: 140rpx;
   background: var(--bg-soft);
+  border: 1rpx solid var(--line-soft);
   border-radius: 20rpx;
   padding: 20rpx 24rpx;
   font-size: 28rpx;
@@ -96,21 +113,19 @@
   padding: 14rpx 26rpx;
   border-radius: 999rpx;
   background: var(--bg-soft);
-  color: #6b5e4f;
+  color: var(--ink-3);
   font-size: 24rpx;
   font-weight: 600;
-  border: 1rpx solid transparent;
+  border: 1rpx solid var(--line-soft);
 }
 
 .chip.active {
-  background: rgba(234, 213, 176, 0.45);
+  background: var(--tint-gold-strong);
   color: var(--gold-ink);
   border-color: var(--brand);
 }
 
 .submit-btn {
-  width: 100%;
   height: 92rpx;
-  line-height: 92rpx;
   font-size: 30rpx;
 }

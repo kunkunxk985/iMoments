@@ -1,7 +1,9 @@
 const api = require('../../utils/api');
+const ICONS = require('../../utils/icons');
 
 Page({
   data: {
+    icons: ICONS,
     room: null,
     moments: [],
     stats: { moments: 0, participants: 0 },

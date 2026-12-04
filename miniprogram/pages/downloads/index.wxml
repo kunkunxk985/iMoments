@@ -1,19 +1,23 @@
 <view class="silk-page dl-page">
-  <!-- 顶部双统计卡（呼应吴悦萁原型第 2 张） -->
-  <view class="stat-grid">
-    <view class="tactile-card stat-card">
-      <text class="stat-label">照片总数</text>
-      <text class="stat-num">{{stats.moments}}</text>
+  <!-- 紧凑单卡摘要头（替代双大卡 + 独立工具条，首屏多露出照片） -->
+  <view class="tactile-card dl-summary">
+    <view class="dl-summary-top">
+      <text class="dl-room-name">{{room ? room.title : '原图下载'}}</text>
+      <view wx:if="{{moments.length}}" class="dl-select-pill" bindtap="toggleSelectAll">
+        {{allSelected ? '取消全选' : '全选本场'}}
+      </view>
     </view>
-    <view class="tactile-card stat-card">
-      <text class="stat-label">参与人数</text>
-      <text class="stat-num">{{stats.participants}}</text>
+    <view class="dl-summary-metrics">
+      <view class="dl-metric">
+        <text class="dl-metric-label">照片总数</text>
+        <text class="dl-metric-num tabular">{{stats.moments}}</text>
+      </view>
+      <view class="dl-metric-sep"></view>
+      <view class="dl-metric">
+        <text class="dl-metric-label">参与人数</text>
+        <text class="dl-metric-num tabular">{{stats.participants}}</text>
+      </view>
     </view>
-  </view>
-
-  <view wx:if="{{room}}" class="dl-toolbar">
-    <text class="dl-room-name">{{room.title}}</text>
-    <text class="dl-select-all" bindtap="toggleSelectAll">{{allSelected ? '取消全选' : '全选本场'}}</text>
   </view>
 
   <view wx:if="{{!moments.length}}" class="tactile-card empty-box">
@@ -22,10 +26,19 @@
   </view>
 
   <view wx:else class="dl-grid">
-    <view wx:for="{{moments}}" wx:key="id" class="tactile-card dl-card">
+    <view
+      wx:for="{{moments}}"
+      wx:key="id"
+      class="tactile-card dl-card {{item.selected ? 'selected' : ''}}"
+      hover-class="dl-card-press"
+      hover-start-time="0"
+      hover-stay-time="100"
+    >
       <view class="dl-media" data-id="{{item.id}}" bindtap="toggleSelect">
         <image class="dl-img" src="{{item.thumb_url || item.image_url}}" mode="aspectFill" lazy-load />
-        <view class="dl-check {{item.selected ? 'on' : ''}}">{{item.selected ? '✓' : ''}}</view>
+        <view class="dl-check {{item.selected ? 'on' : ''}}">
+          <image wx:if="{{item.selected}}" class="dl-check-svg" src="{{icons.check}}" mode="aspectFit" />
+        </view>
       </view>
       <view class="dl-foot">
         <text class="dl-author">{{item.author_name}}</text>
@@ -34,17 +47,19 @@
     </view>
   </view>
 
-  <!-- 底部固定批量保存原图操作栏 -->
-  <view wx:if="{{moments.length}}" class="dl-bar">
-    <text class="dl-count">已选 {{selectedCount}} 张</text>
-    <button
-      class="gold-btn dl-save-btn"
-      size="mini"
-      disabled="{{selectedCount === 0 || saving}}"
-      loading="{{saving}}"
-      bindtap="handleBatchSave"
-    >
-      {{saving ? '正在保存…' : '保存全部原图到相册'}}
-    </button>
+  <!-- 底部渐隐遮罩 + 固定批量保存原图操作栏 -->
+  <view wx:if="{{moments.length}}" class="dl-bar-wrap">
+    <view class="dl-bar">
+      <text class="dl-count tabular">已选 {{selectedCount}} 张</text>
+      <button
+        class="gold-btn dl-save-btn tabular"
+        size="mini"
+        disabled="{{selectedCount === 0 || saving}}"
+        loading="{{saving}}"
+        bindtap="handleBatchSave"
+      >
+        {{saving ? '正在保存…' : ('保存原图 (' + selectedCount + ')')}}
+      </button>
+    </view>
   </view>
 </view>

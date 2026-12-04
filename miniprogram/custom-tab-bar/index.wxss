@@ -6,11 +6,13 @@
   --ink-3: #6f6357;
   --gold: #8a6329;
   --gold-deep: #4d3512;
+  --on-gold: #4d3512;
   --brand: #cfa96e;
   --brand-soft: #ead5b0;
   --tab-bg: rgba(255, 253, 249, 0.96);
   --tab-line: rgba(207, 169, 110, 0.24);
   --tab-shadow: rgba(72, 52, 24, 0.12);
+  --gold-shadow: rgba(182, 134, 62, 0.65);
 
   position: fixed;
   left: 0;
@@ -33,12 +35,14 @@
     --bg-sheet: #221d17;
     --ink-3: #b4a897;
     --gold: #dcb072;
-    --gold-deep: #3d2f1d;
+    --gold-deep: #f1ddba;
+    --on-gold: #2b1e0a;
     --brand: #cfa96e;
-    --brand-soft: #4a3a24;
+    --brand-soft: #e4c690;
     --tab-bg: rgba(30, 26, 21, 0.94);
     --tab-line: rgba(207, 169, 110, 0.26);
     --tab-shadow: rgba(0, 0, 0, 0.5);
+    --gold-shadow: rgba(0, 0, 0, 0.55);
   }
 }
 
@@ -48,8 +52,14 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4rpx;
+  gap: 6rpx;
   color: var(--ink-3);
+  transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tab-item:active {
+  transform: scale(0.94);
+  opacity: 0.85;
 }
 
 .tab-item.active {
@@ -80,14 +90,23 @@
   align-items: center;
   justify-content: center;
   margin-top: -18rpx;
-  box-shadow: 0 10rpx 22rpx -8rpx rgba(182, 134, 62, 0.65);
+  box-shadow: 0 10rpx 22rpx -8rpx var(--gold-shadow);
   border: 4rpx solid var(--bg-sheet);
 }
 
 .center-plus {
   font-size: 46rpx;
   line-height: 1;
-  color: var(--gold-deep);
+  color: var(--on-gold);
   font-weight: 400;
   margin-top: -4rpx;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-item {
+    transition: none !important;
+  }
+  .tab-item:active {
+    transform: none !important;
+  }
 }

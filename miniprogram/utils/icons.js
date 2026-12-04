@@ -14,14 +14,14 @@ const ICONS = {
   cardAlbum: svgUri(`
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
       <rect x="14" y="14" width="38" height="30" rx="6" stroke="${GOLD}" stroke-width="2.4" opacity="0.45"/>
-      <rect x="8" y="20" width="40" height="32" rx="6" fill="#fffdf8" stroke="${GOLD}" stroke-width="2.6"/>
+      <rect x="8" y="20" width="40" height="32" rx="6" fill="rgba(234,213,176,0.22)" stroke="${GOLD}" stroke-width="2.6"/>
       <circle cx="20" cy="31" r="3.6" stroke="${GOLD}" stroke-width="2.2"/>
       <path d="M12 46l10-10 7 6 8-9 7 13" stroke="${GOLD}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
   `),
   cardTrophy: svgUri(`
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-      <path d="M18 14h28v13c0 8.5-6.2 15-14 15s-14-6.5-14-15V14z" fill="#fffaf0" stroke="${GOLD}" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M18 14h28v13c0 8.5-6.2 15-14 15s-14-6.5-14-15V14z" fill="rgba(234,213,176,0.22)" stroke="${GOLD}" stroke-width="2.6" stroke-linejoin="round"/>
       <path d="M18 19h-6c0 7 3 11 7.5 11.5M46 19h6c0 7-3 11-7.5 11.5" stroke="${GOLD}" stroke-width="2.4" stroke-linecap="round"/>
       <path d="M32 42v9M22 51h20" stroke="${GOLD}" stroke-width="2.6" stroke-linecap="round"/>
       <path d="M27 25l3.5 3.5L37 22" stroke="${GOLD_DARK}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -88,6 +88,18 @@ const ICONS = {
 
   tabMine: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="11.5" r="5" stroke="${MUTED}" stroke-width="2.1"/><path d="M6.5 26.5c1.6-4.5 5-7 9.5-7s7.9 2.5 9.5 7" stroke="${MUTED}" stroke-width="2.1" stroke-linecap="round"/></svg>`),
   tabMineOn: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="11.5" r="5" fill="rgba(234,213,176,0.45)" stroke="${GOLD_DARK}" stroke-width="2.2"/><path d="M6.5 26.5c1.6-4.5 5-7 9.5-7s7.9 2.5 9.5 7" stroke="${GOLD_DARK}" stroke-width="2.2" stroke-linecap="round"/></svg>`),
+
+  // Fine-line UI action & status icons (replacing text symbol placeholders)
+  copy: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="10" height="10" rx="2.2" stroke="${GOLD_DARK}" stroke-width="2.2"/><path d="M15 9V6.8A1.8 1.8 0 0 0 13.2 5H6.8A1.8 1.8 0 0 0 5 6.8v6.4A1.8 1.8 0 0 0 6.8 15H9" stroke="${GOLD_DARK}" stroke-width="2.2" stroke-linecap="round"/></svg>`),
+  scan: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" stroke="${GOLD_DARK}" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12h16" stroke="${GOLD}" stroke-width="2.2" stroke-linecap="round"/></svg>`),
+  chevronRight: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="${MUTED}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`),
+  heart: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path d="M12 20s-7-4.5-9-9a5.2 5.2 0 0 1 9-4.7A5.2 5.2 0 0 1 21 11c-2 4.5-9 9-9 9z" stroke="${GOLD_DARK}" stroke-width="2.2" stroke-linejoin="round"/></svg>`),
+  heartOn: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path d="M12 20s-7-4.5-9-9a5.2 5.2 0 0 1 9-4.7A5.2 5.2 0 0 1 21 11c-2 4.5-9 9-9 9z" fill="${WHITE}" stroke="${WHITE}" stroke-width="1.8" stroke-linejoin="round"/></svg>`),
+  check: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path d="M5.5 12.5l4.2 4.2L18.5 7.8" stroke="${WHITE}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`),
+  expand: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6" stroke="${GOLD_DARK}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`),
+  downloadSm: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path d="M12 4v11m0 0l-4-4m4 4l4-4" stroke="${GOLD_DARK}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" stroke="${GOLD_DARK}" stroke-width="2.2" stroke-linecap="round"/></svg>`),
+  close: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="${MUTED}" stroke-width="2.3" stroke-linecap="round"/></svg>`),
+  sparkle: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3z" fill="rgba(234,213,176,0.35)" stroke="${GOLD}" stroke-width="2" stroke-linejoin="round"/></svg>`),
 };
 
 module.exports = ICONS;

@@ -6,13 +6,24 @@
   </view>
 
   <block wx:if="{{room}}">
-    <!-- 顶部悬浮活动头卡（精致花束线条水印 + 居中标题日期 + 右侧邀请卡片） -->
+    <!-- 顶部编辑排版活动头卡（左对齐元信息 + 内嵌口令与余票 + 右侧邀请卡片） -->
     <view class="tactile-card room-hero">
       <image class="botanical-svg" src="{{icons.botanical}}" mode="aspectFit" />
-      <view class="hero-center">
+      <view class="hero-main">
         <text class="hero-title">{{room.title}}</text>
-        <text class="hero-date">{{roomDate}} · {{stats.moments}} 张照片</text>
-        <text wx:if="{{room.code}}" class="hero-code" bindtap="copyRoomCode">口令 {{room.code}}（点此复制）</text>
+        <text class="hero-date tabular">{{roomDate}} · {{stats.moments}} 张照片</text>
+        <view wx:if="{{room.code || room.mode !== 'gentle'}}" class="hero-pills">
+          <view wx:if="{{room.code}}" class="hero-code" bindtap="copyRoomCode">
+            <image class="hero-pill-svg" src="{{icons.copy}}" mode="aspectFit" />
+            <text class="tabular">口令 {{room.code}}</text>
+          </view>
+          <view wx:if="{{room.mode !== 'gentle'}}" class="hero-ballot">
+            <text class="tabular">余 {{me.remaining}}/5 票</text>
+          </view>
+          <view wx:if="{{room.mode === 'blind' && !room.revealed}}" class="hero-reveal-pill" bindtap="handleReveal">
+            盲盒开奖
+          </view>
+        </view>
       </view>
       <button class="invite-btn" open-type="share">
         <image class="invite-svg" src="{{icons.qrInvite}}" mode="aspectFit" />
@@ -20,7 +31,7 @@
       </button>
     </view>
 
-    <!-- 照片墙 | 排行榜 切换栏 -->
+    <!-- 照片墙 | 排行榜 滑槽分段控件 -->
     <view class="seg-tabs">
       <view class="seg-item {{activeTab === 'wall' ? 'active' : ''}}" data-tab="wall" bindtap="switchViewTab">
         <text>照片墙</text>
@@ -30,15 +41,7 @@
       </view>
     </view>
 
-    <!-- 稀缺选票余票提示条 -->
-    <view wx:if="{{room.mode !== 'gentle'}}" class="ballot-strip">
-      <text class="ballot-txt">剩余选票：{{me.remaining}} / 5 票</text>
-      <button wx:if="{{room.mode === 'blind' && !room.revealed}}" class="gold-btn reveal-btn" size="mini" bindtap="handleReveal">
-        盲盒开奖
-      </button>
-    </view>
-
-    <!-- 照片墙（分栏筛选 + 错落两列瀑布流 + 纯净双白胶囊） -->
+    <!-- 照片墙（分栏筛选 + 错落两列瀑布流 + 底部微遮罩与细线矢量赞/票胶囊） -->
     <block wx:if="{{activeTab === 'wall'}}">
       <scroll-view wx:if="{{room.tags && room.tags.length}}" class="tag-scroll" scroll-x enable-flex>
         <view class="tag-pill {{activeTag === 'all' ? 'active' : ''}}" data-tag="all" bindtap="selectTag">全部</view>
@@ -55,7 +58,7 @@
 
       <view wx:if="{{!filteredMoments.length}}" class="tactile-card empty-box">
         <text class="empty-title">{{activeTag === 'all' ? '还没有照片' : '这个分栏暂无照片'}}</text>
-        <text class="empty-desc">点击右下角「上传照片」，发第一张高光瞬间吧</text>
+        <text class="empty-desc">点击右下角「上传」，发第一张高光瞬间吧</text>
       </view>
 
       <view wx:else class="masonry">
@@ -76,6 +79,7 @@
               data-id="{{item.id}}"
               bindtap="openDetail"
             />
+            <view class="photo-scrim"></view>
             <view class="photo-overlay">
               <view class="pill-author">
                 <text class="pill-avatar">{{item.author_name[0]}}</text>
@@ -87,10 +91,14 @@
                 data-active="{{room.mode === 'gentle' ? item.liked : item.voted}}"
                 catchtap="handleInteract"
               >
-                <text class="heart">{{(room.mode === 'gentle' ? item.liked : item.voted) ? '♥' : '♡'}}</text>
-                <text wx:if="{{room.mode === 'gentle'}}">{{item.likes}}赞</text>
+                <image
+                  class="heart-svg"
+                  src="{{(room.mode === 'gentle' ? item.liked : item.voted) ? icons.heartOn : icons.heart}}"
+                  mode="aspectFit"
+                />
+                <text class="tabular" wx:if="{{room.mode === 'gentle'}}">{{item.likes}}赞</text>
                 <text wx:elif="{{room.mode === 'blind' && !room.revealed}}">{{item.voted ? '已投' : '盲投'}}</text>
-                <text wx:else>{{item.votes || 0}}票</text>
+                <text class="tabular" wx:else>{{item.votes || 0}}票</text>
               </view>
             </view>
           </view>
@@ -113,6 +121,7 @@
               data-id="{{item.id}}"
               bindtap="openDetail"
             />
+            <view class="photo-scrim"></view>
             <view class="photo-overlay">
               <view class="pill-author">
                 <text class="pill-avatar">{{item.author_name[0]}}</text>
@@ -124,10 +133,14 @@
                 data-active="{{room.mode === 'gentle' ? item.liked : item.voted}}"
                 catchtap="handleInteract"
               >
-                <text class="heart">{{(room.mode === 'gentle' ? item.liked : item.voted) ? '♥' : '♡'}}</text>
-                <text wx:if="{{room.mode === 'gentle'}}">{{item.likes}}赞</text>
+                <image
+                  class="heart-svg"
+                  src="{{(room.mode === 'gentle' ? item.liked : item.voted) ? icons.heartOn : icons.heart}}"
+                  mode="aspectFit"
+                />
+                <text class="tabular" wx:if="{{room.mode === 'gentle'}}">{{item.likes}}赞</text>
                 <text wx:elif="{{room.mode === 'blind' && !room.revealed}}">{{item.voted ? '已投' : '盲投'}}</text>
-                <text wx:else>{{item.votes || 0}}票</text>
+                <text class="tabular" wx:else>{{item.votes || 0}}票</text>
               </view>
             </view>
           </view>
@@ -155,7 +168,7 @@
           <image class="podium-gold-img" src="{{top1.thumb_url || top1.image_url}}" mode="aspectFill" />
           <view class="podium-foot">
             <text class="podium-author">{{top1.author_name}}</text>
-            <text class="podium-score">{{room.mode === 'gentle' ? (top1.likes + '赞') : ((top1.votes || 0) + '票')}}</text>
+            <text class="podium-score tabular">{{room.mode === 'gentle' ? (top1.likes + '赞') : ((top1.votes || 0) + '票')}}</text>
           </view>
         </view>
 
@@ -172,7 +185,7 @@
             <image class="podium-sub-img" src="{{item.thumb_url || item.image_url}}" mode="aspectFill" />
             <view class="podium-foot">
               <text class="podium-author">{{item.author_name}}</text>
-              <text class="podium-score">{{room.mode === 'gentle' ? (item.likes + '赞') : ((item.votes || 0) + '票')}}</text>
+              <text class="podium-score tabular">{{room.mode === 'gentle' ? (item.likes + '赞') : ((item.votes || 0) + '票')}}</text>
             </view>
           </view>
         </view>
@@ -186,19 +199,22 @@
             data-id="{{item.id}}"
             bindtap="openDetail"
           >
-            <text class="rank-no">{{index + 4}}</text>
+            <text class="rank-no tabular">{{index + 4}}</text>
             <image class="rank-thumb" src="{{item.thumb_url || item.image_url}}" mode="aspectFill" />
             <view class="rank-info">
               <text class="rank-author">{{item.author_name}}</text>
               <text class="rank-tag">{{item.tag}}</text>
             </view>
-            <text class="rank-score">{{room.mode === 'gentle' ? (item.likes + '赞') : ((item.votes || 0) + '票')}}</text>
+            <text class="rank-score tabular">{{room.mode === 'gentle' ? (item.likes + '赞') : ((item.votes || 0) + '票')}}</text>
           </view>
         </view>
 
         <view class="tactile-card award-card">
           <view class="award-head">
-            <text class="award-title">✦ AI 策展手记</text>
+            <view class="award-title-row">
+              <image class="sparkle-svg" src="{{icons.sparkle}}" mode="aspectFit" />
+              <text class="award-title">AI 策展手记</text>
+            </view>
             <text class="award-refresh" bindtap="handleAiAward">{{awardLoading ? '撰写中…' : '生成点评'}}</text>
           </view>
           <text class="award-body">{{room.ai_curator_note || '点击右上角「生成点评」，让 AI 为本场高光瞬间写一段颁奖词。'}}</text>
@@ -210,10 +226,10 @@
       </view>
     </block>
 
-    <!-- 右下角圆形红色上传悬浮球（定制相机图标） -->
-    <view class="fab-upload" bindtap="handleUploadPhoto">
+    <!-- 右下角轻盈悬浮上传胶囊（排行 Tab 下收敛为圆形图标球，避免遮挡 NO.3 票数） -->
+    <view class="fab-upload {{activeTab === 'rank' && !uploading ? 'fab-compact' : ''}}" bindtap="handleUploadPhoto">
       <image class="fab-svg" src="{{icons.fabCamera}}" mode="aspectFit" />
-      <text class="fab-txt">{{uploading ? '上传中' : '上传照片'}}</text>
+      <text wx:if="{{activeTab !== 'rank' || uploading}}" class="fab-txt">{{uploading ? '上传中' : '上传'}}</text>
     </view>
   </block>
 
@@ -237,9 +253,17 @@
         <view class="sheet-bar">
           <text class="sheet-author">{{detailMoment.author_name}} · {{detailMoment.tag}}</text>
           <view class="sheet-bar-actions">
-            <text class="sheet-action" bindtap="previewDetailFull">全屏原图</text>
-            <text class="sheet-action" bindtap="saveDetailOriginal">存相册</text>
-            <text class="sheet-close" bindtap="closeDetail">✕</text>
+            <view class="sheet-chip-btn" bindtap="previewDetailFull">
+              <image class="sheet-btn-svg" src="{{icons.expand}}" mode="aspectFit" />
+              <text>原图</text>
+            </view>
+            <view class="sheet-chip-btn" bindtap="saveDetailOriginal">
+              <image class="sheet-btn-svg" src="{{icons.downloadSm}}" mode="aspectFit" />
+              <text>保存</text>
+            </view>
+            <view class="sheet-close" bindtap="closeDetail">
+              <image class="sheet-close-svg" src="{{icons.close}}" mode="aspectFit" />
+            </view>
           </view>
         </view>
       </view>
@@ -255,7 +279,10 @@
         </view>
 
         <view wx:if="{{detailMoment.story}}" class="sheet-story">{{detailMoment.story}}</view>
-        <view wx:if="{{detailMoment.ai_caption}}" class="sheet-ai">✦ {{detailMoment.ai_caption}}</view>
+        <view wx:if="{{detailMoment.ai_caption}}" class="sheet-ai">
+          <image class="sparkle-svg" src="{{icons.sparkle}}" mode="aspectFit" />
+          <text class="sheet-ai-txt">{{detailMoment.ai_caption}}</text>
+        </view>
 
         <view class="sheet-stats">
           <view
@@ -264,18 +291,22 @@
             data-active="{{room.mode === 'gentle' ? detailMoment.liked : detailMoment.voted}}"
             bindtap="handleInteract"
           >
-            <text>{{(room.mode === 'gentle' ? detailMoment.liked : detailMoment.voted) ? '♥' : '♡'}}</text>
-            <text wx:if="{{room.mode === 'gentle'}}">{{detailMoment.likes}} 次喜欢</text>
+            <image
+              class="heart-svg"
+              src="{{(room.mode === 'gentle' ? detailMoment.liked : detailMoment.voted) ? icons.heartOn : icons.heart}}"
+              mode="aspectFit"
+            />
+            <text class="tabular" wx:if="{{room.mode === 'gentle'}}">{{detailMoment.likes}} 次喜欢</text>
             <text wx:elif="{{room.mode === 'blind' && !room.revealed}}">{{detailMoment.voted ? '已投盲票' : '投一票'}}</text>
-            <text wx:else>{{detailMoment.votes || 0}} 票</text>
+            <text class="tabular" wx:else>{{detailMoment.votes || 0}} 票</text>
           </view>
-          <text class="sheet-cmt-count">{{detailComments.length}} 条短评</text>
+          <text class="sheet-cmt-count tabular">{{detailComments.length}} 条短评</text>
         </view>
 
         <view class="cmt-list">
           <view wx:if="{{!detailComments.length}}" class="cmt-empty">还没有短评，留下一句祝福或点评吧</view>
           <view wx:for="{{detailComments}}" wx:key="id" class="cmt-item">
-            <text class="cmt-floor">#{{item.floor}}</text>
+            <text class="cmt-floor tabular">#{{item.floor}}</text>
             <view class="cmt-main">
               <text class="cmt-author">{{item.author_name}}</text>
               <text class="cmt-body">{{item.body}}</text>
@@ -288,6 +319,7 @@
         <input
           class="cmt-input"
           placeholder="写一句短评或祝福…"
+          placeholder-class="input-placeholder"
           maxlength="200"
           value="{{commentDraft}}"
           bindinput="onCommentInput"

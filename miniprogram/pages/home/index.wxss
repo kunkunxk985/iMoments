@@ -2,17 +2,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 24rpx;
+  margin-bottom: 18rpx;
 }
 
 .user-pill {
   display: flex;
   align-items: center;
   gap: 12rpx;
-  background: rgba(255, 255, 255, 0.88);
+  background: var(--bg-glass);
   padding: 8rpx 20rpx 8rpx 10rpx;
   border-radius: 999rpx;
-  border: 1rpx solid rgba(207, 169, 110, 0.28);
+  border: 1rpx solid var(--line);
 }
 
 .user-dot {
@@ -20,7 +20,7 @@
   height: 48rpx;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--brand-soft) 0%, var(--brand) 100%);
-  color: var(--gold-deep);
+  color: var(--on-gold);
   font-size: 24rpx;
   font-weight: 700;
   display: flex;
@@ -38,14 +38,13 @@
   margin: 0;
   padding: 0 28rpx;
   height: 64rpx;
-  line-height: 64rpx;
   font-size: 24rpx;
 }
 
 .uid-pill {
   font-size: 22rpx;
   color: var(--gold);
-  background: rgba(234, 213, 176, 0.35);
+  background: var(--tint-gold);
   padding: 8rpx 18rpx;
   border-radius: 999rpx;
   font-weight: 600;
@@ -54,8 +53,8 @@
 .home-header {
   display: flex;
   flex-direction: column;
-  gap: 8rpx;
-  margin-bottom: 28rpx;
+  gap: 6rpx;
+  margin-bottom: 20rpx;
 }
 
 .home-title {
@@ -70,85 +69,213 @@
   color: var(--ink-3);
 }
 
-.grid-primary {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20rpx;
+/* 杂志感当前活动封面卡 */
+.hero-album {
+  padding: 14rpx;
   margin-bottom: 20rpx;
 }
 
-.card-big {
-  padding: 28rpx 24rpx;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 276rpx;
+.hero-media {
+  position: relative;
+  height: 316rpx;
+  border-radius: 24rpx;
+  overflow: hidden;
+  background: var(--bg-sunken);
+  border: 1rpx solid var(--img-stroke);
 }
 
-.card-head {
+.hero-cover-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 34%, var(--scrim-strong) 100%);
+  pointer-events: none;
+}
+
+.hero-live-badge {
+  position: absolute;
+  top: 18rpx;
+  left: 18rpx;
+  background: var(--bg-badge-dark);
+  backdrop-filter: blur(10px);
+  color: var(--on-accent);
+  font-size: 22rpx;
+  font-weight: 600;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+}
+
+.hero-media-foot {
+  position: absolute;
+  left: 22rpx;
+  right: 22rpx;
+  bottom: 20rpx;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.hero-album-title {
+  font-size: 38rpx;
+  font-weight: 700;
+  color: var(--on-accent);
+  letter-spacing: -0.4rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero-album-sub {
+  font-size: 24rpx;
+  color: var(--on-accent);
+  opacity: 0.88;
+}
+
+.hero-cover-empty {
+  height: 100%;
+  padding: 24rpx;
+  background: linear-gradient(145deg, var(--bg-ai-start) 0%, var(--bg-ai-end) 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   gap: 8rpx;
 }
 
-.card-title {
+.hero-empty-top {
+  margin-bottom: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hero-empty-svg {
+  width: 72rpx;
+  height: 72rpx;
+  display: block;
+}
+
+.pill-live {
+  background: var(--tint-gold-strong);
+  color: var(--gold);
+  font-size: 22rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  font-weight: 600;
+}
+
+.hero-album-title-ink {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero-album-sub-ink {
+  font-size: 24rpx;
+  color: var(--ink-3);
+}
+
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 14rpx 4rpx 2rpx;
+}
+
+.hero-action-primary,
+.hero-action-secondary {
+  flex: 1;
+  height: 76rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.hero-action-primary {
+  background: linear-gradient(135deg, var(--brand-soft) 0%, var(--brand) 100%);
+  color: var(--on-gold);
+}
+
+.hero-action-secondary {
+  background: var(--bg-soft);
+  color: var(--ink-2);
+  border: 1rpx solid var(--line-soft);
+}
+
+.hero-act-svg {
+  width: 30rpx;
+  height: 30rpx;
+  display: block;
+}
+
+.hero-welcome {
+  padding: 40rpx 28rpx;
+  margin-bottom: 20rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12rpx;
+}
+
+.hero-welcome-svg {
+  width: 88rpx;
+  height: 88rpx;
+  display: block;
+}
+
+.hero-welcome-title {
   font-size: 32rpx;
   font-weight: 700;
   color: var(--ink);
 }
 
-.pill-live, .pill-gold {
-  font-size: 20rpx;
-  padding: 4rpx 14rpx;
-  border-radius: 999rpx;
-  font-weight: 600;
+.hero-welcome-desc {
+  font-size: 24rpx;
+  color: var(--ink-3);
+  line-height: 1.5;
 }
 
-.pill-live {
-  background: rgba(234, 213, 176, 0.45);
-  color: var(--gold);
+.hero-welcome-cta {
+  margin-top: 6rpx;
+  height: 72rpx;
+  padding: 0 40rpx;
+  font-size: 26rpx;
 }
 
-.pill-gold {
-  background: rgba(207, 169, 110, 0.22);
-  color: var(--gold);
-}
-
-.card-svg-lg {
-  width: 96rpx;
-  height: 96rpx;
-  margin: 14rpx 0;
-  display: block;
-}
-
+/* 快捷双卡 */
 .card-svg-sm {
   width: 38rpx;
   height: 38rpx;
   display: block;
 }
 
-.card-desc {
-  font-size: 24rpx;
-  color: var(--ink-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .grid-slim {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 20rpx;
-  margin-bottom: 24rpx;
+  gap: 18rpx;
+  margin-bottom: 20rpx;
 }
 
 .card-slim {
-  padding: 22rpx 22rpx;
+  padding: 22rpx;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
+  transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .slim-left {
@@ -170,25 +297,66 @@
 }
 
 .slim-badge {
-  width: 52rpx;
-  height: 52rpx;
+  width: 56rpx;
+  height: 56rpx;
   border-radius: 50%;
-  background: rgba(234, 213, 176, 0.36);
+  background: var(--tint-gold);
   color: var(--gold);
-  font-size: 32rpx;
-  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
   flex: none;
 }
 
+/* 单行紧凑口令 / 扫码条 */
 .join-card {
-  padding: 24rpx;
-  margin-bottom: 28rpx;
+  padding: 14rpx 16rpx;
+  margin-bottom: 26rpx;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
 }
 
-.join-head {
+.join-scan-btn {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 20rpx;
+  background: var(--bg-soft);
+  border: 1rpx solid var(--line-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.join-scan-svg {
+  width: 34rpx;
+  height: 34rpx;
+  display: block;
+}
+
+.join-input {
+  flex: 1;
+  min-width: 0;
+  height: 68rpx;
+  background: var(--bg-soft);
+  border-radius: 18rpx;
+  padding: 0 20rpx;
+  font-size: 26rpx;
+  color: var(--ink);
+}
+
+.join-btn {
+  margin: 0;
+  height: 68rpx;
+  padding: 0 30rpx;
+  font-size: 25rpx;
+  flex: none;
+}
+
+/* 项目记录 */
+.records-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -199,43 +367,6 @@
   font-size: 30rpx;
   font-weight: 700;
   color: var(--ink);
-}
-
-.scan-link {
-  font-size: 24rpx;
-  color: var(--gold);
-  font-weight: 600;
-}
-
-.join-row {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-}
-
-.join-input {
-  flex: 1;
-  height: 76rpx;
-  background: var(--bg-soft);
-  border-radius: 20rpx;
-  padding: 0 22rpx;
-  font-size: 26rpx;
-  color: var(--ink);
-}
-
-.join-btn {
-  margin: 0;
-  height: 76rpx;
-  line-height: 76rpx;
-  padding: 0 34rpx;
-  font-size: 26rpx;
-}
-
-.records-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16rpx;
 }
 
 .records-count {
@@ -253,6 +384,7 @@
   display: flex;
   align-items: center;
   gap: 20rpx;
+  transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .room-thumb {
@@ -261,6 +393,7 @@
   border-radius: 20rpx;
   flex: none;
   background: var(--bg-soft);
+  border: 1rpx solid var(--img-stroke);
 }
 
 .room-thumb-empty {
@@ -299,7 +432,7 @@
   font-size: 20rpx;
   padding: 2rpx 12rpx;
   border-radius: 999rpx;
-  background: rgba(207, 169, 110, 0.2);
+  background: var(--tint-gold);
   color: var(--gold);
   flex: none;
 }
@@ -309,15 +442,34 @@
   color: var(--ink-3);
 }
 
-.room-arrow {
-  font-size: 38rpx;
-  color: var(--ink-3);
+.room-arrow-svg {
+  width: 28rpx;
+  height: 28rpx;
+  flex: none;
+  display: block;
 }
 
 .empty-cta {
   margin-top: 10rpx;
   padding: 0 36rpx;
   height: 68rpx;
-  line-height: 68rpx;
   font-size: 26rpx;
+}
+
+.card-press {
+  transform: scale(0.98);
+  opacity: 0.9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-action-primary,
+  .hero-action-secondary,
+  .card-slim,
+  .join-scan-btn,
+  .room-row {
+    transition: none !important;
+  }
+  .card-press {
+    transform: none !important;
+  }
 }

@@ -2,13 +2,17 @@
   <!-- AI 一键策展聚光灯卡片 -->
   <view class="tactile-card ai-card">
     <view class="ai-head">
-      <text class="ai-title">✦ AI 一键策划活动</text>
+      <view class="ai-title-row">
+        <image class="sparkle-svg" src="{{icons.sparkle}}" mode="aspectFit" />
+        <text class="ai-title">AI 一键策划活动</text>
+      </view>
       <text class="ai-surprise" bindtap="handleAiSurprise">{{aiLoading ? '生成中…' : '随机灵感'}}</text>
     </view>
     <view class="ai-row">
       <input
         class="ai-input"
-        placeholder="一句话描述，如：五一草坪婚礼亲友抓拍"
+        placeholder="描述场景，如：草坪婚礼抓拍"
+        placeholder-class="input-placeholder"
         value="{{aiPrompt}}"
         bindinput="onFieldInput"
         data-field="aiPrompt"
@@ -24,6 +28,7 @@
       <input
         class="input"
         placeholder="例如：新郎 & 新娘 2026.05.18"
+        placeholder-class="input-placeholder"
         maxlength="40"
         value="{{title}}"
         bindinput="onFieldInput"
@@ -36,6 +41,7 @@
       <textarea
         class="textarea"
         placeholder="欢迎各位亲友随时上传现场抓拍，投票选出今天最棒的瞬间"
+        placeholder-class="input-placeholder"
         maxlength="80"
         value="{{tagline}}"
         bindinput="onFieldInput"
@@ -68,6 +74,7 @@
       <text class="label">照片分栏（用空格隔开，3–4 个）</text>
       <input
         class="input"
+        placeholder-class="input-placeholder"
         value="{{tagsText}}"
         bindinput="onFieldInput"
         data-field="tagsText"
@@ -75,7 +82,7 @@
     </view>
   </view>
 
-  <button class="gold-btn submit-btn" loading="{{submitting}}" bindtap="handleSubmit">
+  <button class="gold-btn btn-block submit-btn" loading="{{submitting}}" bindtap="handleSubmit">
     立即创建实时相册
   </button>
 </view>
