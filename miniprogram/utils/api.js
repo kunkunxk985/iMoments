@@ -1,4 +1,17 @@
-const { getApiBase, resolveMediaUrl } = require('./config');
+const { getApiBase, getCloudConfig, isUseCloud, resolveMediaUrl } = require('./config');
+
+let _cloudInitedEnv = null;
+
+function ensureCloudInit(env) {
+  if (!wx.cloud || typeof wx.cloud.init !== 'function') return;
+  const target = env || '';
+  if (_cloudInitedEnv === target) return;
+  wx.cloud.init({
+    ...(target ? { env: target } : {}),
+    traceUser: true,
+  });
+  _cloudInitedEnv = target;
+}
 
 function makeUuid() {
   const hex = () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0');
@@ -58,7 +71,57 @@ function buildHeaders(extra = {}) {
   return headers;
 }
 
+function handleRequestSuccess(res, resolve, reject) {
+  if (res.statusCode >= 200 && res.statusCode < 300) {
+    resolve(res.data);
+  } else {
+    const err = new Error(res.data?.error || `HTTP_${res.statusCode}`);
+    err.code = res.data?.error || 'request_failed';
+    err.status = res.statusCode;
+    reject(err);
+  }
+}
+
+function handleRequestFail(err, reject, fallbackCode = 'network_error') {
+  const e = new Error(err?.errMsg || fallbackCode);
+  e.code = fallbackCode;
+  reject(e);
+}
+
 function request(path, { method = 'GET', data, headers = {} } = {}) {
+  if (isUseCloud()) {
+    return new Promise((resolve, reject) => {
+      if (typeof wx === 'undefined' || !wx.cloud || typeof wx.cloud.callContainer !== 'function') {
+        const err = new Error('cloud_unavailable');
+        err.code = 'cloud_unavailable';
+        reject(err);
+        return;
+      }
+      const { env, service } = getCloudConfig();
+      try {
+        ensureCloudInit(env);
+      } catch (initErr) {
+        handleRequestFail(initErr, reject, 'cloud_init_failed');
+        return;
+      }
+      // wx.cloud.callContainer does not support PATCH on all base libs; server /api/auth/profile accepts POST as well.
+      const cloudMethod = method === 'PATCH' ? 'POST' : method;
+      wx.cloud.callContainer({
+        ...(env ? { config: { env } } : {}),
+        path,
+        method: cloudMethod,
+        data,
+        header: {
+          ...buildHeaders(headers),
+          'X-WX-SERVICE': service,
+        },
+        timeout: 15000,
+        success: res => handleRequestSuccess(res, resolve, reject),
+        fail: err => handleRequestFail(err, reject, 'cloud_network_error'),
+      });
+    });
+  }
+
   return new Promise((resolve, reject) => {
     wx.request({
       url: `${getApiBase()}${path}`,
@@ -66,25 +129,13 @@ function request(path, { method = 'GET', data, headers = {} } = {}) {
       data,
       header: buildHeaders(headers),
       timeout: 15000,
-      success(res) {
-        if (res.statusCode >= 200 && res.statusCode < 300) {
-          resolve(res.data);
-        } else {
-          const err = new Error(res.data?.error || `HTTP_${res.statusCode}`);
-          err.code = res.data?.error || 'request_failed';
-          err.status = res.statusCode;
-          reject(err);
-        }
-      },
-      fail(err) {
-        const e = new Error(err?.errMsg || 'network_error');
-        e.code = 'network_error';
-        reject(e);
-      },
+      success: res => handleRequestSuccess(res, resolve, reject),
+      fail: err => handleRequestFail(err, reject, 'network_error'),
     });
   });
 }
 
+// Binary uploads use wx.uploadFile directly; in cloud deployments configure PUBLIC_ORIGIN for signed media URLs.
 function uploadFileToSignedUrl(signedUrl, filePath) {
   return new Promise((resolve, reject) => {
     wx.uploadFile({
