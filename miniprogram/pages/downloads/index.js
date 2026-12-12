@@ -79,7 +79,7 @@ Page({
     wx.showModal({
       title: '删除这张照片？',
       content: '删除后将从本场活动相册中移除。',
-      confirmColor: '#c8454f',
+      confirmColor: ICONS.modalDangerColor(),
       success: async res => {
         if (!res.confirm) return;
         try {

@@ -102,4 +102,13 @@ const ICONS = {
   sparkle: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3z" fill="rgba(234,213,176,0.35)" stroke="${GOLD}" stroke-width="2" stroke-linejoin="round"/></svg>`),
 };
 
+ICONS.modalDangerColor = function modalDangerColor() {
+  try {
+    const info = typeof wx !== 'undefined' && typeof wx.getSystemInfoSync === 'function' ? wx.getSystemInfoSync() : null;
+    return info?.theme === 'dark' ? '#f27c85' : '#c8454f';
+  } catch {
+    return '#c8454f';
+  }
+};
+
 module.exports = ICONS;

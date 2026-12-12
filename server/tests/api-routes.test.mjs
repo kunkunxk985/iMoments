@@ -237,3 +237,87 @@ test('full mini-program room -> upload -> complete -> vote -> comment -> delete 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('POST /api/rooms/:slug/delete enforces method/auth, marks moments deleted, cleans disk, and blocks /complete', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'imoments-routes-delroom-'));
+  const prevNodeEnv = process.env.NODE_ENV;
+  delete process.env.NODE_ENV;
+  try {
+    const db = createMemoryDb();
+    const storage = createDiskStorage({ dataDir: dir, signingSecret: 'secret-12345678901234' });
+    const handle = application({ db, storage, BackendError: TestBackendError });
+
+    const ownerAuth = await callApi(handle, '/api/auth/wechat', { method: 'POST', body: { code: 'owner-1', dev_id: 'owner-1' } });
+    const guestAuth = await callApi(handle, '/api/auth/wechat', { method: 'POST', body: { code: 'guest-1', dev_id: 'guest-1' } });
+    const ownerToken = ownerAuth.data.token;
+    const guestToken = guestAuth.data.token;
+
+    const roomRes = await callApi(handle, '/api/rooms', {
+      method: 'POST',
+      headers: { 'x-account-token': ownerToken, 'idempotency-key': '22222222-2222-4222-8222-222222222222' },
+      body: { title: '待删活动', tagline: '测试级联清理', visibility: 'private', mode: 'ballot', tags: ['A', 'B', 'C'] },
+    });
+    const { slug, code } = roomRes.data.room;
+
+    // Create 1 ready moment + 1 pending moment
+    const readyUp = await callApi(handle, `/api/rooms/${slug}/uploads`, {
+      method: 'POST',
+      headers: { 'x-account-token': ownerToken, 'x-room-code': code },
+      body: { tag: 'A', content_type: 'image/jpeg', size: 4, thumb_size: 3, width: 800, height: 600 },
+    });
+    for (const [signedUrl, bytes] of [
+      [readyUp.data.full.signedUrl, new Uint8Array([1, 2, 3, 4])],
+      [readyUp.data.thumb.signedUrl, new Uint8Array([1, 2, 3])],
+    ]) {
+      const putRes = await storage.handleHttpTransfer(new Request(`http://127.0.0.1:8000${signedUrl}`, {
+        method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: bytes,
+      }));
+      assert.equal(putRes.status, 200);
+    }
+    const readyDone = await callApi(handle, `/api/moments/${readyUp.data.id}/complete`, {
+      method: 'POST', headers: { 'x-account-token': ownerToken, 'x-room-code': code }, body: {},
+    });
+    assert.equal(readyDone.status, 200);
+
+    const pendingUp = await callApi(handle, `/api/rooms/${slug}/uploads`, {
+      method: 'POST',
+      headers: { 'x-account-token': ownerToken, 'x-room-code': code },
+      body: { tag: 'B', content_type: 'image/jpeg', size: 4, thumb_size: 3, width: 800, height: 600 },
+    });
+    assert.equal(pendingUp.status, 201);
+
+    // GET /delete must return 405, non-creator POST /delete must return 403
+    const badGet = await callApi(handle, `/api/rooms/${slug}/delete`, {
+      method: 'GET', headers: { 'x-account-token': ownerToken, 'x-room-code': code },
+    });
+    assert.equal(badGet.status, 405);
+
+    const nonCreator = await callApi(handle, `/api/rooms/${slug}/delete`, {
+      method: 'POST', headers: { 'x-account-token': guestToken, 'x-room-code': code }, body: {},
+    });
+    assert.equal(nonCreator.status, 403);
+
+    const delRoom = await callApi(handle, `/api/rooms/${slug}/delete`, {
+      method: 'POST', headers: { 'x-account-token': ownerToken, 'x-room-code': code }, body: {},
+    });
+    assert.equal(delRoom.status, 200);
+    assert.equal(delRoom.data.deleted, true);
+
+    const dbMoments = await db.from('moments').select('id,status');
+    assert.ok(dbMoments.data.every(m => m.status === 'deleted'));
+    await assert.rejects(() => stat(join(dir, `moments/${readyUp.data.id}/full`)), { code: 'ENOENT' });
+    await assert.rejects(() => stat(join(dir, `moments/${readyUp.data.id}/thumb`)), { code: 'ENOENT' });
+
+    const blockedComplete = await callApi(handle, `/api/moments/${pendingUp.data.id}/complete`, {
+      method: 'POST', headers: { 'x-account-token': ownerToken, 'x-room-code': code }, body: {},
+    });
+    assert.equal(blockedComplete.status, 404);
+
+    const meAfter = await callApi(handle, '/api/me', { headers: { 'x-account-token': ownerToken } });
+    assert.equal(meAfter.data.stats.rooms, 0);
+    assert.equal(meAfter.data.stats.moments, 0);
+  } finally {
+    if (prevNodeEnv !== undefined) process.env.NODE_ENV = prevNodeEnv;
+    await rm(dir, { recursive: true, force: true });
+  }
+});

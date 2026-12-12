@@ -610,19 +610,29 @@ export function application({ db, storage, BackendError }) {
 
     const roomRoute = path.match(/^\/api\/rooms\/([a-z0-9-]{3,40})(\/reveal|\/delete)?$/);
     if (roomRoute) {
+      const action = roomRoute[2] || '';
+      if (action && method !== 'POST') fail('method_not_allowed', 405);
+      if (!action && method !== 'GET') fail('method_not_allowed', 405);
+      if (action === '/delete') requireAccount(ident);
       const room = await roomBySlug(roomRoute[1]);
       const code = roomCode(request);
       assertAccess(room, ident, code);
-      if (roomRoute[2] === '/delete' && method === 'POST') {
-        requireAccount(ident);
+      if (action === '/delete') {
         if (!isActor(ident, room.creator_id)) fail('forbidden', 403);
-        const updated = rows(await db.from('rooms').update({ visibility: 'deleted' }).eq('id', room.id).select('id,visibility'));
+        const updated = rows(await db.from('rooms').update({ visibility: 'deleted', cover_thumb_path: null, moment_count: 0 }).eq('id', room.id).eq('visibility', room.visibility).select('id,visibility'));
         if (!updated?.length) fail('not_found', 404);
-        const roomMoments = rows(await db.from('moments').select('id,object_path,thumb_path,original_path').eq('room_id', room.id).limit(200)) || [];
-        await storage.deleteObjects?.(roomMoments.flatMap(m => [m.object_path, m.thumb_path, m.original_path]));
+        const roomMoments = rows(await db.from('moments').update({ status: 'deleted' }).eq('room_id', room.id).select('id,object_path,thumb_path,original_path').limit(2000)) || [];
+        const paths = [
+          room.cover_thumb_path,
+          ...roomMoments.flatMap(m => [m.object_path, m.thumb_path, m.original_path]),
+        ].filter(Boolean);
+        if (paths.length) {
+          if (typeof storage.deleteObjects === 'function') await storage.deleteObjects(paths);
+          else if (typeof storage.deleteObject === 'function') await Promise.all(paths.map(p => storage.deleteObject(p)));
+        }
         return Response.json({ slug: room.slug, deleted: true });
       }
-      if (roomRoute[2] === '/reveal' && method === 'POST') {
+      if (action === '/reveal') {
         requireAccount(ident);
         if (room.mode !== 'blind') fail('invalid_mode', 409);
         if (room.revealed) return Response.json({ revealed: true });
@@ -630,8 +640,7 @@ export function application({ db, storage, BackendError }) {
         if (!updated?.length) fail('write_conflict', 409);
         return Response.json({ revealed: true });
       }
-      if (method === 'GET') return Response.json(await roomView(room, ident));
-      fail('method_not_allowed', 405);
+      return Response.json(await roomView(room, ident));
     }
 
     const uploadRoute = path.match(/^\/api\/rooms\/([a-z0-9-]{3,40})\/uploads$/);
@@ -703,10 +712,10 @@ export function application({ db, storage, BackendError }) {
       const voterId = requireAccount(ident);
       if (!isUuid(completeRoute[1])) fail('invalid_input', 400);
       const moment = await one('moments', MOMENT_COLS, [['id', completeRoute[1]]]);
-      if (!moment) fail('not_found', 404);
+      if (!moment || moment.status === 'deleted') fail('not_found', 404);
       if (moment.author_id !== voterId) fail('forbidden', 403);
       const room = await one('rooms', ROOM_COLS, [['id', moment.room_id]]);
-      if (!room) fail('not_found', 404);
+      if (!room || room.visibility === 'deleted') fail('not_found', 404);
       assertAccess(room, ident, roomCode(request));
       if (moment.status === 'ready') return Response.json({ id: moment.id, status: 'ready' });
       await verifyImage(moment.object_path, MAX_FULL);

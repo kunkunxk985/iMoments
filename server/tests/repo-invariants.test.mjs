@@ -104,6 +104,15 @@ test('pages wxss use zero literal colors and custom-tab-bar declares its own lig
   }
   assert.deepEqual(literalViolations, [], `Literal color(s) found in page WXSS: ${literalViolations.join('; ')}`);
 
+  const pageJs = [...walk(join(MP_DIR, 'pages'), p => p.endsWith('.js')), join(MP_DIR, 'app.js'), join(MP_DIR, 'custom-tab-bar/index.js')];
+  const jsColorViolations = [];
+  for (const f of pageJs) {
+    const txt = readFileSync(f, 'utf8');
+    const hits = txt.match(/(?:#[0-9a-fA-F]{3,8}\b|rgba?\([^)]+\))/g);
+    if (hits) jsColorViolations.push(`${relative(ROOT_DIR, f)}: ${hits.join(', ')}`);
+  }
+  assert.deepEqual(jsColorViolations, [], `Literal color(s) found in page/app JS (use ICONS/theme helpers): ${jsColorViolations.join('; ')}`);
+
   const tabWxss = readFileSync(join(MP_DIR, 'custom-tab-bar/index.wxss'), 'utf8');
   const darkIdx = tabWxss.indexOf('@media (prefers-color-scheme: dark)');
   assert.ok(darkIdx > 0, 'custom-tab-bar/index.wxss must carry its own dark token block');
@@ -118,11 +127,28 @@ test('pages wxss use zero literal colors and custom-tab-bar declares its own lig
 test('miniprogram follows rpx sizing, !important button width, no photo aspectFit, and no emoji icons', () => {
   const wxmlFiles = walk(MP_DIR, p => p.endsWith('.wxml'));
   const buttonClasses = new Set();
+  const buttonTags = [];
+  const scrollXClasses = new Set();
   for (const f of wxmlFiles) {
     const txt = readFileSync(f, 'utf8');
-    for (const m of txt.matchAll(/<button\b[^>]*\bclass="([^"]+)"/g)) {
-      for (const cls of m[1].split(/\s+/)) {
-        if (cls && !cls.includes('{{')) buttonClasses.add(cls.trim());
+    for (const m of txt.matchAll(/<button\b([^>]*)>/g)) {
+      const attrs = m[1];
+      const clsMatch = attrs.match(/\bclass="([^"]+)"/);
+      const classes = clsMatch ? clsMatch[1].split(/\s+/).map(s => s.trim()).filter(c => c && !c.includes('{{')) : [];
+      for (const cls of classes) buttonClasses.add(cls);
+      buttonTags.push({
+        file: relative(ROOT_DIR, f),
+        isMini: /\bsize="mini"/.test(attrs),
+        isBlock: classes.includes('btn-block'),
+        classes,
+      });
+    }
+    for (const m of txt.matchAll(/<scroll-view\b([^>]*)>/g)) {
+      if (/\bscroll-x\b/.test(m[1])) {
+        const clsMatch = m[1].match(/\bclass="([^"]+)"/);
+        if (clsMatch) {
+          for (const cls of clsMatch[1].split(/\s+/).filter(Boolean)) scrollXClasses.add(cls);
+        }
       }
     }
   }
@@ -130,8 +156,11 @@ test('miniprogram follows rpx sizing, !important button width, no photo aspectFi
   const wxssFiles = walk(MP_DIR, p => p.endsWith('.wxss'));
   const badPx = [];
   const badBtnWidth = [];
+  const classesWithImportantWidth = new Set();
+  const scrollXRules = new Map();
   for (const f of wxssFiles) {
-    const lines = readFileSync(f, 'utf8').split('\n');
+    const txt = readFileSync(f, 'utf8');
+    const lines = txt.split('\n');
     let block = '';
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
@@ -142,14 +171,39 @@ test('miniprogram follows rpx sizing, !important button width, no photo aspectFi
       }
       if (line.includes('{')) block = line;
       const blockClasses = [...block.matchAll(/\.([a-zA-Z0-9_-]+)/g)].map(m => m[1]);
-      if (blockClasses.some(c => buttonClasses.has(c)) && /^\s*width\s*:/.test(line) && !line.includes('!important')) {
-        badBtnWidth.push(`${relative(ROOT_DIR, f)}:${i + 1}`);
+      if (blockClasses.some(c => buttonClasses.has(c)) && /^\s*width\s*:/.test(line)) {
+        if (line.includes('!important')) {
+          for (const c of blockClasses) classesWithImportantWidth.add(c);
+        } else {
+          badBtnWidth.push(`${relative(ROOT_DIR, f)}:${i + 1}`);
+        }
       }
       if (line.includes('}')) block = '';
+    }
+    for (const m of txt.matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
+      const sel = m[1];
+      const body = m[2];
+      for (const cls of scrollXClasses) {
+        if (new RegExp(`\\.${cls}(?![a-zA-Z0-9_-])`).test(sel)) {
+          scrollXRules.set(cls, (scrollXRules.get(cls) || '') + '\n' + body);
+        }
+      }
     }
   }
   assert.deepEqual(badPx, [], `Non-1px px units found (use rpx): ${badPx.join('; ')}`);
   assert.deepEqual(badBtnWidth, [], `<button> width without !important gets overridden by 184px default: ${badBtnWidth.join('; ')}`);
+  const unguardedButtons = buttonTags.filter(
+    b => !b.isMini && !b.isBlock && !b.classes.some(c => classesWithImportantWidth.has(c))
+  );
+  assert.deepEqual(unguardedButtons, [], `<button> without size="mini", .btn-block, or width !important gets WeChat 184px width: ${JSON.stringify(unguardedButtons)}`);
+
+  const appWxss = readFileSync(join(MP_DIR, 'app.wxss'), 'utf8');
+  assert.match(appWxss, /view,\s*text,\s*button,\s*input,\s*textarea,\s*image,\s*scroll-view\s*\{\s*box-sizing:\s*border-box;/, 'app.wxss must keep global border-box reset');
+  for (const cls of scrollXClasses) {
+    const css = scrollXRules.get(cls) || '';
+    assert.match(css, /box-sizing\s*:\s*border-box/, `Horizontal scroll-view .${cls} must declare box-sizing: border-box`);
+    assert.match(css, /white-space\s*:\s*nowrap/, `Horizontal scroll-view .${cls} must declare white-space: nowrap`);
+  }
 
   const badAspectFit = [];
   const emojiHits = [];
@@ -191,6 +245,25 @@ test('tabBar has 4 items matching custom-tab-bar, create is pushed-only, and det
   const roomJs = readFileSync(join(MP_DIR, 'pages/room/index.js'), 'utf8');
   assert.ok(roomJs.includes('toggleTabBar(false)') && roomJs.includes('toggleTabBar(true)'), 'room/index.js must hide/restore tabbar around detail sheet');
   assert.ok(roomJs.includes('visible: !this.data.detailMoment'), 'room onShow must resync tabbar visibility');
+
+  for (const f of walk(join(MP_DIR, 'pages'), p => p.endsWith('.js'))) {
+    const js = readFileSync(f, 'utf8');
+    if (js.includes('toggleTabBar(false)') || /visible\s*:\s*false/.test(js)) {
+      const onShowMatch = js.match(/onShow\s*\([^)]*\)\s*\{[\s\S]*?\n\s*\},/);
+      assert.ok(onShowMatch, `${relative(ROOT_DIR, f)} hides tabbar and must implement onShow`);
+      assert.match(onShowMatch[0], /visible\s*:\s*!/, `${relative(ROOT_DIR, f)} onShow must compute tabbar visible conditionally (not unconditional visible: true)`);
+    }
+  }
+
+  const appJs = readFileSync(join(MP_DIR, 'app.js'), 'utf8');
+  assert.match(appJs, /removeStorageSync\(\s*['"]im_active_slug['"]\s*\)/, 'app.js setActiveRoom must clear im_active_slug when slug is empty');
+});
+
+test('ablation-pruned agent prose stays removed (replaced by executable invariants)', () => {
+  assert.throws(() => readFileSync(join(ROOT_DIR, 'DESIGN.md'), 'utf8'), { code: 'ENOENT' });
+  assert.throws(() => readFileSync(join(ROOT_DIR, 'docs/reference/README.md'), 'utf8'), { code: 'ENOENT' });
+  assert.throws(() => readFileSync(join(ROOT_DIR, 'docs/reference/apple-DESIGN.md'), 'utf8'), { code: 'ENOENT' });
+  assert.throws(() => readFileSync(join(ROOT_DIR, 'docs/reference/stripe-DESIGN.md'), 'utf8'), { code: 'ENOENT' });
 });
 
 test('server env vars match .env.example, no truthy env coercion, and legacy web/Qoder tokens stay removed', () => {

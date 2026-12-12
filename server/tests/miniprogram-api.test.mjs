@@ -136,3 +136,43 @@ test('miniprogram api falls back safely on compressImage failure and maps PATCH-
   const resolved = await api.compressImageVariant('/tmp/raw.jpg', { quality: 80 });
   assert.equal(resolved, '/tmp/raw.jpg');
 });
+
+test('app.js setActiveRoom clears im_active_slug on empty slug and ICONS.modalDangerColor tracks theme', () => {
+  const storage = new Map([['im_active_slug', 'r-old'], ['im_saved_count', 3]]);
+  let capturedApp = null;
+  const wxMock = {
+    getStorageSync: k => storage.get(k),
+    setStorageSync: (k, v) => storage.set(k, v),
+    removeStorageSync: k => storage.delete(k),
+    getSystemInfoSync: () => ({ theme: 'dark' }),
+    request: ({ success }) => success?.({ statusCode: 200, data: { account: null } }),
+  };
+  const { api } = loadMiniprogramApi(wxMock);
+  assert.ok(api);
+
+  const cache = new Map();
+  const loadCjs = (filePath) => {
+    const abs = resolve(filePath);
+    if (cache.has(abs)) return cache.get(abs).exports;
+    const mod = { exports: {} };
+    cache.set(abs, mod);
+    const code = readFileSync(abs, 'utf8');
+    const localRequire = (spec) => loadCjs(resolve(dirname(abs), spec.endsWith('.js') ? spec : `${spec}.js`));
+    const fn = vm.runInNewContext(
+      `(function(exports, require, module, wx, App) { ${code}\n })`,
+      { console, setTimeout, clearTimeout, URLSearchParams, encodeURIComponent, Math, Date, Number, String, Boolean, Array, Object, Error, Promise },
+      { filename: abs }
+    );
+    fn(mod.exports, localRequire, mod, wxMock, def => { capturedApp = def; });
+    return mod.exports;
+  };
+  const icons = loadCjs(resolve(MP_UTILS_DIR, 'icons.js'));
+  assert.equal(icons.modalDangerColor(), '#f27c85');
+
+  loadCjs(resolve(MP_UTILS_DIR, '../app.js'));
+  capturedApp.setActiveRoom('r-new', 'rank');
+  assert.equal(storage.get('im_active_slug'), 'r-new');
+  capturedApp.setActiveRoom('', 'wall');
+  assert.equal(capturedApp.globalData.activeRoomSlug, '');
+  assert.equal(storage.has('im_active_slug'), false);
+});

@@ -44,6 +44,7 @@ App({
     this.globalData.activeRoomSlug = slug || '';
     this.globalData.activeRoomTab = tab;
     if (slug) wx.setStorageSync('im_active_slug', slug);
+    else wx.removeStorageSync('im_active_slug');
   },
 
   bumpSavedCount(delta = 1) {
