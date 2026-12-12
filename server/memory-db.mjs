@@ -3,9 +3,9 @@
 import { randomUUID } from 'node:crypto';
 
 const DEFAULTS = {
-  rooms: { code: null, share_code: null, tags: [], cover_seed_key: null, cover_thumb_path: null, revealed: false, ai_curator_note: '', moment_count: 0 },
+  rooms: { code: null, share_code: null, tags: [], cover_thumb_path: null, revealed: false, ai_curator_note: '', moment_count: 0 },
   moments: {
-    place: '', tag: '', story: '', seed_key: null, object_path: null, thumb_path: null,
+    place: '', tag: '', story: '', object_path: null, thumb_path: null,
     original_path: null, original_width: 0, original_height: 0, ai_score: 0, ai_caption: '',
     status: 'pending', width: 0, height: 0, likes: 0, votes: 0, comment_count: 0,
   },
@@ -16,7 +16,6 @@ const DEFAULTS = {
   gate_attempts: { fails: 0, window_start: () => new Date().toISOString() },
   accounts: { avatar_url: '', bio: '', unlocked_codes: [] },
   sessions: {},
-  moment_parts: { part_index: 0, total_parts: 1, byte_size: 0, total_size: 0, content_type: 'image/jpeg', sha256: '' },
 };
 
 const UNIQUE = {
@@ -28,7 +27,6 @@ const UNIQUE = {
   gate_attempts: [['room_id', 'voter_id']],
   accounts: [['handle']],
   sessions: [['token_hash']],
-  moment_parts: [['object_path'], ['moment_id', 'part_index']],
 };
 
 const matches = (row, keys, values) => keys.every(key => row[key] === values[key]);
@@ -36,7 +34,7 @@ const matches = (row, keys, values) => keys.every(key => row[key] === values[key
 export function createMemoryDb() {
   const tables = {
     rooms: [], moments: [], likes: [], votes: [], ballots: [],
-    comments: [], gate_attempts: [], accounts: [], sessions: [], moment_parts: [],
+    comments: [], gate_attempts: [], accounts: [], sessions: [],
   };
 
   const defaultsFor = table => Object.fromEntries(
@@ -63,9 +61,9 @@ export function createMemoryDb() {
         select(value) { columns = value; return query; },
         eq(key, value) { filters.push([key, value]); return query; },
         order(key, options = {}) { order.push([key, options.ascending !== false]); return query; },
-        limit(value) { count = value; return query; },
+        limit(value) { count = Math.max(1, Math.min(2000, Number(value) || 1000)); return query; },
         insert(value) { mode = 'insert'; values = value; return query; },
-        insertIfAbsent(value, options) { mode = 'insert'; values = value; conflict = options.onConflict.split(','); return query; },
+        insertIfAbsent(value, options) { mode = 'insert'; values = value; conflict = options.onConflict.split(',').map(s => s.trim()).filter(Boolean); return query; },
         update(value) { mode = 'update'; values = value; return query; },
         then(fulfilled, rejected) {
           return Promise.resolve().then(() => {
@@ -84,15 +82,28 @@ export function createMemoryDb() {
                 inserted.push(row);
               }
               result = inserted;
+            } else if (mode === 'update') {
+              if (!values || Object.keys(values).length === 0) {
+                return { data: [], error: null };
+              }
+              result = tables[table].filter(row => filters.every(([key, value]) => row[key] === value));
+              result.forEach(row => Object.assign(row, values));
             } else {
               result = tables[table].filter(row => filters.every(([key, value]) => row[key] === value));
-              if (mode === 'update') result.forEach(row => Object.assign(row, values));
             }
             for (const [key, asc] of [...order].reverse()) {
-              result = [...result].sort((a, b) => (a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0) * (asc ? 1 : -1));
+              result = [...result].sort((a, b) => {
+                const av = a[key];
+                const bv = b[key];
+                if (av === bv) return 0;
+                if (av === null || av === undefined) return asc ? 1 : -1;
+                if (bv === null || bv === undefined) return asc ? -1 : 1;
+                return (av < bv ? -1 : 1) * (asc ? 1 : -1);
+              });
             }
+            const cleanCols = columns && columns.trim() !== '*' ? columns.split(',').map(k => k.trim()).filter(Boolean) : null;
             result = result.slice(0, count).map(row =>
-              columns ? Object.fromEntries(columns.split(',').map(key => [key.trim(), row[key.trim()]])) : { ...row }
+              cleanCols ? Object.fromEntries(cleanCols.map(key => [key, row[key]])) : { ...row }
             );
             return { data: result, error: null };
           }).then(fulfilled, rejected);

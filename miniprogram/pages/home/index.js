@@ -145,7 +145,7 @@ Page({
       onlyFromCamera: false,
       success: async scanRes => {
         const text = String(scanRes.result || '').trim();
-        const codeMatch = text.match(/(?:code=|#\/r\/[a-z0-9-]+\?code=)?(SG-[A-Z0-9]{6}|\d{4})/i);
+        const codeMatch = text.match(/(?:[?&]code=|\b)(SG-[A-Z0-9]{6}|\d{4})(?:\b|$)/i);
         if (codeMatch) {
           this.setData({ joinCode: codeMatch[1].toUpperCase() });
           await this.handleJoinCode();

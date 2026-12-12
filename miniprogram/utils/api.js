@@ -209,24 +209,6 @@ module.exports = {
     });
   },
 
-  async login(handle, password) {
-    const res = await request('/api/auth/login', {
-      method: 'POST',
-      data: { handle, password, unlocked_codes: getUnlockedCodes() },
-    });
-    if (res.token) setAccountToken(res.token);
-    return res;
-  },
-
-  async register({ handle, password, display_name }) {
-    const res = await request('/api/auth/register', {
-      method: 'POST',
-      data: { handle, password, display_name, unlocked_codes: getUnlockedCodes() },
-    });
-    if (res.token) setAccountToken(res.token);
-    return res;
-  },
-
   async logout() {
     try { await request('/api/auth/logout', { method: 'POST', data: {} }); } catch { /* ignore */ }
     setAccountToken('');
@@ -360,14 +342,56 @@ module.exports = {
     });
   },
 
-  // Native WeChat photo upload pipeline (reserves signed URLs -> wx.uploadFile -> complete)
+  compressImageVariant(filePath, { quality = 80, compressedWidth } = {}) {
+    return new Promise((resolve) => {
+      if (typeof wx === 'undefined' || typeof wx.compressImage !== 'function') {
+        resolve(filePath);
+        return;
+      }
+      wx.compressImage({
+        src: filePath,
+        quality,
+        ...(compressedWidth ? { compressedWidth } : {}),
+        success: res => resolve(res?.tempFilePath || filePath),
+        fail: () => resolve(filePath),
+      });
+    });
+  },
+
+  measureFileSize(filePath, fallbackSize) {
+    return new Promise((resolve) => {
+      if (typeof wx === 'undefined' || typeof wx.getFileSystemManager !== 'function') {
+        resolve(fallbackSize);
+        return;
+      }
+      try {
+        const fs = wx.getFileSystemManager();
+        if (typeof fs?.getFileInfo === 'function') {
+          fs.getFileInfo({
+            filePath,
+            success: res => resolve(Number(res?.size) > 0 ? Number(res.size) : fallbackSize),
+            fail: () => resolve(fallbackSize),
+          });
+          return;
+        }
+      } catch { /* fallback */ }
+      resolve(fallbackSize);
+    });
+  },
+
+  // Native WeChat photo upload pipeline: compress display/thumb variants -> reserve signed URLs -> wx.uploadFile -> complete
   async uploadPhoto({ slug, filePath, size, width, height, tag, place = '', story = '', authorName = '' }) {
     const code = getRoomCode(slug);
     const headers = code ? { 'x-room-code': code } : {};
-    const safeSize = Math.min(Math.max(Number(size) || 200000, 1024), 8 * 1024 * 1024);
+    const origSize = Math.min(Math.max(Number(size) || 200000, 1024), 32 * 1024 * 1024);
     const safeW = Math.min(Math.max(Number(width) || 1200, 100), 12000);
     const safeH = Math.min(Math.max(Number(height) || 1600, 100), 12000);
-    const keepOriginal = safeSize <= 10 * 1024 * 1024;
+
+    const fullPath = await this.compressImageVariant(filePath, { quality: 80 });
+    const thumbPath = await this.compressImageVariant(filePath, { quality: 50, compressedWidth: 720 });
+    const fullSize = Math.min(Math.max(await this.measureFileSize(fullPath, origSize), 1024), 12 * 1024 * 1024);
+    const thumbSize = Math.min(Math.max(await this.measureFileSize(thumbPath, Math.min(fullSize, 1.5 * 1024 * 1024)), 512), 2 * 1024 * 1024);
+    const keepOriginal = origSize <= 32 * 1024 * 1024;
 
     const ticket = await request(`/api/rooms/${encodeURIComponent(slug)}/uploads`, {
       method: 'POST',
@@ -378,20 +402,20 @@ module.exports = {
         tag,
         story,
         content_type: 'image/jpeg',
-        size: safeSize,
-        thumb_size: Math.min(safeSize, 1.4 * 1024 * 1024),
+        size: fullSize,
+        thumb_size: thumbSize,
         width: safeW,
         height: safeH,
         keep_original: keepOriginal,
-        original_size: keepOriginal ? safeSize : 0,
+        original_size: keepOriginal ? origSize : 0,
         original_width: safeW,
         original_height: safeH,
         original_type: 'image/jpeg',
       },
     });
 
-    await uploadFileToSignedUrl(ticket.full.signedUrl, filePath);
-    await uploadFileToSignedUrl(ticket.thumb.signedUrl, filePath);
+    await uploadFileToSignedUrl(ticket.full.signedUrl, fullPath);
+    await uploadFileToSignedUrl(ticket.thumb.signedUrl, thumbPath);
     if (ticket.original?.signedUrl) {
       await uploadFileToSignedUrl(ticket.original.signedUrl, filePath);
     }

@@ -1,7 +1,7 @@
 // Standalone Disk Object Storage with HMAC-SHA256 Signed URLs.
 // Supports both standard PUT binary uploads AND POST multipart/form-data (for WeChat wx.uploadFile!).
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rmdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 
 const MAX_OBJECT_BYTES = 64 * 1024 * 1024;
@@ -66,6 +66,31 @@ export function createDiskStorage({ dataDir, signingSecret, publicOrigin = '' })
     async createSignedUrl(path, ttlSeconds = 3600) {
       return { signedUrl: buildUrl('download', path, ttlSeconds) };
     },
+    async deleteObject(path) {
+      if (!path) return false;
+      let filePath;
+      try { filePath = safeObjectPath(rootDir, path); } catch { return false; }
+      let removed = false;
+      for (const target of [filePath, `${filePath}.meta.json`]) {
+        try {
+          await unlink(target);
+          removed = true;
+        } catch (err) {
+          if (err?.code !== 'ENOENT') throw err;
+        }
+      }
+      const parent = dirname(filePath);
+      if (parent !== rootDir && parent.startsWith(rootDir + sep)) {
+        await rmdir(parent).catch(() => {});
+      }
+      return removed;
+    },
+    async deleteObjects(paths) {
+      const unique = [...new Set((paths || []).filter(Boolean))];
+      for (const p of unique) {
+        await storage.deleteObject(p).catch(() => {});
+      }
+    },
     async download(path) {
       const filePath = safeObjectPath(rootDir, path);
       try {
@@ -113,10 +138,11 @@ export function createDiskStorage({ dataDir, signingSecret, publicOrigin = '' })
         } catch { /* file does not exist yet */ }
 
         let bytes;
-        let contentType = verified.ct || request.headers.get('content-type') || 'application/octet-stream';
+        const reqContentType = request.headers.get('content-type') || '';
+        let contentType = verified.ct || reqContentType || 'application/octet-stream';
 
         // Support WeChat Mini Program `wx.uploadFile` (POST multipart/form-data) seamlessly
-        if (request.method === 'POST' && contentType.toLowerCase().includes('multipart/form-data')) {
+        if (request.method === 'POST' && reqContentType.toLowerCase().includes('multipart/form-data')) {
           const form = await request.formData();
           let fileEntry = form.get('file');
           if (!fileEntry || typeof fileEntry === 'string') {

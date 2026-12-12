@@ -1,7 +1,5 @@
--- iMoments · 拾光房间 — application schema (Function-owned backend).
--- Reviewed migration contract: only NULL / NOT NULL / PRIMARY KEY / UNIQUE are supported.
--- Generated values (ids, timestamps, counters, AI fields) are supplied by functions/routes.mjs;
--- referential integrity is enforced by the Function's business checks, not DB foreign keys.
+-- iMoments · 拾光相册 — PostgreSQL schema (WeChat Mini Program backend).
+-- Generated values (ids, timestamps, counters, AI fields) are supplied by server/core/routes.mjs.
 CREATE TABLE app.rooms (
   id uuid PRIMARY KEY,
   slug text NOT NULL UNIQUE,
@@ -13,7 +11,6 @@ CREATE TABLE app.rooms (
   mode text NOT NULL,
   theme text NOT NULL,
   tags jsonb NOT NULL,
-  cover_seed_key text,
   cover_thumb_path text,
   revealed boolean NOT NULL,
   ai_curator_note text NOT NULL,
@@ -34,7 +31,6 @@ CREATE TABLE app.moments (
   place text NOT NULL,
   tag text NOT NULL,
   story text NOT NULL,
-  seed_key text,
   object_path text UNIQUE,
   thumb_path text,
   original_path text,
@@ -111,8 +107,6 @@ CREATE TABLE app.accounts (
   display_name text NOT NULL,
   avatar_url text NOT NULL,
   bio text NOT NULL,
-  password_salt text NOT NULL,
-  password_hash text NOT NULL,
   unlocked_codes jsonb NOT NULL,
   created_at timestamptz NOT NULL
 );
@@ -125,18 +119,3 @@ CREATE TABLE app.sessions (
   created_at timestamptz NOT NULL
 );
 CREATE INDEX sessions_account_id_idx ON app.sessions (account_id);
-
-CREATE TABLE app.moment_parts (
-  id uuid PRIMARY KEY,
-  moment_id uuid NOT NULL,
-  part_index integer NOT NULL,
-  total_parts integer NOT NULL,
-  object_path text NOT NULL UNIQUE,
-  byte_size integer NOT NULL,
-  total_size integer NOT NULL,
-  content_type text NOT NULL,
-  sha256 text NOT NULL,
-  created_at timestamptz NOT NULL,
-  UNIQUE (moment_id, part_index)
-);
-CREATE INDEX moment_parts_moment_id_idx ON app.moment_parts (moment_id, part_index);

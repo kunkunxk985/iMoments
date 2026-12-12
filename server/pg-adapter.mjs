@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const ALLOWED_TABLES = new Set([
   'rooms', 'moments', 'likes', 'votes', 'ballots',
-  'comments', 'gate_attempts', 'accounts', 'sessions', 'moment_parts',
+  'comments', 'gate_attempts', 'accounts', 'sessions',
 ]);
 
 const JSONB_COLS = new Set(['tags', 'unlocked_codes']);
@@ -19,7 +19,7 @@ function safeIdent(name) {
 }
 
 function parseCols(cols) {
-  if (!cols || cols === '*') return '*';
+  if (!cols || cols.trim() === '*') return '*';
   return cols.split(',').map(c => safeIdent(c)).join(', ');
 }
 
@@ -28,6 +28,15 @@ function encodeValue(key, value) {
     return JSON.stringify(value);
   }
   return value;
+}
+
+function normalizeRow(row) {
+  if (!row || typeof row !== 'object') return row;
+  const out = {};
+  for (const [k, v] of Object.entries(row)) {
+    out[k] = v instanceof Date ? v.toISOString() : v;
+  }
+  return out;
 }
 
 export async function createPgDb(connectionString) {
@@ -42,6 +51,24 @@ export async function createPgDb(connectionString) {
     .replace(/CREATE TABLE\s+/gi, 'CREATE TABLE IF NOT EXISTS ')
     .replace(/CREATE INDEX\s+/gi, 'CREATE INDEX IF NOT EXISTS ');
   await pool.query(idempotentSql);
+
+  await pool.query(`
+    DO $$
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'app' AND table_name = 'accounts' AND column_name = 'password_salt'
+      ) THEN
+        ALTER TABLE app.accounts ALTER COLUMN password_salt DROP NOT NULL;
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'app' AND table_name = 'accounts' AND column_name = 'password_hash'
+      ) THEN
+        ALTER TABLE app.accounts ALTER COLUMN password_hash DROP NOT NULL;
+      END IF;
+    END $$;
+  `);
 
   return {
     from(table) {
@@ -89,7 +116,7 @@ export async function createPgDb(connectionString) {
               const returningSql = ` RETURNING ${parseCols(selectCols)}`;
               const sql = `INSERT INTO ${tableRef} (${colSql}) VALUES ${valueGroups.join(', ')}${conflictSql}${returningSql}`;
               const res = await pool.query(sql, params);
-              return { data: res.rows, error: null };
+              return { data: res.rows.map(normalizeRow), error: null };
             }
 
             const params = [];
@@ -109,7 +136,7 @@ export async function createPgDb(connectionString) {
               }).join(', ');
               const sql = `UPDATE ${tableRef} SET ${setSql}${whereSql} RETURNING ${parseCols(selectCols)}`;
               const res = await pool.query(sql, params);
-              return { data: res.rows, error: null };
+              return { data: res.rows.map(normalizeRow), error: null };
             }
 
             const orderSql = order.length
@@ -118,7 +145,7 @@ export async function createPgDb(connectionString) {
             params.push(limitCount);
             const sql = `SELECT ${parseCols(selectCols)} FROM ${tableRef}${whereSql}${orderSql} LIMIT $${params.length}`;
             const res = await pool.query(sql, params);
-            return { data: res.rows, error: null };
+            return { data: res.rows.map(normalizeRow), error: null };
           } catch (err) {
             if (err?.code === '23505') {
               return { data: null, error: { code: 'duplicate_key', status: 409 } };

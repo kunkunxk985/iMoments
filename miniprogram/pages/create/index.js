@@ -92,7 +92,6 @@ Page({
         tagline: cleanTagline,
         visibility,
         mode,
-        theme: 'amber',
         tags,
         creator_name: account.display_name,
       });

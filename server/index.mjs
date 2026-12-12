@@ -1,4 +1,4 @@
-// iMoments · 拾光相册 — Standalone Node.js Backend Server (Zero Qoder Dependency)
+// iMoments · 拾光相册 — Standalone Node.js Backend Server (WeChat Mini Program).
 // Supports PostgreSQL (when DATABASE_URL is set) or zero-config in-memory DB for instant local DevTools testing.
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
@@ -24,8 +24,23 @@ const PORT = Number(process.env.PORT || 8000);
 const HOST = process.env.HOST || '127.0.0.1';
 const PUBLIC_ORIGIN = process.env.PUBLIC_ORIGIN || '';
 const DATA_DIR = resolve(ROOT_DIR, process.env.DATA_DIR || 'data/uploads');
+const IS_PROD = process.env.NODE_ENV === 'production';
+const ALLOW_DEV_AUTH = process.env.ALLOW_DEV_AUTH === '1';
+
+if (IS_PROD) {
+  if (!process.env.STORAGE_SIGNING_SECRET || process.env.STORAGE_SIGNING_SECRET.length < 16) {
+    console.error('[server] FATAL: STORAGE_SIGNING_SECRET (>=16 chars) is required in production.');
+    process.exit(1);
+  }
+  if (!ALLOW_DEV_AUTH && (!process.env.WECHAT_APPID || !process.env.WECHAT_SECRET)) {
+    console.error('[server] FATAL: WECHAT_APPID and WECHAT_SECRET are required in production (or set ALLOW_DEV_AUTH=1 for staging).');
+    process.exit(1);
+  }
+}
+
 const SIGNING_SECRET = process.env.STORAGE_SIGNING_SECRET || randomBytes(24).toString('hex');
 const MAX_BODY_BYTES = 64 * 1024 * 1024;
+const CORS_ORIGIN = process.env.CORS_ORIGIN || '';
 
 const db = process.env.DATABASE_URL
   ? await createPgDb(process.env.DATABASE_URL)
@@ -40,20 +55,21 @@ const storage = createDiskStorage({
 const handle = application({
   db,
   storage,
-  getUser: () => null,
   BackendError,
 });
 
-const CORS_HEADERS = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-  'access-control-allow-headers': 'content-type, x-account-token, x-visitor-key, x-room-code, idempotency-key',
-};
+const corsHeaders = () => (CORS_ORIGIN
+  ? {
+      'access-control-allow-origin': CORS_ORIGIN,
+      'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+      'access-control-allow-headers': 'content-type, x-account-token, x-visitor-key, x-room-code, idempotency-key',
+    }
+  : {});
 
 const server = createServer(async (incoming, outgoing) => {
   try {
     if (incoming.method === 'OPTIONS') {
-      outgoing.writeHead(204, CORS_HEADERS);
+      outgoing.writeHead(204, corsHeaders());
       outgoing.end();
       return;
     }
@@ -90,7 +106,7 @@ const server = createServer(async (incoming, outgoing) => {
       response = await handle({ request });
     }
 
-    const outHeaders = { ...CORS_HEADERS, ...Object.fromEntries(response.headers) };
+    const outHeaders = { ...corsHeaders(), ...Object.fromEntries(response.headers) };
     if (!outHeaders['cache-control']) outHeaders['cache-control'] = 'no-store';
     outgoing.writeHead(response.status, outHeaders);
     outgoing.end(Buffer.from(await response.arrayBuffer()));
@@ -98,7 +114,7 @@ const server = createServer(async (incoming, outgoing) => {
     const status = error instanceof BackendError ? error.status : 500;
     const code = error instanceof BackendError ? error.code : 'internal_error';
     if (status >= 500) console.error('[server]', error);
-    outgoing.writeHead(status, { ...CORS_HEADERS, 'content-type': 'application/json', 'cache-control': 'no-store' });
+    outgoing.writeHead(status, { ...corsHeaders(), 'content-type': 'application/json', 'cache-control': 'no-store' });
     outgoing.end(JSON.stringify({ error: code }));
   }
 });
