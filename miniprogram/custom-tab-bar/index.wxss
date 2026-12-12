@@ -81,27 +81,6 @@
   font-weight: 600;
 }
 
-.center-pill {
-  width: 74rpx;
-  height: 74rpx;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--brand-soft) 0%, var(--brand) 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-top: -18rpx;
-  box-shadow: 0 10rpx 22rpx -8rpx var(--gold-shadow);
-  border: 4rpx solid var(--bg-sheet);
-}
-
-.center-plus {
-  font-size: 46rpx;
-  line-height: 1;
-  color: var(--on-gold);
-  font-weight: 400;
-  margin-top: -4rpx;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .tab-item {
     transition: none !important;

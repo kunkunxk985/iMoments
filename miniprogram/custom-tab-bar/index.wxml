@@ -2,16 +2,12 @@
   <view
     wx:for="{{list}}"
     wx:key="pagePath"
-    class="tab-item {{selected === index ? 'active' : ''}} {{item.isCenter ? 'center' : ''}}"
+    class="tab-item {{selected === index ? 'active' : ''}}"
     data-index="{{index}}"
     data-path="{{item.pagePath}}"
     bindtap="switchTab"
   >
-    <view wx:if="{{item.isCenter}}" class="center-pill">
-      <text class="center-plus">+</text>
-    </view>
     <image
-      wx:else
       class="tab-svg"
       src="{{selected === index ? item.activeIcon : item.icon}}"
       mode="aspectFit"
