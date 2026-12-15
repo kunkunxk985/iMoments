@@ -11,7 +11,10 @@
       <image class="botanical-svg" src="{{icons.botanical}}" mode="aspectFit" />
       <view class="hero-main">
         <text class="hero-title">{{room.title}}</text>
-        <text class="hero-date tabular">{{roomDate}} · {{stats.moments}} 张照片</text>
+        <view class="hero-meta">
+          <text class="hero-date tabular">{{roomDate}} · {{stats.moments}} 张照片</text>
+          <text wx:if="{{room.is_creator}}" class="delete-room" bindtap="handleDeleteRoom">{{deleting ? '删除中…' : '删除活动'}}</text>
+        </view>
         <view wx:if="{{room.code || room.mode !== 'gentle'}}" class="hero-pills">
           <view wx:if="{{room.code}}" class="hero-code" bindtap="copyRoomCode">
             <image class="hero-pill-svg" src="{{icons.copy}}" mode="aspectFit" />
@@ -56,7 +59,7 @@
         </view>
       </scroll-view>
 
-      <view wx:if="{{!filteredMoments.length}}" class="tactile-card empty-box">
+      <view wx:if="{{!leftCol.length && !rightCol.length}}" class="tactile-card empty-box">
         <text class="empty-title">{{activeTag === 'all' ? '还没有照片' : '这个分栏暂无照片'}}</text>
         <text class="empty-desc">点击右下角「上传」，发第一张高光瞬间吧</text>
       </view>
@@ -156,7 +159,7 @@
         <button class="gold-btn empty-cta" size="mini" bindtap="handleReveal">立即揭晓开奖</button>
       </view>
 
-      <block wx:elif="{{rankedMoments.length}}">
+      <block wx:elif="{{top1}}">
         <!-- 第 1 名金冠大图 -->
         <view
           wx:if="{{top1}}"
@@ -233,6 +236,25 @@
     </view>
   </block>
 
+  <view wx:if="{{uploadCount}}" class="sheet-mask open" bindtap="cancelUpload" catchtouchmove="noop">
+    <view class="detail-sheet" catchtap="noop">
+      <view class="upload-form">
+        <view class="sheet-bar">
+          <text class="sheet-author">为这 {{uploadCount}} 张照片留点回忆</text>
+          <view class="sheet-close" bindtap="cancelUpload">
+            <image class="sheet-close-svg" src="{{icons.close}}" mode="aspectFit" />
+          </view>
+        </view>
+        <input class="upload-field" placeholder="地点（选填）" maxlength="40" value="{{placeDraft}}" bindinput="onPlaceInput" />
+        <textarea class="upload-field upload-story" placeholder="写下照片背后的故事（选填）" maxlength="140" value="{{storyDraft}}" bindinput="onStoryInput" />
+        <view class="upload-actions">
+          <view class="sheet-chip-btn" bindtap="skipUpload">跳过，直接上传</view>
+          <button class="gold-btn cmt-send" size="mini" bindtap="confirmUpload">确认上传</button>
+        </view>
+      </view>
+    </view>
+  </view>
+
   <!-- 照片详情与短评盖楼底部弹窗 -->
   <view wx:if="{{detailMoment}}" class="sheet-mask {{sheetVisible ? 'open' : ''}}" bindtap="closeDetail" catchtouchmove="noop">
     <view
@@ -278,6 +300,7 @@
           />
         </view>
 
+        <view wx:if="{{detailMoment.place}}" class="sheet-place">地点 · {{detailMoment.place}}</view>
         <view wx:if="{{detailMoment.story}}" class="sheet-story">{{detailMoment.story}}</view>
         <view wx:if="{{detailMoment.ai_caption}}" class="sheet-ai">
           <image class="sparkle-svg" src="{{icons.sparkle}}" mode="aspectFit" />

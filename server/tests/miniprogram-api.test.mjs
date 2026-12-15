@@ -137,6 +137,76 @@ test('miniprogram api falls back safely on compressImage failure and maps PATCH-
   assert.equal(resolved, '/tmp/raw.jpg');
 });
 
+test('deleteRoom keeps codes on denial and forgets only the deleted album on success', async () => {
+  const { wxMock } = createWxMock();
+  const { api } = loadMiniprogramApi(wxMock);
+  api.saveRoomCode('keep', '1234');
+  api.saveRoomCode('mine', '5678');
+  let statusCode = 403;
+  wxMock.request = ({ url, method, header, success }) => {
+    assert.ok(url.endsWith('/api/rooms/mine/delete'));
+    assert.equal(method, 'POST');
+    assert.equal(header['x-room-code'], '5678');
+    success({ statusCode, data: statusCode === 200 ? { deleted: true } : { error: 'forbidden' } });
+  };
+  await assert.rejects(api.deleteRoom('mine'), { status: 403 });
+  assert.equal(api.getRoomCode('mine'), '5678');
+  statusCode = 200;
+  await api.deleteRoom('mine');
+  assert.equal(api.getRoomCode('mine'), '');
+  assert.deepEqual([...api.getUnlockedCodes()], ['1234']);
+  assert.equal(api.getRoomCode('keep'), '1234');
+});
+
+test('uploadPhoto rejects oversize originals and unsupported formats before requesting a ticket', async () => {
+  const { wxMock, calls } = createWxMock();
+  const { api } = loadMiniprogramApi(wxMock);
+  const file = { slug: 'mine', filePath: 'a.jpg', tag: '人像', size: 32 * 1024 * 1024 + 1 };
+  await assert.rejects(api.uploadPhoto(file), { code: 'file_too_large' });
+  await assert.rejects(api.uploadPhoto({ ...file, size: 1000, imageType: 'heic' }), { code: 'unsupported_image' });
+  assert.equal(calls.requests.length, 0);
+});
+
+test('PNG originals preserve type, byte count, place and story independently of compressed JPEGs', async () => {
+  const { wxMock, calls } = createWxMock();
+  const { api } = loadMiniprogramApi(wxMock);
+  await api.uploadPhoto({ slug: 'mine', filePath: 'temp', size: 5000000, imageType: 'PNG', place: '海边', story: '落日' });
+  const { data } = calls.requests[0];
+  assert.equal(data.original_type, 'image/png');
+  assert.equal(data.original_size, 5000000);
+  assert.equal(data.content_type, 'image/jpeg');
+  assert.equal(data.place, '海边');
+  assert.equal(data.story, '落日');
+  assert.equal(calls.uploads.at(-1).filePath, 'temp');
+});
+
+test('home reconciles missing selections, keeps valid deep links and ignores stale lists', async () => {
+  let page;
+  const app = { globalData: { activeRoomSlug: 'old' }, setActiveRoom(slug) { this.globalData.activeRoomSlug = slug; } };
+  const api = { rooms: async () => ({ rooms: [{ slug: 'next' }] }),
+    roomDetail: async () => { throw Object.assign(new Error(), { status: 404 }); }, forgetRoom() {} };
+  vm.runInNewContext(readFileSync(resolve(MP_UTILS_DIR, '../pages/home/index.js'), 'utf8'), {
+    Page: def => { page = def; }, require: () => api, getApp: () => app, wx: { showToast() {} },
+  });
+  page.setData = patch => Object.assign(page.data, patch);
+  await page.loadRooms();
+  assert.equal(app.globalData.activeRoomSlug, 'next');
+  app.setActiveRoom('shared');
+  api.roomDetail = async slug => ({ room: { slug } });
+  await page.loadRooms();
+  assert.equal(page.data.currentRoom.slug, 'shared');
+  const slow = Promise.withResolvers();
+  api.rooms = () => slow.promise;
+  const old = page.loadRooms();
+  api.rooms = async () => ({});
+  api.roomDetail = async () => { throw Object.assign(new Error(), { status: 404 }); };
+  await page.loadRooms();
+  slow.resolve({ rooms: [{ slug: 'wrong' }] });
+  await old;
+  assert.equal(page.data.currentRoom, null);
+  assert.equal(app.globalData.activeRoomSlug, '');
+});
+
 test('app.js setActiveRoom clears im_active_slug on empty slug and ICONS.modalDangerColor tracks theme', () => {
   const storage = new Map([['im_active_slug', 'r-old'], ['im_saved_count', 3]]);
   let capturedApp = null;

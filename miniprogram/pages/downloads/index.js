@@ -1,14 +1,28 @@
 const api = require('../../utils/api');
 const ICONS = require('../../utils/icons');
 
+const emptyAlbum = {
+  room: null, moments: [], stats: { moments: 0, participants: 0 },
+  selectedCount: 0, allSelected: false,
+};
+
+function selection(moments) {
+  const selectedCount = moments.filter(m => m.selected).length;
+  return { moments, selectedCount, allSelected: selectedCount > 0 && selectedCount === moments.length };
+}
+
+function albumTabs(rooms, activeSlug) {
+  const index = rooms.findIndex(r => r.slug === activeSlug);
+  return { rooms, activeSlug, scrollTarget: index < 0 ? '' : `album-${index}` };
+}
+
 Page({
   data: {
     icons: ICONS,
-    room: null,
-    moments: [],
-    stats: { moments: 0, participants: 0 },
-    selectedCount: 0,
-    allSelected: false,
+    ...emptyAlbum,
+    ...albumTabs([], ''),
+    loading: true,
+    loadError: false,
     saving: false,
   },
 
@@ -16,74 +30,131 @@ Page({
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().setData({ selected: 2 });
     }
-    this.loadData();
+    return this.loadData();
+  },
+
+  onHide() {
+    this.requestToken = null;
+  },
+
+  onUnload() {
+    this.requestToken = null;
   },
 
   onPullDownRefresh() {
-    this.loadData().finally(() => wx.stopPullDownRefresh());
+    return this.loadData().finally(() => wx.stopPullDownRefresh());
   },
 
-  async loadData() {
-    const app = getApp();
-    let slug = app.globalData.activeRoomSlug;
-    try {
-      if (!slug) {
-        const list = await api.rooms();
-        const first = (list.unlocked || [])[0] || (list.rooms || [])[0];
-        if (!first) {
-          this.setData({ room: null, moments: [], stats: { moments: 0, participants: 0 }, selectedCount: 0 });
-          return;
-        }
-        slug = first.slug;
-        app.setActiveRoom(slug, 'wall');
-      }
-      const res = await api.roomDetail(slug);
-      const moments = (res.moments || []).map(m => ({ ...m, selected: true }));
-      this.setData({
-        room: res.room,
-        moments,
-        stats: res.stats || { moments: moments.length, participants: 0 },
-        selectedCount: moments.length,
-        allSelected: moments.length > 0,
-      });
-    } catch {
-      wx.showToast({ title: '加载相册失败', icon: 'none' });
+  switchRoom(e) {
+    const { slug } = e.currentTarget.dataset;
+    if (!this.data.saving && this.data.rooms.some(r => r.slug === slug)) {
+      return this.loadData(slug);
     }
   },
 
+  retryLoad() {
+    return this.loadData(this.data.activeSlug);
+  },
+
+  async loadData(requestedSlug) {
+    if (this.data.saving) return;
+    const app = getApp();
+    let initial = app.globalData.activeRoomSlug;
+    const token = this.requestToken = {};
+    const current = () => this.requestToken === token && app.globalData.activeRoomSlug === initial;
+    let slug = requestedSlug || initial;
+    let rooms = this.data.rooms;
+    this.setData({ loading: true, loadError: false, ...albumTabs(rooms, slug) });
+    if (!requestedSlug) {
+      try {
+        const list = await api.rooms();
+        if (!current()) return;
+        const unique = new Map();
+        for (const r of [...(list.unlocked || []), ...(list.rooms || []), ...(this.shared || [])]) {
+          if (r?.slug && !unique.has(r.slug)) unique.set(r.slug, r);
+        }
+        rooms = Array.from(unique.values());
+      } catch {
+        if (!current()) return;
+        if (!slug && !rooms.length) {
+          this.setData({ ...emptyAlbum, loading: false, loadError: true });
+          return;
+        }
+      }
+    }
+
+    // A share can be readable even if it is absent from both lists.
+    slug = slug || rooms[0]?.slug;
+    while (slug) {
+      this.setData(albumTabs(rooms, slug));
+      let res;
+      try {
+        res = await api.roomDetail(slug);
+      } catch (err) {
+        if (!current()) return;
+        if (err?.status !== 404 && err?.status !== 403) {
+          this.setData({ ...emptyAlbum, loading: false, loadError: true });
+          wx.showToast({ title: '加载相册失败', icon: 'none' });
+          return;
+        }
+        api.forgetRoom(slug);
+        if (slug === initial) {
+          initial = '';
+          app.setActiveRoom('', 'wall');
+        }
+        rooms = rooms.filter(r => r.slug !== slug);
+        this.shared = (this.shared || []).filter(r => r.slug !== slug);
+        slug = rooms[0]?.slug;
+        continue;
+      }
+      if (!current()) return;
+      if (!rooms.some(r => r.slug === slug)) {
+        this.shared = [...(this.shared || []), res.room];
+        rooms = [...rooms, res.room];
+      }
+      const previous = this.data;
+      const keep = previous.room?.slug === slug && previous.moments.length && !previous.allSelected;
+      const ids = new Set(previous.moments.filter(m => m.selected).map(m => String(m.id)));
+      const moments = (res.moments || []).map(m => ({ ...m, selected: !keep || ids.has(String(m.id)) }));
+      if (slug !== initial) app.setActiveRoom(slug, 'wall');
+      this.setData({
+        ...albumTabs(rooms, slug), ...selection(moments),
+        room: res.room, loading: false,
+        stats: res.stats || { moments: moments.length, participants: 0 },
+      });
+      return;
+    }
+    if (initial) app.setActiveRoom('', 'wall');
+    this.setData({ ...emptyAlbum, ...albumTabs([], ''), loading: false });
+  },
+
   toggleSelect(e) {
+    if (this.data.saving || this.data.loading) return;
     const id = e.currentTarget.dataset.id;
-    const moments = this.data.moments.map(m => (m.id === id ? { ...m, selected: !m.selected } : m));
-    const selectedCount = moments.filter(m => m.selected).length;
-    this.setData({
-      moments,
-      selectedCount,
-      allSelected: moments.length > 0 && selectedCount === moments.length,
-    });
+    this.setData(selection(this.data.moments.map(m =>
+      String(m.id) === String(id) ? { ...m, selected: !m.selected } : m)));
   },
 
   toggleSelectAll() {
+    if (this.data.saving || this.data.loading) return;
     const next = !this.data.allSelected;
-    const moments = this.data.moments.map(m => ({ ...m, selected: next }));
-    this.setData({
-      moments,
-      selectedCount: next ? moments.length : 0,
-      allSelected: next,
-    });
+    this.setData(selection(this.data.moments.map(m => ({ ...m, selected: next }))));
   },
 
   handleDelete(e) {
     const id = e.currentTarget.dataset.id;
     const { room } = this.data;
-    if (!room) return;
+    if (!room || this.data.loading || this.data.saving) return;
+    const token = this.requestToken;
     wx.showModal({
       title: '删除这张照片？',
       content: '删除后将从本场活动相册中移除。',
       confirmColor: ICONS.modalDangerColor(),
       success: async res => {
-        if (!res.confirm) return;
+        if (!res.confirm || token !== this.requestToken || this.data.saving) return;
         try {
           await api.deleteMoment(room.slug, id);
+          if (token !== this.requestToken) return;
           wx.showToast({ title: '已删除', icon: 'success' });
           this.loadData();
         } catch {
@@ -94,48 +165,55 @@ Page({
   },
 
   async handleBatchSave() {
-    const targets = this.data.moments.filter(m => m.selected);
-    if (!targets.length || this.data.saving) return;
+    const { moments, saving, loading } = this.data;
+    const targets = moments.filter(m => m.selected);
+    if (!targets.length || saving || loading) return;
 
     this.setData({ saving: true });
-    wx.showLoading({ title: `正在保存 0/${targets.length}`, mask: true });
-    let saved = 0;
-
-    for (let i = 0; i < targets.length; i++) {
-      wx.showLoading({ title: `正在保存 ${i + 1}/${targets.length}`, mask: true });
-      const url = targets[i].original_url || targets[i].image_url;
-      if (!url) continue;
-      try {
-        const dl = await new Promise((resolve, reject) => {
-          wx.downloadFile({ url, success: resolve, fail: reject });
-        });
-        if (dl.statusCode === 200 && dl.tempFilePath) {
-          await new Promise((resolve, reject) => {
-            wx.saveImageToPhotosAlbum({
-              filePath: dl.tempFilePath,
-              success: resolve,
-              fail: reject,
-            });
-          });
-          saved++;
-        }
-      } catch (err) {
-        if (String(err?.errMsg || '').includes('auth deny')) {
-          wx.hideLoading();
-          this.setData({ saving: false });
-          wx.showModal({
-            title: '需要相册写入权限',
-            content: '请在设置中允许「保存到相册」后再试。',
-            success: r => { if (r.confirm) wx.openSetting(); },
-          });
-          return;
+    const saved = new Set();
+    let blocked = '';
+    try {
+      for (const [index, photo] of targets.entries()) {
+        wx.showLoading({ title: `正在保存 ${index + 1}/${targets.length}`, mask: true });
+        const url = photo.original_url || photo.image_url;
+        if (!url) continue;
+        try {
+          const dl = await new Promise((success, fail) => wx.downloadFile({ url, success, fail }));
+          if (dl.statusCode !== 200 || !dl.tempFilePath) continue;
+          await new Promise((success, fail) => wx.saveImageToPhotosAlbum({
+            filePath: dl.tempFilePath, success, fail,
+          }));
+          saved.add(photo.id);
+        } catch (err) {
+          const message = String(err?.errMsg || err?.message || err);
+          if (/privacy|隐私/i.test(message)) blocked = 'privacy';
+          else if (/auth.*(?:den|fail)|permission|not authorized|权限/i.test(message)) blocked = 'album';
+          if (blocked) break;
         }
       }
+    } finally {
+      wx.hideLoading();
+      const remaining = moments.map(m => saved.has(m.id) ? { ...m, selected: false } : m);
+      this.setData({ saving: false, ...selection(remaining) });
+      if (saved.size) getApp().bumpSavedCount(saved.size);
     }
 
-    wx.hideLoading();
-    this.setData({ saving: false });
-    if (saved > 0) getApp().bumpSavedCount(saved);
-    wx.showToast({ title: `已保存 ${saved} 张原图到相册`, icon: 'success' });
+    const failed = targets.length - saved.size;
+    if (blocked) {
+      const privacy = blocked === 'privacy';
+      wx.showModal({
+        title: privacy ? '需要隐私授权' : '需要相册写入权限',
+        content: `已保存 ${saved.size} 张，剩余 ${failed} 张仍已勾选。` + (privacy
+          ? '请阅读并同意小程序隐私保护指引后重试。'
+          : '请在设置中允许「保存到相册」后重试。'),
+        showCancel: !privacy,
+        confirmText: privacy ? '知道了' : '去设置',
+        success: r => { if (!privacy && r.confirm) wx.openSetting(); },
+      });
+    } else if (failed) {
+      wx.showToast({ title: `${failed} 张保存失败，可重试`, icon: 'none' });
+    } else {
+      wx.showToast({ title: `已保存 ${saved.size} 张原图到相册`, icon: 'success' });
+    }
   },
 });

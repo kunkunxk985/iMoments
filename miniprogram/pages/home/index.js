@@ -35,10 +35,19 @@ Page({
     this.loadRooms().finally(() => wx.stopPullDownRefresh());
   },
 
+  onHide() {
+    this._load = null;
+  },
+
   async loadRooms() {
+    const app = getApp();
+    const activeSlug = app.globalData.activeRoomSlug;
+    const request = this._load = {};
+    const current = () => this._load === request && activeSlug === app.globalData.activeRoomSlug;
     this.setData({ loading: true });
     try {
       const res = await api.rooms();
+      if (!current()) return;
       const merged = [...(res.unlocked || []), ...(res.rooms || [])];
       const seen = new Set();
       const rooms = [];
@@ -47,10 +56,21 @@ Page({
         seen.add(r.slug);
         rooms.push({ ...r, modeLabel: MODE_LABELS[r.mode] || r.mode });
       }
-      const app = getApp();
-      const activeSlug = app.globalData.activeRoomSlug;
+      // The list is bounded. A shared album outside it can still be available.
+      if (activeSlug && !seen.has(activeSlug)) {
+        try {
+          const { room } = await api.roomDetail(activeSlug);
+          if (!current()) return;
+          rooms.unshift({ ...room, modeLabel: MODE_LABELS[room.mode] || room.mode });
+        } catch (err) {
+          if (!current()) return;
+          if (err.status !== 404 && err.status !== 403) throw err;
+          api.forgetRoom(activeSlug);
+        }
+      }
       const currentRoom = rooms.find(r => r.slug === activeSlug) || rooms[0] || null;
-      if (currentRoom && !activeSlug) app.setActiveRoom(currentRoom.slug, 'wall');
+      const nextSlug = currentRoom?.slug || '';
+      if (nextSlug !== activeSlug) app.setActiveRoom(nextSlug, 'wall');
       if (res.me?.account) {
         app.globalData.account = res.me.account;
       }
@@ -60,9 +80,9 @@ Page({
         account: app.globalData.account,
       });
     } catch {
-      wx.showToast({ title: '请先启动本地后端 npm run dev', icon: 'none' });
+      if (current()) wx.showToast({ title: '加载失败，请下拉重试', icon: 'none' });
     } finally {
-      this.setData({ loading: false });
+      if (this._load === request) this.setData({ loading: false });
     }
   },
 

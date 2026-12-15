@@ -11,6 +11,7 @@ const COMMENT_COLS = 'id,moment_id,author_id,author_name,body,floor,created_at';
 const ACCOUNT_COLS = 'id,handle,display_name,avatar_url,bio,unlocked_codes,created_at';
 const MODES = ['gentle', 'ballot', 'blind'];
 const BALLOTS = 5;
+const MAX_ROOM_MOMENTS = 200;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_FULL = 12 * 1024 * 1024;
 const MAX_THUMB = 2 * 1024 * 1024;
@@ -27,7 +28,9 @@ export function application({ db, storage, BackendError }) {
   const isCode = v => typeof v === 'string' && /^[0-9]{4}$/.test(v);
   const isShare = v => typeof v === 'string' && /^SG-[A-Z0-9]{6}$/.test(v);
   const clean = (v, max, required = false) => typeof v === 'string'
-    && (!required || v.trim().length > 0) && v.trim().length <= max && !/[\u0000-\u001f]/.test(v);
+    && (!required || v.trim().length > 0) && v.trim().length <= max && !/[\u0000-\u001f\u007f]/.test(v);
+  const cleanMultiline = (v, max) => typeof v === 'string'
+    && v.trim().length <= max && !/[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f]/.test(v);
   const one = async (table, cols, filters) => {
     let query = db.from(table).select(cols);
     for (const [key, value] of filters) query = query.eq(key, value);
@@ -154,6 +157,7 @@ export function application({ db, storage, BackendError }) {
       if (!found?.length) fail('not_found', 404);
       const current = Number(found[0][column]) || 0;
       const next = Math.max(0, current + delta);
+      if (column === 'moment_count' && delta > 0 && current >= MAX_ROOM_MOMENTS) fail('room_full', 409);
       const updated = rows(await db.from(table).update({ [column]: next }).eq('id', id).eq(column, current).select(`id,${column}`));
       if (updated?.length) return Number(updated[0][column]);
     }
@@ -207,7 +211,7 @@ export function application({ db, storage, BackendError }) {
   async function myState(room, ident) {
     if (!ident?.authenticated || !ident.id) return { liked: [], voted: [], used: 0, remaining: BALLOTS };
     // Sequential reads: the injected database client is not safe for concurrent requests.
-    const likes = rows(await db.from('likes').select('moment_id').eq('room_id', room.id).eq('voter_id', ident.id).eq('active', true).limit(200));
+    const likes = rows(await db.from('likes').select('moment_id').eq('room_id', room.id).eq('voter_id', ident.id).eq('active', true).limit(MAX_ROOM_MOMENTS));
     const votes = rows(await db.from('votes').select('moment_id').eq('room_id', room.id).eq('voter_id', ident.id).eq('active', true).limit(20));
     const ballot = await ballotRow(room.id, ident.id);
     const used = Number(ballot?.used) || 0;
@@ -267,7 +271,7 @@ export function application({ db, storage, BackendError }) {
   }
 
   async function roomView(room, ident) {
-    const moments = rows(await db.from('moments').select(MOMENT_COLS).eq('room_id', room.id).eq('status', 'ready').order('created_at', { ascending: false }).limit(120)) || [];
+    const moments = rows(await db.from('moments').select(MOMENT_COLS).eq('room_id', room.id).eq('status', 'ready').order('created_at', { ascending: false }).limit(MAX_ROOM_MOMENTS)) || [];
     const images = await signImages(moments);
     const state = await myState(room, ident);
     state.voterId = ident.id;
@@ -597,7 +601,7 @@ export function application({ db, storage, BackendError }) {
       requireAccount(ident);
       const room = await roomBySlug(aiAwardRoute[1]);
       assertAccess(room, ident, roomCode(request));
-      const moments = rows(await db.from('moments').select(MOMENT_COLS).eq('room_id', room.id).eq('status', 'ready').limit(120)) || [];
+      const moments = rows(await db.from('moments').select(MOMENT_COLS).eq('room_id', room.id).eq('status', 'ready').limit(MAX_ROOM_MOMENTS)) || [];
       const recentComments = rows(await db.from('comments').select('id,author_name,body,created_at').eq('room_id', room.id).order('created_at', { ascending: false }).limit(12)) || [];
       try {
         const note = await generateRoomAward({ room, moments, topComments: recentComments });
@@ -650,9 +654,9 @@ export function application({ db, storage, BackendError }) {
       assertAccess(room, ident, roomCode(request));
       const body = await input(request);
       const place = typeof body?.place === 'string' ? body.place : '';
-      const story = typeof body?.story === 'string' ? body.story : '';
+      const story = typeof body?.story === 'string' ? body.story.replace(/\r\n?/g, '\n') : '';
       const authorName = ident.account ? ident.account.display_name : (typeof body?.author_name === 'string' ? body.author_name.trim() : '');
-      if (!clean(authorName, 24, true) || !clean(place, 40) || !clean(story, 140)) fail('invalid_input', 400);
+      if (!clean(authorName, 24, true) || !clean(place, 40) || !cleanMultiline(story, 140)) fail('invalid_input', 400);
       const tag = typeof body?.tag === 'string' ? body.tag.trim() : '';
       const tags = Array.isArray(room.tags) ? room.tags : [];
       if (!tags.includes(tag)) fail('invalid_input', 400);
@@ -672,7 +676,7 @@ export function application({ db, storage, BackendError }) {
         fail('invalid_upload', 422);
       }
 
-      if (Number(room.moment_count) >= 200) fail('room_full', 409);
+      if (Number(room.moment_count) >= MAX_ROOM_MOMENTS) fail('room_full', 409);
 
       if (hasUnsafeText(`${place} ${story} ${body?.file_name || ''}`)) fail('unsafe_content', 422);
       const aiScore = typeof body?.ai_score === 'number' && body.ai_score >= 1 && body.ai_score <= 100 ? Math.round(body.ai_score) : 0;
@@ -723,9 +727,15 @@ export function application({ db, storage, BackendError }) {
       if (moment.original_path) {
         await verifyImage(moment.original_path, MAX_ORIGINAL);
       }
-      const updated = rows(await db.from('moments').update({ status: 'ready' }).eq('id', moment.id).eq('author_id', voterId).eq('status', 'pending').select('id,status'));
-      if (!updated?.length) fail('write_conflict', 409);
+      // Reserve capacity with the counter's compare-and-set before publishing a pending upload.
       await bump('rooms', room.id, 'moment_count', 1);
+      try {
+        const updated = rows(await db.from('moments').update({ status: 'ready' }).eq('id', moment.id).eq('author_id', voterId).eq('status', 'pending').select('id,status'));
+        if (!updated?.length) fail('write_conflict', 409);
+      } catch (err) {
+        await bump('rooms', room.id, 'moment_count', -1);
+        throw err;
+      }
       if (!room.cover_thumb_path) {
         rows(await db.from('rooms').update({ cover_thumb_path: moment.thumb_path }).eq('id', room.id).select('id'));
       }
@@ -756,7 +766,7 @@ export function application({ db, storage, BackendError }) {
       const state = await myState(room, ident);
       state.voterId = ident.id;
       state.ident = ident;
-      const all = rows(await db.from('moments').select('id,votes,likes,created_at').eq('room_id', room.id).eq('status', 'ready').limit(200)) || [];
+      const all = rows(await db.from('moments').select('id,votes,likes,created_at').eq('room_id', room.id).eq('status', 'ready').limit(MAX_ROOM_MOMENTS)) || [];
       const ranks = rankMap(all);
       const profiles = await loadProfiles([moment.author_id]);
       return Response.json({

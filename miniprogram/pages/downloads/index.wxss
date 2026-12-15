@@ -2,6 +2,34 @@
   padding-bottom: calc(280rpx + env(safe-area-inset-bottom));
 }
 
+.dl-albums {
+  width: 100%;
+  box-sizing: border-box;
+  white-space: nowrap;
+  margin-bottom: 20rpx;
+}
+
+.dl-album {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 320rpx;
+  margin-right: 12rpx;
+  padding: 16rpx 24rpx;
+  border-radius: 999rpx;
+  background: var(--bg-sunken);
+  color: var(--ink-2);
+  font-size: 26rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dl-album.active {
+  background: var(--brand);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
 .dl-summary {
   padding: 22rpx 24rpx;
   margin-bottom: 20rpx;

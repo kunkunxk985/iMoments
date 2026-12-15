@@ -60,6 +60,23 @@ function saveRoomCode(slug, code) {
   if (/^\d{4}$/.test(code)) rememberUnlockedCode(code);
 }
 
+function uploadError(code) {
+  return Object.assign(new Error(code), { code });
+}
+
+function photoMime(path, type) {
+  const ext = String(type || path.split(/[?#]/)[0].split('.').pop()).toLowerCase().replace(/^image\//, '');
+  if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg';
+  if (ext === 'png' || ext === 'webp') return `image/${ext}`;
+  throw uploadError('unsupported_image');
+}
+
+function checkPhotoSize(bytes, maxMiB) {
+  if (!Number.isSafeInteger(bytes) || bytes < 1) throw uploadError('invalid_upload');
+  if (bytes > maxMiB * 1024 * 1024) throw uploadError('file_too_large');
+  return bytes;
+}
+
 function buildHeaders(extra = {}) {
   const headers = {
     'content-type': 'application/json',
@@ -246,6 +263,26 @@ module.exports = {
     return { ...res, room: normalizeRoom(res.room) };
   },
 
+  forgetRoom(slug) {
+    const codes = { ...(wx.getStorageSync('im_room_codes') || {}) };
+    const code = codes[slug];
+    if (!code) return;
+    delete codes[slug];
+    wx.setStorageSync('im_room_codes', codes);
+    if (!Object.values(codes).includes(code)) {
+      wx.setStorageSync('im_unlocked_codes', getUnlockedCodes().filter(c => c !== code));
+    }
+  },
+
+  async deleteRoom(slug) {
+    const code = getRoomCode(slug);
+    const result = await request(`/api/rooms/${encodeURIComponent(slug)}/delete`, {
+      method: 'POST', data: {}, headers: code ? { 'x-room-code': code } : {},
+    });
+    this.forgetRoom(slug);
+    return result;
+  },
+
   async roomDetail(slug) {
     const code = getRoomCode(slug);
     const res = await request(`/api/rooms/${encodeURIComponent(slug)}`, {
@@ -380,18 +417,18 @@ module.exports = {
   },
 
   // Native WeChat photo upload pipeline: compress display/thumb variants -> reserve signed URLs -> wx.uploadFile -> complete
-  async uploadPhoto({ slug, filePath, size, width, height, tag, place = '', story = '', authorName = '' }) {
+  async uploadPhoto({ slug, filePath, imageType, size, width, height, tag, place = '', story = '', authorName = '' }) {
     const code = getRoomCode(slug);
     const headers = code ? { 'x-room-code': code } : {};
-    const origSize = Math.min(Math.max(Number(size) || 200000, 1024), 32 * 1024 * 1024);
+    const originalType = photoMime(filePath, imageType);
+    const origSize = checkPhotoSize(Number(size) || await this.measureFileSize(filePath, 0), 32);
     const safeW = Math.min(Math.max(Number(width) || 1200, 100), 12000);
     const safeH = Math.min(Math.max(Number(height) || 1600, 100), 12000);
 
     const fullPath = await this.compressImageVariant(filePath, { quality: 80 });
     const thumbPath = await this.compressImageVariant(filePath, { quality: 50, compressedWidth: 720 });
-    const fullSize = Math.min(Math.max(await this.measureFileSize(fullPath, origSize), 1024), 12 * 1024 * 1024);
-    const thumbSize = Math.min(Math.max(await this.measureFileSize(thumbPath, Math.min(fullSize, 1.5 * 1024 * 1024)), 512), 2 * 1024 * 1024);
-    const keepOriginal = origSize <= 32 * 1024 * 1024;
+    const fullSize = checkPhotoSize(await this.measureFileSize(fullPath, origSize), 12);
+    const thumbSize = checkPhotoSize(await this.measureFileSize(thumbPath, origSize), 2);
 
     const ticket = await request(`/api/rooms/${encodeURIComponent(slug)}/uploads`, {
       method: 'POST',
@@ -401,16 +438,16 @@ module.exports = {
         place,
         tag,
         story,
-        content_type: 'image/jpeg',
+        content_type: fullPath === filePath ? originalType : 'image/jpeg',
         size: fullSize,
         thumb_size: thumbSize,
         width: safeW,
         height: safeH,
-        keep_original: keepOriginal,
-        original_size: keepOriginal ? origSize : 0,
+        keep_original: true,
+        original_size: origSize,
         original_width: safeW,
         original_height: safeH,
-        original_type: 'image/jpeg',
+        original_type: originalType,
       },
     });
 

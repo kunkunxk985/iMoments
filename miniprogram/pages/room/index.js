@@ -20,35 +20,50 @@ function splitMasonry(list) {
   return { left, right };
 }
 
+function permissionDenied(err) {
+  return /auth.*den(y|ied)|permission|authorize.*fail|access denied|无权限/i.test(err?.errMsg || '');
+}
+
+function emptyRoom() {
+  return {
+    room: null, roomDate: '', activeTag: 'all', leftCol: [], rightCol: [],
+    top1: null, top23: [], restRanked: [], me: {}, stats: {},
+    uploadCount: 0, placeDraft: '', storyDraft: '',
+    loading: false, deleting: false, awardLoading: false, uploading: false,
+    detailMoment: null, detailComments: [], commentDraft: '', sendingComment: false,
+    sheetDetent: 'medium', sheetDragging: false, sheetDragY: 0, sheetStyle: '', sheetVisible: false,
+  };
+}
+
+function card({ id, author_name, thumb_url, image_url, tag, liked, voted, likes, votes }) {
+  return { id, author_name, thumb_url: thumb_url || image_url, tag, liked, voted, likes, votes };
+}
+
 Page({
-  data: {
-    icons: ICONS,
-    room: null,
-    roomDate: '',
-    moments: [],
-    activeTag: 'all',
-    filteredMoments: [],
-    leftCol: [],
-    rightCol: [],
-    rankedMoments: [],
-    top1: null,
-    top23: [],
-    restRanked: [],
-    me: { remaining: 5, used: 0 },
-    stats: { moments: 0, participants: 0, likes: 0, votes: 0 },
-    activeTab: 'wall',
-    loading: false,
-    uploading: false,
-    awardLoading: false,
-    detailMoment: null,
-    detailComments: [],
-    commentDraft: '',
-    sendingComment: false,
-    sheetDetent: 'medium',
-    sheetDragging: false,
-    sheetDragY: 0,
-    sheetStyle: '',
-    sheetVisible: false,
+  data: { icons: ICONS, activeTab: 'wall', ...emptyRoom() },
+
+  resetRoom(slug) {
+    if (this.data.uploading) wx.hideLoading();
+    clearTimeout(this._openTimer);
+    clearTimeout(this._closeTimer);
+    this._closingSheet = false;
+    this._sheetStartY = null;
+    this._session = { slug };
+    this._moments = [];
+    this.setData({ ...emptyRoom(), activeTab: getApp().globalData.activeRoomTab || 'wall' });
+    this.toggleTabBar(true);
+  },
+
+  current(session) {
+    return !!session && session === this._session && session.slug === getApp().globalData.activeRoomSlug;
+  },
+
+  leaveRoom(message, forget = true) {
+    if (forget) api.forgetRoom(this._session.slug);
+    getApp().setActiveRoom('');
+    this.resetRoom('');
+    wx.switchTab({ url: '/pages/home/index' });
+    wx.showToast({ title: message, icon: 'none' });
   },
 
   onLoad(options) {
@@ -60,20 +75,22 @@ Page({
 
   onShow() {
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
-      this.getTabBar().setData({ selected: 1, visible: !this.data.detailMoment });
+      this.getTabBar().setData({ selected: 1, visible: !this.data.detailMoment && !this.data.uploadCount });
     }
     const app = getApp();
     this.setData({ activeTab: app.globalData.activeRoomTab || 'wall' });
-    this.loadRoom();
+    return this.loadRoom();
   },
 
   onUnload() {
+    if (this.data.uploading) wx.hideLoading();
+    this._session = null;
     clearTimeout(this._openTimer);
     clearTimeout(this._closeTimer);
   },
 
   onPullDownRefresh() {
-    if (this.data.detailMoment || Date.now() - (this._sheetDismissedAt || 0) < 800) {
+    if (this.data.detailMoment || this.data.uploadCount || Date.now() - (this._sheetDismissedAt || 0) < 800) {
       wx.stopPullDownRefresh();
       return;
     }
@@ -91,73 +108,109 @@ Page({
     };
   },
 
-  applyFilter(moments, tag) {
-    const filtered = tag === 'all' ? moments : moments.filter(m => m.tag === tag);
+  // 原图和完整元数据留在逻辑层，仅传递当前视图需要的卡片。
+  projection(room, tab, tag) {
+    if (tab === 'rank') {
+      const ranked = [...this._moments].sort((a, b) => room.mode === 'gentle'
+        ? b.likes - a.likes
+        : ((b.votes || 0) - (a.votes || 0)) || (b.likes - a.likes)).map(card);
+      return { leftCol: [], rightCol: [], top1: ranked[0] || null, top23: ranked.slice(1, 3), restRanked: ranked.slice(3) };
+    }
+    const filtered = tag === 'all' ? this._moments : this._moments.filter(m => m.tag === tag);
     const { left, right } = splitMasonry(filtered);
-    this.setData({
-      activeTag: tag,
-      filteredMoments: filtered,
-      leftCol: left,
-      rightCol: right,
-    });
+    return { leftCol: left.map(card), rightCol: right.map(card), top1: null, top23: [], restRanked: [] };
   },
 
   async loadRoom() {
     const app = getApp();
     let slug = app.globalData.activeRoomSlug;
+    if (this._session?.slug !== slug || !this._session) this.resetRoom(slug);
+    const session = this._session;
+    const request = {};
+    session.request = request;
+    const latest = () => this.current(session) && session.request === request;
     this.setData({ loading: true });
     try {
       if (!slug) {
         const list = await api.rooms();
-        const first = (list.unlocked || [])[0] || (list.rooms || [])[0];
-        if (!first) {
-          this.setData({ room: null, moments: [], filteredMoments: [], leftCol: [], rightCol: [] });
-          return;
-        }
-        slug = first.slug;
+        if (!latest()) return;
+        const first = list.unlocked?.[0] || list.rooms?.[0];
+        if (!first) return;
+        slug = session.slug = first.slug;
         app.setActiveRoom(slug, this.data.activeTab);
       }
       const res = await api.roomDetail(slug);
-      const moments = res.moments || [];
-      const ranked = [...moments].sort((a, b) =>
-        res.room.mode === 'gentle'
-          ? (b.likes - a.likes)
-          : ((b.votes || 0) - (a.votes || 0)) || (b.likes - a.likes)
-      );
-      const roomDate = (res.room.created_at || '').slice(0, 10).replace(/-/g, '.');
-      const nextDetail = this.data.detailMoment
-        ? (moments.find(m => m.id === this.data.detailMoment.id) || null)
-        : null;
-
+      if (!latest()) return;
+      const { room, moments = [] } = res;
+      this._moments = moments;
+      const { activeTab, activeTag, detailMoment } = this.data;
+      const tag = room.tags?.includes(activeTag) ? activeTag : 'all';
       this.setData({
-        room: res.room,
-        roomDate,
-        moments,
-        rankedMoments: ranked,
-        top1: ranked[0] || null,
-        top23: ranked.slice(1, 3),
-        restRanked: ranked.slice(3),
+        room, roomDate: (room.created_at || '').slice(0, 10).replace(/-/g, '.'),
+        activeTag: tag, ...this.projection(room, activeTab, tag),
         me: res.me || { remaining: 5, used: 0 },
         stats: res.stats || { moments: moments.length, participants: 0, likes: 0, votes: 0 },
-        detailMoment: nextDetail,
       });
-      this.applyFilter(moments, this.data.activeTag);
-    } catch {
-      wx.showToast({ title: '加载活动失败', icon: 'none' });
+      if (detailMoment) {
+        const next = moments.find(m => m.id === detailMoment.id);
+        if (next) this.setData({ detailMoment: next });
+        else this.closeDetail();
+      }
+    } catch (err) {
+      if (!latest()) return;
+      if (slug && (err.status === 403 || err.code === 'room_locked')) this.leaveRoom('口令失效，请重新加入');
+      else if (slug && (err.status === 404 || err.code === 'not_found')) this.leaveRoom('活动不存在或已删除');
+      else wx.showToast({ title: '加载失败，请下拉重试', icon: 'none' });
     } finally {
-      this.setData({ loading: false });
+      if (latest()) this.setData({ loading: false });
     }
   },
 
   switchViewTab(e) {
     const tab = e.currentTarget.dataset.tab;
+    const { room, activeTag } = this.data;
+    if (!room || tab === this.data.activeTab) return;
     getApp().globalData.activeRoomTab = tab;
-    this.setData({ activeTab: tab });
+    this.setData({ activeTab: tab, ...this.projection(room, tab, activeTag) });
   },
 
   selectTag(e) {
     const tag = e.currentTarget.dataset.tag;
-    this.applyFilter(this.data.moments, tag);
+    if (this.data.room) this.setData({ activeTag: tag, ...this.projection(this.data.room, 'wall', tag) });
+  },
+
+  async handleDeleteRoom() {
+    const { room, deleting, uploading, detailMoment } = this.data;
+    const session = this._session;
+    if (!room?.is_creator || deleting || uploading || this.data.uploadCount || session?.picking || detailMoment || !this.current(session)) return;
+    this.setData({ deleting: true });
+    let loggedIn = false;
+    try {
+      await this.ensureLoggedIn();
+      loggedIn = true;
+      if (!this.current(session)) return;
+      const confirmed = await new Promise(resolve => wx.showModal({
+        title: '删除活动？',
+        content: `「${room.title}」及其中的所有照片和短评将无法恢复。`,
+        confirmText: '删除',
+        ...(typeof ICONS.modalDangerColor === 'function' ? { confirmColor: ICONS.modalDangerColor() } : {}),
+        success: res => resolve(res.confirm),
+        fail: () => resolve(false),
+      }));
+      if (!confirmed || !this.current(session) || !this.data.room?.is_creator) return;
+      await api.deleteRoom(room.slug);
+      if (this.current(session)) this.leaveRoom('活动已删除', false);
+    } catch (err) {
+      if (!this.current(session)) return;
+      if (!loggedIn) wx.showToast({ title: '请先登录后删除', icon: 'none' });
+      else if (err.status === 404 || err.code === 'not_found') this.leaveRoom('活动不存在或已删除');
+      else if (err.status === 403 || err.code === 'forbidden') {
+        this.setData({ room: { ...this.data.room, is_creator: false } });
+        wx.showToast({ title: '仅发起人可删除活动', icon: 'none' });
+      } else wx.showToast({ title: '删除失败，请重试', icon: 'none' });
+    } finally {
+      if (this.current(session)) this.setData({ deleting: false });
+    }
   },
 
   copyRoomCode() {
@@ -179,14 +232,19 @@ Page({
 
   async openDetail(e) {
     const id = e.currentTarget.dataset.id;
-    const found = this.data.moments.find(m => m.id === id);
+    const session = this._session;
+    if (!this.current(session) || this.data.deleting || this.data.uploadCount || session.picking) return;
+    const found = this._moments.find(m => m.id === id);
     if (!found || !this.data.room) return;
     clearTimeout(this._openTimer);
     clearTimeout(this._closeTimer);
     this._closingSheet = false;
+    const sheet = {};
+    session.sheet = sheet;
     this.toggleTabBar(false);
     this.setData({
       detailMoment: found,
+      sendingComment: false,
       detailComments: [],
       commentDraft: '',
       sheetDetent: 'medium',
@@ -200,15 +258,18 @@ Page({
     }, 20);
     try {
       const res = await api.momentDetail(this.data.room.slug, id);
+      if (!this.current(session) || session.sheet !== sheet) return;
+      const comments = res.comments || [];
       this.setData({
-        detailMoment: res.moment || found,
-        detailComments: res.comments || [],
+        detailMoment: this._moments.includes(found) ? { ...found, ...res.moment } : this.data.detailMoment,
+        detailComments: comments.concat(this.data.detailComments.filter(c => !comments.some(m => m.id === c.id))),
       });
     } catch { /* keep preview */ }
   },
 
   closeDetail() {
     if (!this.data.detailMoment || this._closingSheet) return;
+    this._session.sheet = null;
     this._closingSheet = true;
     this._sheetDismissedAt = Date.now();
     clearTimeout(this._openTimer);
@@ -336,7 +397,7 @@ Page({
     const cur = this.data.detailMoment;
     if (!cur) return;
     const current = cur.original_url || cur.image_url;
-    const urls = this.data.moments.map(m => m.original_url || m.image_url).filter(Boolean);
+    const urls = this._moments.map(m => m.original_url || m.image_url).filter(Boolean);
     wx.previewImage({ current, urls });
   },
 
@@ -362,7 +423,7 @@ Page({
           },
           fail(err) {
             wx.hideLoading();
-            if (String(err?.errMsg || '').includes('auth deny')) {
+            if (permissionDenied(err)) {
               wx.showModal({
                 title: '需要相册权限',
                 content: '请在设置中开启「保存到相册」权限',
@@ -388,20 +449,25 @@ Page({
   async sendComment() {
     const body = (this.data.commentDraft || '').trim();
     const { room, detailMoment, sendingComment } = this.data;
-    if (!body || !room || !detailMoment || sendingComment) return;
+    const session = this._session;
+    const sheet = session?.sheet;
+    const active = () => this.current(session) && sheet && session.sheet === sheet;
+    if (!active() || !body || !room || !detailMoment || sendingComment) return;
     this.setData({ sendingComment: true });
     try {
       const account = await this.ensureLoggedIn();
+      if (!active()) return;
       const res = await api.postComment(room.slug, detailMoment.id, body, account.display_name);
+      if (!active()) return;
       this.setData({
         commentDraft: '',
         detailComments: [...this.data.detailComments, res.comment],
       });
       wx.showToast({ title: '短评已发送', icon: 'success' });
     } catch {
-      wx.showToast({ title: '发送失败', icon: 'none' });
+      if (active()) wx.showToast({ title: '发送失败', icon: 'none' });
     } finally {
-      this.setData({ sendingComment: false });
+      if (active()) this.setData({ sendingComment: false });
     }
   },
 
@@ -409,6 +475,7 @@ Page({
     const app = getApp();
     if (app.globalData.account) return app.globalData.account;
     const res = await api.wechatLogin();
+    if (!res?.account) throw new Error('login_failed');
     app.globalData.account = res.account;
     return res.account;
   },
@@ -416,18 +483,21 @@ Page({
   async handleInteract(e) {
     const { id, active } = e.currentTarget.dataset;
     const { room } = this.data;
-    if (!room) return;
+    const session = this._session;
+    if (!this.current(session) || !room) return;
     try {
       await this.ensureLoggedIn();
+      if (!this.current(session)) return;
       if (room.mode === 'gentle') {
         await api.toggleLike(room.slug, id);
       } else {
         await api.toggleVote(room.slug, id, !active);
       }
+      if (!this.current(session)) return;
       vibrateLight();
       await this.loadRoom();
     } catch (err) {
-      wx.showToast({
+      if (this.current(session)) wx.showToast({
         title: err.code === 'no_ballots_left' ? '5 票已投完，可取消后再改投' : '操作失败',
         icon: 'none',
       });
@@ -435,93 +505,141 @@ Page({
   },
 
   async handleUploadPhoto() {
-    const { room, uploading } = this.data;
-    if (!room || uploading) return;
+    const { room, uploading, deleting, detailMoment, uploadCount } = this.data;
+    const session = this._session;
+    if (!room || !this.current(session) || session.picking || uploading || deleting || detailMoment || uploadCount) return;
+    session.picking = true;
+    let account;
     try {
-      const account = await this.ensureLoggedIn();
-      const tags = Array.isArray(room.tags) && room.tags.length ? room.tags : ['精彩瞬间'];
-      const chosenTag = await new Promise(resolve => {
-        if (tags.length === 1) return resolve(tags[0]);
-        wx.showActionSheet({
-          alertText: '选择照片所属分栏',
-          itemList: tags,
-          success: res => resolve(tags[res.tapIndex] || tags[0]),
-          fail: () => resolve(null),
+      account = await this.ensureLoggedIn();
+      if (!this.current(session)) return;
+      const tags = room.tags?.length ? room.tags : ['精彩瞬间'];
+      const tag = tags.length === 1 ? tags[0] : await new Promise(resolve => wx.showActionSheet({
+        alertText: '选择照片所属分栏', itemList: tags,
+        success: res => resolve(tags[res.tapIndex]), fail: () => resolve(null),
+      }));
+      if (!tag || !this.current(session)) return;
+      const { tempFiles } = await new Promise((resolve, reject) => wx.chooseMedia({
+        count: 9, mediaType: ['image'], sourceType: ['album', 'camera'], sizeType: ['original'],
+        success: resolve, fail: reject,
+      }));
+      if (!this.current(session) || !tempFiles?.length) return;
+      session.batch = { files: tempFiles, slug: room.slug, tag, authorName: account.display_name };
+      this.toggleTabBar(false);
+      this.setData({ uploadCount: tempFiles.length, placeDraft: '', storyDraft: '' });
+    } catch (err) {
+      if (!this.current(session)) return;
+      const message = err?.errMsg || '';
+      if (!account) wx.showToast({ title: '请先登录后上传', icon: 'none' });
+      else if (permissionDenied(err)) {
+        wx.showModal({
+          title: '需要相册或相机权限', content: '请在设置中允许访问相册或相机后重试。', confirmText: '去设置',
+          success: res => { if (res.confirm && this.current(session)) wx.openSetting(); },
         });
-      });
-      if (!chosenTag) return;
-
-      wx.chooseMedia({
-        count: 9,
-        mediaType: ['image'],
-        sourceType: ['album', 'camera'],
-        sizeType: ['original'],
-        success: async mediaRes => {
-          const files = mediaRes.tempFiles || [];
-          if (!files.length) return;
-          this.setData({ uploading: true });
-          wx.showLoading({ title: `正在上传 0/${files.length}`, mask: true });
-          let okCount = 0;
-          for (let i = 0; i < files.length; i++) {
-            wx.showLoading({ title: `正在上传 ${i + 1}/${files.length}`, mask: true });
-            const f = files[i];
-            try {
-              const info = await new Promise(resolve => {
-                wx.getImageInfo({
-                  src: f.tempFilePath,
-                  success: resolve,
-                  fail: () => resolve({ width: 1200, height: 1600 }),
-                });
-              });
-              await api.uploadPhoto({
-                slug: room.slug,
-                filePath: f.tempFilePath,
-                size: f.size,
-                width: info.width,
-                height: info.height,
-                tag: chosenTag,
-                authorName: account.display_name,
-              });
-              okCount++;
-            } catch { /* continue next photo */ }
-          }
-          wx.hideLoading();
-          this.setData({ uploading: false });
-          if (okCount > 0) vibrateLight();
-          wx.showToast({ title: `已上传 ${okCount} 张原图`, icon: 'success' });
-          this.loadRoom();
-        },
-      });
-    } catch {
-      wx.showToast({ title: '请先登录后上传', icon: 'none' });
+      } else if (!/cancel/i.test(message)) wx.showToast({ title: '选择照片失败，请重试', icon: 'none' });
+    } finally {
+      session.picking = false;
     }
+  },
+
+  onPlaceInput(e) { this.setData({ placeDraft: e.detail.value }); },
+  onStoryInput(e) { this.setData({ storyDraft: e.detail.value }); },
+
+  cancelUpload() {
+    if (!this.data.uploadCount) return;
+    this._session.batch = null;
+    this.setData({ uploadCount: 0, placeDraft: '', storyDraft: '' });
+    this.toggleTabBar(true);
+  },
+
+  skipUpload() { return this.confirmUpload(true); },
+
+  confirmUpload(skip) {
+    const session = this._session;
+    if (!this.current(session) || !session.batch) return;
+    const { files, ...options } = session.batch;
+    options.place = skip === true ? '' : this.data.placeDraft.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim();
+    options.story = skip === true ? '' : this.data.storyDraft.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, '').trim();
+    this.cancelUpload();
+    return this.uploadBatch(session, files, options);
+  },
+
+  async uploadBatch(session, files, options) {
+    if (!this.current(session) || this.data.uploading) return;
+    this.setData({ uploading: true });
+    const failed = [];
+    const reasons = new Set();
+    for (const [index, file] of files.entries()) {
+      if (!this.current(session)) return;
+      wx.showLoading({ title: `正在上传 ${index + 1}/${files.length}`, mask: true });
+      try {
+        const info = await new Promise(resolve => wx.getImageInfo({
+          src: file.tempFilePath, success: resolve,
+          fail: () => resolve({ width: 1200, height: 1600 }),
+        }));
+        if (!this.current(session)) return;
+        await api.uploadPhoto({
+          ...options, filePath: file.tempFilePath, size: file.size,
+          width: info.width, height: info.height, imageType: info.type,
+        });
+      } catch (err) {
+        failed.push(file);
+        reasons.add(err.code === 'file_too_large' ? '照片过大'
+          : err.code === 'unsupported_image' ? '不支持的图片格式' : '上传失败');
+      }
+    }
+    if (!this.current(session)) return;
+    wx.hideLoading();
+    const count = files.length - failed.length;
+    if (count) {
+      vibrateLight();
+      await this.loadRoom();
+    }
+    if (!this.current(session)) return;
+    this.setData({ uploading: false });
+    if (!failed.length) {
+      wx.showToast({ title: `已上传 ${count} 张原图`, icon: 'success' });
+      return;
+    }
+    wx.showModal({
+      title: `${failed.length} 张上传失败`,
+      content: `成功 ${count} 张，失败 ${failed.length} 张。${[...reasons].join('、')}。仅重试失败的照片？`,
+      confirmText: '重试',
+      success: res => { if (res.confirm) return this.uploadBatch(session, failed, options); },
+    });
   },
 
   async handleReveal() {
     const { room } = this.data;
-    if (!room) return;
+    const session = this._session;
+    if (!this.current(session) || !room) return;
     try {
       await this.ensureLoggedIn();
+      if (!this.current(session)) return;
       await api.revealRoom(room.slug);
+      if (!this.current(session)) return;
       wx.showToast({ title: '已揭晓开奖', icon: 'success' });
       this.loadRoom();
     } catch {
-      wx.showToast({ title: '揭晓失败', icon: 'none' });
+      if (this.current(session)) wx.showToast({ title: '揭晓失败', icon: 'none' });
     }
   },
 
   async handleAiAward() {
     const { room, awardLoading } = this.data;
-    if (!room || awardLoading) return;
+    const session = this._session;
+    if (!this.current(session) || !room || awardLoading) return;
     this.setData({ awardLoading: true });
     try {
       await this.ensureLoggedIn();
+      if (!this.current(session)) return;
       await api.aiAward(room.slug);
+      if (!this.current(session)) return;
       await this.loadRoom();
     } catch {
-      wx.showToast({ title: '请先在后端配置 AI 密钥', icon: 'none' });
+      if (this.current(session)) wx.showToast({ title: '请先在后端配置 AI 密钥', icon: 'none' });
     } finally {
-      this.setData({ awardLoading: false });
+      if (this.current(session)) this.setData({ awardLoading: false });
     }
   },
 

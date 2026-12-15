@@ -1,65 +1,81 @@
 <view class="silk-page dl-page">
-  <!-- 紧凑单卡摘要头（替代双大卡 + 独立工具条，首屏多露出照片） -->
-  <view class="tactile-card dl-summary">
-    <view class="dl-summary-top">
-      <text class="dl-room-name">{{room ? room.title : '原图下载'}}</text>
-      <view wx:if="{{moments.length}}" class="dl-select-pill" bindtap="toggleSelectAll">
-        {{allSelected ? '取消全选' : '全选本场'}}
-      </view>
-    </view>
-    <view class="dl-summary-metrics">
-      <view class="dl-metric">
-        <text class="dl-metric-label">照片总数</text>
-        <text class="dl-metric-num tabular">{{stats.moments}}</text>
-      </view>
-      <view class="dl-metric-sep"></view>
-      <view class="dl-metric">
-        <text class="dl-metric-label">参与人数</text>
-        <text class="dl-metric-num tabular">{{stats.participants}}</text>
-      </view>
-    </view>
-  </view>
+  <scroll-view wx:if="{{rooms.length}}" class="dl-albums" scroll-x scroll-into-view="{{scrollTarget}}">
+    <view wx:for="{{rooms}}" wx:key="slug" id="album-{{index}}"
+      class="dl-album {{activeSlug === item.slug ? 'active' : ''}}"
+      data-slug="{{item.slug}}" bindtap="switchRoom">{{item.title}}</view>
+  </scroll-view>
 
-  <view wx:if="{{!moments.length}}" class="tactile-card empty-box">
-    <text class="empty-title">暂无可下载的照片</text>
-    <text class="empty-desc">先去活动相册上传照片，或从首页切换其他活动</text>
+  <view wx:if="{{loading}}" class="tactile-card empty-box">正在加载相册…</view>
+  <view wx:elif="{{loadError}}" class="tactile-card empty-box" bindtap="retryLoad">
+    <text class="empty-title">加载相册失败</text>
+    <text class="empty-desc">点此重试</text>
   </view>
-
-  <view wx:else class="dl-grid">
-    <view
-      wx:for="{{moments}}"
-      wx:key="id"
-      class="tactile-card dl-card {{item.selected ? 'selected' : ''}}"
-      hover-class="dl-card-press"
-      hover-start-time="0"
-      hover-stay-time="100"
-    >
-      <view class="dl-media" data-id="{{item.id}}" bindtap="toggleSelect">
-        <image class="dl-img" src="{{item.thumb_url || item.image_url}}" mode="aspectFill" lazy-load />
-        <view class="dl-check {{item.selected ? 'on' : ''}}">
-          <image wx:if="{{item.selected}}" class="dl-check-svg" src="{{icons.check}}" mode="aspectFit" />
+  <view wx:elif="{{!room}}" class="tactile-card empty-box">
+    <text class="empty-title">暂无可下载的相册</text>
+    <text class="empty-desc">请先从首页加入活动，或打开好友分享的活动</text>
+  </view>
+  <block wx:else>
+    <view class="tactile-card dl-summary">
+      <view class="dl-summary-top">
+        <text class="dl-room-name">{{room.title}}</text>
+        <view wx:if="{{moments.length}}" class="dl-select-pill" bindtap="toggleSelectAll">
+          {{allSelected ? '取消全选' : '全选本场'}}
         </view>
       </view>
-      <view class="dl-foot">
-        <text class="dl-author">{{item.author_name}}</text>
-        <text wx:if="{{item.can_delete}}" class="dl-del" data-id="{{item.id}}" bindtap="handleDelete">删除</text>
+      <view class="dl-summary-metrics">
+        <view class="dl-metric">
+          <text class="dl-metric-label">照片总数</text>
+          <text class="dl-metric-num tabular">{{stats.moments}}</text>
+        </view>
+        <view class="dl-metric-sep"></view>
+        <view class="dl-metric">
+          <text class="dl-metric-label">参与人数</text>
+          <text class="dl-metric-num tabular">{{stats.participants}}</text>
+        </view>
       </view>
     </view>
-  </view>
 
-  <!-- 底部渐隐遮罩 + 固定批量保存原图操作栏 -->
-  <view wx:if="{{moments.length}}" class="dl-bar-wrap">
-    <view class="dl-bar">
-      <text class="dl-count tabular">已选 {{selectedCount}} 张</text>
-      <button
-        class="gold-btn dl-save-btn tabular"
-        size="mini"
-        disabled="{{selectedCount === 0 || saving}}"
-        loading="{{saving}}"
-        bindtap="handleBatchSave"
-      >
-        {{saving ? '正在保存…' : ('保存原图 (' + selectedCount + ')')}}
-      </button>
+    <view wx:if="{{!moments.length}}" class="tactile-card empty-box">
+      <text class="empty-title">暂无可下载的照片</text>
+      <text class="empty-desc">先去活动相册上传照片，或切换其他活动</text>
     </view>
-  </view>
+
+    <view wx:else class="dl-grid">
+      <view
+        wx:for="{{moments}}"
+        wx:key="id"
+        class="tactile-card dl-card {{item.selected ? 'selected' : ''}}"
+        hover-class="dl-card-press"
+        hover-start-time="0"
+        hover-stay-time="100"
+      >
+        <view class="dl-media" data-id="{{item.id}}" bindtap="toggleSelect">
+          <image class="dl-img" src="{{item.thumb_url || item.image_url}}" mode="aspectFill" lazy-load />
+          <view class="dl-check {{item.selected ? 'on' : ''}}">
+            <image wx:if="{{item.selected}}" class="dl-check-svg" src="{{icons.check}}" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="dl-foot">
+          <text class="dl-author">{{item.author_name}}</text>
+          <text wx:if="{{item.can_delete}}" class="dl-del" data-id="{{item.id}}" bindtap="handleDelete">删除</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 底部渐隐遮罩 + 固定批量保存原图操作栏 -->
+    <view wx:if="{{moments.length}}" class="dl-bar-wrap">
+      <view class="dl-bar">
+        <text class="dl-count tabular">已选 {{selectedCount}} 张</text>
+        <button
+          class="gold-btn dl-save-btn tabular"
+          size="mini"
+          disabled="{{selectedCount === 0 || saving}}"
+          loading="{{saving}}"
+          bindtap="handleBatchSave"
+        >
+          {{saving ? '正在保存…' : ('保存原图 (' + selectedCount + ')')}}
+        </button>
+      </view>
+    </view>
+  </block>
 </view>

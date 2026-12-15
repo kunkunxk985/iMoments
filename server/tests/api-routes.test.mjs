@@ -115,6 +115,88 @@ test('wechat auth enforces fail-closed in production without WECHAT_* env and su
   }
 });
 
+test('200 ready moments: full room stats, signed images and voting agree with individual ranks', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'imoments-cap-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const db = createMemoryDb();
+  const storage = createDiskStorage({ dataDir: dir, signingSecret: 'secret-12345678901234' });
+  const handle = application({ db, storage, BackendError: TestBackendError });
+  const prev = process.env.NODE_ENV;
+  delete process.env.NODE_ENV;
+  t.after(() => {
+    if (prev === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = prev;
+  });
+  const auth = await callApi(handle, '/api/auth/wechat', {
+    method: 'POST', body: { code: 'local-cap', dev_id: 'local-cap-user', display_name: '摄影师' },
+  });
+  assert.equal(auth.status, 200);
+  const headers = { 'x-account-token': auth.data.token };
+  const post = (path, body = {}) => callApi(handle, path, { method: 'POST', headers, body });
+  const roomId = crypto.randomUUID();
+  const roomPath = '/api/rooms/r-cap';
+  await db.from('rooms').insert({
+    id: roomId, slug: 'r-cap', visibility: 'public', mode: 'ballot', tags: ['风景'], moment_count: 199,
+  });
+  const seed = Array.from({ length: 199 }, (_, i) => {
+    const id = crypto.randomUUID();
+    return {
+      id, room_id: roomId, status: 'ready', created_at: new Date(1700000000000 + i).toISOString(),
+      author_id: i ? 'regular' : 'early', likes: i ? 0 : 3,
+      object_path: `moments/${id}/full`, thumb_path: `moments/${id}/thumb`, original_path: `moments/${id}/orig`,
+    };
+  });
+  assert.equal((await db.from('moments').insert(seed).select('id')).data.length, 199);
+  const reserve = () => post(`${roomPath}/uploads`, {
+    tag: '风景', content_type: 'image/jpeg', size: 1, thumb_size: 1, width: 10, height: 10,
+  });
+  async function upload() {
+    const ticket = await reserve();
+    assert.equal(ticket.status, 201);
+    for (const file of [ticket.data.full, ticket.data.thumb]) {
+      const put = await storage.handleHttpTransfer(new Request(`http://localhost${file.signedUrl}`, {
+        method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: new Uint8Array([1]),
+      }));
+      assert.equal(put.status, 200);
+    }
+    return `/api/moments/${ticket.data.id}/complete`;
+  }
+  const last = await upload();
+  const extra = await upload();
+  assert.equal((await post(last)).status, 200);
+  const full = { status: 409, data: { error: 'room_full' } };
+  assert.deepEqual(await reserve(), full);
+  assert.equal((await post(last)).status, 200);
+
+  const oldest = `/api/moments/${seed[0].id}`;
+  assert.equal((await post(`${oldest}/vote`)).data.remaining, 4);
+  await t.test('includes the oldest winner beyond the first 120', async () => {
+    const view = await callApi(handle, roomPath, { headers });
+    assert.equal(view.status, 200);
+    const { room, moments, stats, me } = view.data;
+    assert.equal(moments.length, 200);
+    assert.equal(room.moment_count, 200);
+    assert.deepEqual(stats, { moments: 200, participants: 3, likes: 3, votes: 1 });
+    assert.deepEqual(me.voted, [seed[0].id]);
+    assert.equal(me.remaining, 4);
+    const winner = moments.at(-1);
+    assert.equal(winner.id, seed[0].id);
+    assert.equal(winner.rank, 1);
+    assert.equal(winner.voted, true);
+    for (const url of [winner.image_url, winner.thumb_url, winner.original_url]) assert.match(url, /[?]token=.+/);
+    const detail = await callApi(handle, oldest, { headers });
+    assert.equal(detail.data.moment.rank, winner.rank);
+    assert.equal(detail.data.moment.votes, 1);
+    assert.equal(moments[0].rank, 200);
+    assert.equal((await post(`${oldest}/unvote`)).data.remaining, 5);
+    assert.equal((await callApi(handle, roomPath, { headers })).data.stats.votes, 0);
+  });
+  await t.test('a second pending upload cannot become number 201', async () => {
+    assert.deepEqual(await post(extra), full);
+    assert.equal((await db.from('moments').select('id').eq('status', 'ready')).data.length, 200);
+  });
+});
+
 test('full mini-program room -> upload -> complete -> vote -> comment -> delete moment cleans disk storage', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'imoments-routes-flow-'));
   const prevNodeEnv = process.env.NODE_ENV;
@@ -316,6 +398,45 @@ test('POST /api/rooms/:slug/delete enforces method/auth, marks moments deleted, 
     const meAfter = await callApi(handle, '/api/me', { headers: { 'x-account-token': ownerToken } });
     assert.equal(meAfter.data.stats.rooms, 0);
     assert.equal(meAfter.data.stats.moments, 0);
+  } finally {
+    if (prevNodeEnv !== undefined) process.env.NODE_ENV = prevNodeEnv;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('POST /api/rooms/:slug/uploads allows multiline story newlines while rejecting control chars', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'imoments-routes-multiline-'));
+  const prevNodeEnv = process.env.NODE_ENV;
+  delete process.env.NODE_ENV;
+  try {
+    const db = createMemoryDb();
+    const storage = createDiskStorage({ dataDir: dir, signingSecret: 'secret-12345678901234' });
+    const handle = application({ db, storage, BackendError: TestBackendError });
+
+    const auth = await callApi(handle, '/api/auth/wechat', { method: 'POST', body: { code: 'u1', dev_id: 'u1' } });
+    const token = auth.data.token;
+    const roomRes = await callApi(handle, '/api/rooms', {
+      method: 'POST',
+      headers: { 'x-account-token': token, 'idempotency-key': '33333333-3333-4333-8333-333333333333' },
+      body: { title: '多行故事测试', tagline: '支持换行', visibility: 'public', mode: 'gentle', tags: ['生活', '人像', '风景'] },
+    });
+    const slug = roomRes.data.room.slug;
+
+    const okRes = await callApi(handle, `/api/rooms/${slug}/uploads`, {
+      method: 'POST',
+      headers: { 'x-account-token': token },
+      body: { tag: '生活', place: '西湖', story: '第一行\r\n第二行', content_type: 'image/jpeg', size: 4, thumb_size: 3, width: 800, height: 600 },
+    });
+    assert.equal(okRes.status, 201);
+    const saved = await db.from('moments').select('story').eq('id', okRes.data.id);
+    assert.equal(saved.data[0].story, '第一行\n第二行');
+
+    const badRes = await callApi(handle, `/api/rooms/${slug}/uploads`, {
+      method: 'POST',
+      headers: { 'x-account-token': token },
+      body: { tag: '生活', place: '西湖', story: 'bad\u0007', content_type: 'image/jpeg', size: 4, thumb_size: 3, width: 800, height: 600 },
+    });
+    assert.equal(badRes.status, 400);
   } finally {
     if (prevNodeEnv !== undefined) process.env.NODE_ENV = prevNodeEnv;
     await rm(dir, { recursive: true, force: true });

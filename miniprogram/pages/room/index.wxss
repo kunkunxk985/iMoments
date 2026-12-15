@@ -706,6 +706,7 @@
   line-height: 1.6;
   color: var(--ink);
   margin-bottom: 12rpx;
+  white-space: pre-wrap;
 }
 
 .sheet-ai {
@@ -848,4 +849,44 @@
   .fab-upload:active {
     transform: none !important;
   }
+}
+
+.hero-meta, .upload-actions {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  flex-wrap: wrap;
+}
+
+.delete-room {
+  color: var(--danger-text);
+  font-size: 23rpx;
+  padding: 8rpx 0;
+}
+
+.upload-form {
+  padding: 30rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 22rpx;
+}
+
+.upload-field {
+  box-sizing: border-box;
+  width: 100%;
+  height: 84rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 22rpx;
+  background: var(--bg-sunken);
+  color: var(--ink);
+  font-size: 28rpx;
+}
+
+.upload-story { height: 180rpx; }
+.upload-actions { justify-content: space-between; }
+.sheet-place {
+  margin: 20rpx 28rpx 0;
+  color: var(--gold-ink);
+  font-size: 25rpx;
+  word-break: break-all;
 }
