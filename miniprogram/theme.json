@@ -1,20 +1,20 @@
 {
   "light": {
-    "navBgColor": "#faf7f2",
+    "navBgColor": "#f7f6f3",
     "navTxtStyle": "black",
-    "bgColor": "#faf7f2",
+    "bgColor": "#f7f6f3",
     "bgTextStyle": "dark",
-    "tabColor": "#6f6357",
-    "tabSelected": "#8a6329",
+    "tabColor": "#6b665f",
+    "tabSelected": "#8c672b",
     "tabBg": "#ffffff"
   },
   "dark": {
-    "navBgColor": "#14110e",
+    "navBgColor": "#0e0e10",
     "navTxtStyle": "white",
-    "bgColor": "#14110e",
+    "bgColor": "#0e0e10",
     "bgTextStyle": "light",
-    "tabColor": "#b4a897",
-    "tabSelected": "#dcb072",
-    "tabBg": "#1e1a15"
+    "tabColor": "#a8a5a0",
+    "tabSelected": "#e0bd85",
+    "tabBg": "#18181b"
   }
 }

@@ -1,5 +1,5 @@
 .dl-page {
-  padding-bottom: calc(280rpx + env(safe-area-inset-bottom));
+  padding-bottom: calc(320rpx + env(safe-area-inset-bottom));
 }
 
 .dl-albums {
@@ -16,18 +16,25 @@
   margin-right: 12rpx;
   padding: 16rpx 24rpx;
   border-radius: 999rpx;
-  background: var(--bg-sunken);
+  background: var(--glass-surface);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  border: 1rpx solid var(--glass-edge);
+  box-shadow: inset 0 2rpx 0 var(--glass-specular);
   color: var(--ink-2);
   font-size: 26rpx;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1), color 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dl-album.active {
   background: var(--tag-active-bg);
+  border-color: transparent;
   color: var(--on-accent);
   font-weight: 600;
+  box-shadow: inset 0 2rpx 0 var(--glass-specular);
 }
 
 .dl-summary {
@@ -112,7 +119,7 @@
 .dl-card {
   overflow: hidden;
   padding: 12rpx;
-  transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 110ms ease;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dl-card.selected {
@@ -146,7 +153,8 @@
   height: 44rpx;
   border-radius: 50%;
   background: var(--bg-check-off);
-  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px) saturate(180%);
+  backdrop-filter: blur(8px) saturate(180%);
   border: 2rpx solid var(--on-accent);
   display: flex;
   align-items: center;
@@ -155,7 +163,8 @@
 
 .dl-check.on {
   background: var(--brand);
-  border-color: var(--brand);
+  border-color: var(--on-accent);
+  box-shadow: 0 4rpx 12rpx var(--card-shadow);
 }
 
 .dl-check-svg {
@@ -191,24 +200,27 @@
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(120rpx + env(safe-area-inset-bottom));
+  bottom: 0;
   z-index: 60;
-  padding: 34rpx 24rpx 24rpx;
-  background: linear-gradient(180deg, transparent 0%, var(--bg-page) 45%);
+  padding: 38rpx 24rpx calc(158rpx + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, transparent 0%, var(--bg-page) 36%);
   pointer-events: none;
 }
 
 .dl-bar {
   pointer-events: auto;
-  background: var(--bg-bar);
-  backdrop-filter: blur(18px);
-  border: 1rpx solid var(--line-strong);
+  background: var(--glass-surface-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1rpx solid var(--glass-edge);
   border-radius: 999rpx;
   padding: 14rpx 16rpx 14rpx 30rpx;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  box-shadow: 0 14rpx 34rpx -14rpx var(--card-shadow);
+  box-shadow:
+    inset 0 2rpx 0 var(--glass-specular),
+    0 14rpx 34rpx -14rpx var(--glass-shadow);
 }
 
 .dl-count {
@@ -241,6 +253,14 @@
 .dl-sk-author {
   width: 60%;
   height: 24rpx;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dl-album,
+  .dl-bar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

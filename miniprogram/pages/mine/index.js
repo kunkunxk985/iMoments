@@ -26,6 +26,7 @@ Page({
       ? app.globalData.stats
       : (cachedMe?.stats || app.globalData.stats || { rooms: 0, moments: 0 });
     this.setData({
+      icons: typeof ICONS.pick === 'function' ? ICONS.pick() : this.data.icons,
       account,
       nickDraft: account?.display_name || '',
       stats,

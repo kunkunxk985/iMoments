@@ -29,7 +29,7 @@ function emptyRoom() {
     room: null, roomDate: '', activeTag: 'all', leftCol: [], rightCol: [],
     top1: null, top23: [], restRanked: [], me: {}, stats: {},
     uploadCount: 0, placeDraft: '', storyDraft: '',
-    loading: false, deleting: false, awardLoading: false, uploading: false,
+    loading: false, deleting: false, deleteBusy: false, awardLoading: false, uploading: false,
     detailMoment: null, detailFullReady: false, detailComments: [], commentDraft: '', sendingComment: false,
     sheetDetent: 'medium', sheetDragging: false, sheetDragY: 0, sheetStyle: '', sheetVisible: false,
   };
@@ -80,6 +80,7 @@ Page({
   },
 
   onShow() {
+    if (typeof ICONS.pick === 'function') this.setData({ icons: ICONS.pick() });
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().setData({ selected: 1, visible: !this.data.detailMoment && !this.data.uploadCount });
     }
@@ -232,6 +233,7 @@ Page({
         fail: () => resolve(false),
       }));
       if (!confirmed || !this.current(session) || !this.data.room?.is_creator) return;
+      this.setData({ deleteBusy: true });
       await api.deleteRoom(room.slug);
       if (this.current(session)) this.leaveRoom('活动已删除', false);
     } catch (err) {
@@ -243,7 +245,7 @@ Page({
         wx.showToast({ title: '仅发起人可删除活动', icon: 'none' });
       } else wx.showToast({ title: '删除失败，请重试', icon: 'none' });
     } finally {
-      if (this.current(session)) this.setData({ deleting: false });
+      if (this.current(session)) this.setData({ deleting: false, deleteBusy: false });
     }
   },
 

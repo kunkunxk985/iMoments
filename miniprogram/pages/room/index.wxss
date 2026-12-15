@@ -61,7 +61,11 @@
   min-height: 56rpx;
   padding: 0 18rpx;
   border-radius: 999rpx;
-  background: var(--tint-gold);
+  background: var(--glass-surface);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  border: 1rpx solid var(--glass-edge);
+  box-shadow: inset 0 2rpx 0 var(--glass-specular);
   color: var(--gold);
   font-size: 22rpx;
   font-weight: 600;
@@ -81,8 +85,11 @@
   min-height: 56rpx;
   padding: 0 18rpx;
   border-radius: 999rpx;
-  background: var(--bg-soft);
-  border: 1rpx solid var(--line-soft);
+  background: var(--glass-surface);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  border: 1rpx solid var(--glass-edge);
+  box-shadow: inset 0 2rpx 0 var(--glass-specular);
   color: var(--ink-2);
   font-size: 22rpx;
   font-weight: 600;
@@ -96,10 +103,12 @@
   padding: 0 20rpx;
   border-radius: 999rpx;
   background: linear-gradient(135deg, var(--brand-soft) 0%, var(--brand) 100%);
+  box-shadow: inset 0 2rpx 0 var(--glass-specular);
   color: var(--on-gold);
   font-size: 22rpx;
   font-weight: 600;
   white-space: nowrap;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .invite-btn {
@@ -120,6 +129,10 @@
   min-width: 0;
   border: none;
   z-index: 1;
+  box-shadow:
+    inset 0 2rpx 0 var(--glass-specular),
+    0 10rpx 22rpx -12rpx var(--gold-shadow);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .invite-btn::after { border: none; }
 
@@ -145,8 +158,13 @@
   gap: 6rpx;
   padding: 6rpx;
   border-radius: 999rpx;
-  background: var(--bg-soft);
-  border: 1rpx solid var(--line-soft);
+  background: var(--glass-surface);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+  border: 1rpx solid var(--glass-edge);
+  box-shadow:
+    inset 0 2rpx 0 var(--glass-specular),
+    0 10rpx 24rpx -18rpx var(--glass-shadow);
   margin-bottom: 18rpx;
 }
 
@@ -160,13 +178,15 @@
   font-size: 27rpx;
   font-weight: 600;
   color: var(--ink-3);
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color 260ms cubic-bezier(0.22, 1, 0.36, 1), color 260ms cubic-bezier(0.22, 1, 0.36, 1), transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .seg-item.active {
-  background: var(--bg-card);
+  background: var(--seg-active-bg);
   color: var(--ink);
-  box-shadow: 0 6rpx 16rpx -6rpx var(--card-shadow);
+  box-shadow:
+    inset 0 2rpx 0 var(--card-highlight),
+    0 6rpx 16rpx -6rpx var(--card-shadow);
 }
 
 /* 分栏筛选胶囊 */
@@ -186,18 +206,23 @@
   padding: 0 24rpx;
   margin-right: 12rpx;
   border-radius: 999rpx;
-  background: var(--bg-glass);
-  border: 1rpx solid var(--line);
+  background: var(--glass-surface);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  border: 1rpx solid var(--glass-edge);
+  box-shadow: inset 0 2rpx 0 var(--glass-specular);
   font-size: 23rpx;
   color: var(--ink-3);
   font-weight: 600;
   flex: none;
+  transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1), color 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tag-pill.active {
   background: var(--tag-active-bg);
   color: var(--on-accent);
   border-color: transparent;
+  box-shadow: inset 0 2rpx 0 var(--glass-specular);
 }
 
 /* 真正错落的两列瀑布流 */
@@ -227,7 +252,7 @@
   background: var(--bg-sunken);
   border: 1rpx solid var(--img-stroke);
   box-shadow: 0 12rpx 28rpx -18rpx var(--card-shadow);
-  transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .photo-card:active,
@@ -269,8 +294,13 @@
   display: flex;
   align-items: center;
   gap: 6rpx;
-  background: var(--bg-pill-float);
-  backdrop-filter: blur(10px);
+  background: var(--glass-surface-strong);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  border: 1rpx solid var(--glass-edge);
+  box-shadow:
+    inset 0 2rpx 0 var(--glass-specular),
+    0 8rpx 20rpx -14rpx var(--glass-shadow);
   padding: 6rpx 14rpx;
   border-radius: 999rpx;
   font-size: 24rpx;
@@ -308,7 +338,9 @@
 
 .pill-vote.on {
   background: var(--danger);
+  border-color: transparent;
   color: var(--on-accent);
+  box-shadow: 0 10rpx 24rpx -14rpx var(--danger-shadow);
 }
 
 .heart-svg {
@@ -498,7 +530,7 @@
 .fab-upload {
   position: fixed;
   right: 28rpx;
-  bottom: calc(144rpx + env(safe-area-inset-bottom));
+  bottom: calc(158rpx + env(safe-area-inset-bottom));
   z-index: 50;
   height: 84rpx;
   padding: 0 28rpx;
@@ -510,8 +542,10 @@
   align-items: center;
   justify-content: center;
   gap: 10rpx;
-  box-shadow: 0 14rpx 32rpx -8rpx var(--danger-shadow);
-  transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  box-shadow:
+    inset 0 2rpx 0 var(--glass-specular),
+    0 14rpx 32rpx -8rpx var(--danger-shadow);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .fab-upload.fab-compact {
@@ -549,7 +583,7 @@
   justify-content: flex-end;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sheet-mask.open {
@@ -558,7 +592,11 @@
 }
 
 .detail-sheet {
-  background: var(--bg-sheet);
+  background: var(--glass-surface-strong);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  border: 1rpx solid var(--glass-edge);
+  border-bottom: none;
   border-radius: 36rpx 36rpx 0 0;
   max-height: 88vh;
   display: flex;
@@ -567,7 +605,13 @@
   padding-bottom: env(safe-area-inset-bottom);
   opacity: 0;
   transform: translateY(48rpx) scale(0.98);
-  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 140ms cubic-bezier(0.2, 0.8, 0.2, 1), height 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  box-shadow:
+    inset 0 2rpx 0 var(--glass-specular),
+    0 -24rpx 60rpx -24rpx var(--glass-shadow);
+  transition:
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sheet-mask.open .detail-sheet {
@@ -581,6 +625,13 @@
 
 .detail-sheet.detent-large {
   height: 88vh;
+}
+
+/* 上传元数据抽屉：高度随内容自适应，与详情抽屉共用同一液态玻璃表面 */
+.detail-sheet.upload-sheet {
+  height: auto;
+  max-height: 82vh;
+  background: var(--glass-surface-strong);
 }
 
 .detail-sheet.dragging {
@@ -701,7 +752,7 @@
 }
 
 .detail-sheet.detent-medium .sheet-photo-wrap {
-  max-height: 31vh;
+  max-height: 27vh;
 }
 
 .detail-sheet.detent-large .sheet-photo-wrap {
@@ -845,6 +896,19 @@
   font-size: 24rpx;
 }
 
+@media (prefers-reduced-transparency: reduce) {
+  .hero-code,
+  .hero-ballot,
+  .seg-tabs,
+  .tag-pill,
+  .pill-author,
+  .pill-vote,
+  .detail-sheet {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sheet-mask,
   .detail-sheet,
@@ -887,17 +951,38 @@
   box-sizing: border-box;
   width: 100%;
   height: 84rpx;
-  padding: 20rpx 24rpx;
+  line-height: 84rpx;
+  padding: 0 24rpx;
   border-radius: 22rpx;
   background: var(--bg-sunken);
+  border: 1rpx solid var(--line);
   color: var(--ink);
   font-size: 28rpx;
 }
 
-.upload-story { height: 180rpx; }
+.upload-story {
+  height: 180rpx;
+  line-height: 1.5;
+  padding: 20rpx 24rpx;
+}
+
 .upload-actions { justify-content: space-between; }
+
+.upload-actions .sheet-chip-btn {
+  height: 74rpx;
+  min-height: 74rpx;
+  padding: 0 28rpx;
+  font-size: 24rpx;
+}
+
+.upload-actions .cmt-send {
+  height: 74rpx;
+  min-height: 74rpx;
+  line-height: 74rpx !important;
+}
+
 .sheet-place {
-  margin: 20rpx 28rpx 0;
+  margin: 0 0 8rpx;
   color: var(--gold-ink);
   font-size: 25rpx;
   word-break: break-all;

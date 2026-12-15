@@ -5,9 +5,17 @@ var dragging = false;
 var detent = 'medium';
 var winH = 753;
 
+// 超边界拖拽的橡皮筋阻尼系数：越界越多，位移增长越慢
+var RUBBER_BAND = 0.35;
+
 function getClientY(e) {
   var t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
   return t ? t.clientY : 0;
+}
+
+function damped(value, limit, factor) {
+  if (value <= limit) return value;
+  return limit + (value - limit) * factor;
 }
 
 function touchStart(e, ins) {
@@ -32,16 +40,26 @@ function touchMove(e, ins) {
   var sheet = ins.selectComponent('.detail-sheet');
   if (!sheet) return;
   if (dy >= 0) {
+    // 下拉关闭：中档超过 18% 视口高度、大档超过 8% 视口高度后进入橡皮筋阻尼
+    var downLimit = Math.round(winH * (detent === 'large' ? 0.08 : 0.18));
+    var resisted = Math.round(damped(dy, downLimit, RUBBER_BAND));
     sheet.setStyle({
-      transform: 'translate3d(0, ' + Math.round(dy) + 'px, 0)',
+      transform: 'translate3d(0, ' + resisted + 'px, 0)',
       height: '',
     });
   } else if (detent === 'medium') {
+    // 中档上拉：超过可展开上限后进入橡皮筋阻尼，避免高度硬截断
     var maxExpand = Math.round(winH * 0.26);
-    var expand = Math.min(maxExpand, Math.round(-dy));
+    var expand = Math.round(damped(-dy, maxExpand, RUBBER_BAND));
     sheet.setStyle({
       transform: 'translate3d(0, 0, 0)',
       height: 'calc(62vh + ' + expand + 'px)',
+    });
+  } else {
+    // 大档已到最大高度，上拉不越界，回弹复位内联样式
+    sheet.setStyle({
+      transform: 'translate3d(0, 0, 0)',
+      height: '',
     });
   }
   return false;

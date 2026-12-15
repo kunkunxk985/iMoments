@@ -9,10 +9,15 @@
   display: flex;
   align-items: center;
   gap: 12rpx;
-  background: var(--bg-glass);
+  background: var(--glass-surface-strong);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
   padding: 8rpx 20rpx 8rpx 10rpx;
   border-radius: 999rpx;
-  border: 1rpx solid var(--line);
+  border: 1rpx solid var(--glass-edge);
+  box-shadow:
+    inset 0 2rpx 0 var(--glass-specular),
+    0 10rpx 24rpx -18rpx var(--glass-shadow);
 }
 
 .user-dot {
@@ -44,7 +49,11 @@
 .uid-pill {
   font-size: 22rpx;
   color: var(--gold);
-  background: var(--tint-gold);
+  background: var(--glass-surface);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  border: 1rpx solid var(--glass-edge);
+  box-shadow: inset 0 2rpx 0 var(--glass-specular);
   padding: 8rpx 18rpx;
   border-radius: 999rpx;
   font-weight: 600;
@@ -102,7 +111,12 @@
   top: 18rpx;
   left: 18rpx;
   background: var(--bg-badge-dark);
-  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+  border: 1rpx solid var(--glass-edge);
+  box-shadow:
+    inset 0 2rpx 0 var(--glass-specular),
+    0 10rpx 22rpx -16rpx var(--glass-shadow);
   color: var(--on-accent);
   font-size: 22rpx;
   font-weight: 600;
@@ -160,7 +174,11 @@
 }
 
 .pill-live {
-  background: var(--tint-gold-strong);
+  background: var(--glass-surface);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  border: 1rpx solid var(--glass-edge);
+  box-shadow: inset 0 2rpx 0 var(--glass-specular);
   color: var(--gold);
   font-size: 22rpx;
   padding: 6rpx 16rpx;
@@ -200,7 +218,7 @@
   gap: 8rpx;
   font-size: 26rpx;
   font-weight: 600;
-  transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .hero-action-primary {
@@ -275,7 +293,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
-  transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .slim-left {
@@ -327,7 +345,7 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .join-scan-svg {
@@ -384,7 +402,7 @@
   display: flex;
   align-items: center;
   gap: 20rpx;
-  transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .room-thumb {
@@ -470,6 +488,16 @@
 .sk-sub {
   width: 44%;
   height: 24rpx;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .user-pill,
+  .uid-pill,
+  .hero-live-badge,
+  .pill-live {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

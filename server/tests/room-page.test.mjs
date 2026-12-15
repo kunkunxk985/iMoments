@@ -309,6 +309,29 @@ test('optimistic handleInteract patches only the tapped card path without reload
   assert.equal(lastPatch['me.remaining'], 4);
 });
 
+test('delete label stays idle while the confirmation modal is open and flips to busy only after confirm', async () => {
+  const { page, wx, api } = await setup();
+  const modal = Promise.withResolvers();
+  const gate = Promise.withResolvers();
+  wx.showModal = opts => modal.resolve(opts);
+  api.deleteRoom = slug => {
+    assert.equal(page.data.deleteBusy, true, 'busy state must be set before the delete request');
+    return gate.promise;
+  };
+  const deleting = page.handleDeleteRoom();
+  const opts = await modal.promise;
+  assert.equal(page.data.deleting, true);
+  assert.equal(page.data.deleteBusy, false, 'modal open must not look like deletion is already running');
+  opts.success({ confirm: true });
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(page.data.deleteBusy, true);
+  gate.resolve({});
+  await deleting;
+  assert.equal(page.data.deleteBusy, false);
+  assert.ok(pageFile('wxml').includes("deleteBusy ? '删除中…' : '删除活动'"));
+});
+
 test('WXS gesture snap handler transitions detents and dual-layer detail marks full image ready', async () => {
   const { page, bar } = await setup();
   await page.openDetail(event({ id: 1 }));

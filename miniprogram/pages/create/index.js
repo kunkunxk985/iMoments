@@ -15,6 +15,10 @@ Page({
     submitting: false,
   },
 
+  onShow() {
+    if (typeof ICONS.pick === 'function') this.setData({ icons: ICONS.pick() });
+  },
+
   onFieldInput(e) {
     const field = e.currentTarget.dataset.field;
     this.setData({ [field]: e.detail.value });
