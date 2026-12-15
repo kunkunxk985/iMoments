@@ -187,19 +187,21 @@ export function application({ db, storage, BackendError }) {
 
   async function signImages(moments) {
     const map = new Map();
-    for (const moment of moments) {
-      if (!moment.object_path || moment.status !== 'ready') continue;
+    await Promise.all(moments.map(async moment => {
+      if (!moment.object_path || moment.status !== 'ready') return;
       try {
-        const full = await storage.createSignedUrl(moment.object_path, 3600);
-        const thumb = moment.thumb_path ? await storage.createSignedUrl(moment.thumb_path, 3600) : full;
-        const orig = moment.original_path ? await storage.createSignedUrl(moment.original_path, 3600) : null;
+        const [full, thumb, orig] = await Promise.all([
+          storage.createSignedUrl(moment.object_path, 3600),
+          moment.thumb_path ? storage.createSignedUrl(moment.thumb_path, 3600) : Promise.resolve(null),
+          moment.original_path ? storage.createSignedUrl(moment.original_path, 3600) : Promise.resolve(null),
+        ]);
         map.set(moment.id, {
           image_url: full.signedUrl,
-          thumb_url: thumb.signedUrl,
+          thumb_url: thumb ? thumb.signedUrl : full.signedUrl,
           original_url: orig ? orig.signedUrl : full.signedUrl,
         });
       } catch { fail('storage_unavailable', 503); }
-    }
+    }));
     return map;
   }
   async function coverUrl(room) {
@@ -248,7 +250,8 @@ export function application({ db, storage, BackendError }) {
       image_url: urls.image_url || null,
       thumb_url: urls.thumb_url || urls.image_url || null,
       original_url: urls.original_url || urls.image_url || null,
-      liked: state.liked.includes(moment.id), voted: state.voted.includes(moment.id),
+      liked: state.likedSet ? state.likedSet.has(moment.id) : state.liked.includes(moment.id),
+      voted: state.votedSet ? state.votedSet.has(moment.id) : state.voted.includes(moment.id),
       mine: isActor(state.ident, moment.author_id),
       can_delete: isActor(state.ident, moment.author_id) || isActor(state.ident, room.creator_id),
     };
@@ -272,16 +275,18 @@ export function application({ db, storage, BackendError }) {
 
   async function roomView(room, ident) {
     const moments = rows(await db.from('moments').select(MOMENT_COLS).eq('room_id', room.id).eq('status', 'ready').order('created_at', { ascending: false }).limit(MAX_ROOM_MOMENTS)) || [];
-    const images = await signImages(moments);
     const state = await myState(room, ident);
     state.voterId = ident.id;
     state.ident = ident;
+    state.likedSet = new Set(state.liked);
+    state.votedSet = new Set(state.voted);
     const ranks = rankMap(moments);
     const profiles = await loadProfiles([room.creator_id, ...moments.map(m => m.author_id)]);
+    const [images, roomCover] = await Promise.all([signImages(moments), coverUrl(room)]);
     const items = moments.map(moment => publicMoment(moment, images, state, room, ranks, profiles));
     const participants = new Set(moments.map(moment => moment.author_id)).size;
     return {
-      room: publicRoom(room, await coverUrl(room), ident, profiles),
+      room: publicRoom(room, roomCover, ident, profiles),
       moments: items,
       me: { liked: state.liked, voted: state.voted, used: state.used, remaining: state.remaining, authenticated: ident.authenticated, name: ident.name, avatar_url: ident.avatar_url },
       stats: {
@@ -485,16 +490,13 @@ export function application({ db, storage, BackendError }) {
         if (room && room.visibility === 'private') unlocked.push(room);
       }
       const profiles = await loadProfiles([...publicRooms, ...unlocked].map(r => r.creator_id));
-      const withCover = async list => {
-        const out = [];
-        for (const room of list) out.push(publicRoom(room, await coverUrl(room), ident, profiles));
-        return out;
-      };
+      const withCover = list => Promise.all(list.map(async room => publicRoom(room, await coverUrl(room), ident, profiles)));
       const publicIds = new Set(publicRooms.map(room => room.id));
       const totals = rows(await db.from('moments').select('id,room_id').eq('status', 'ready').limit(1000)) || [];
+      const [roomsOut, unlockedOut] = await Promise.all([withCover(publicRooms), withCover(unlocked)]);
       return Response.json({
-        rooms: await withCover(publicRooms),
-        unlocked: await withCover(unlocked),
+        rooms: roomsOut,
+        unlocked: unlockedOut,
         stats: { rooms: publicRooms.length, moments: totals.filter(moment => publicIds.has(moment.room_id)).length },
         me: { id: ident.id, authenticated: ident.authenticated, account: publicAccount(ident.account) },
       });
@@ -698,11 +700,11 @@ export function application({ db, storage, BackendError }) {
       }));
       let full, thumb, original = null;
       try {
-        full = await storage.createSignedUploadUrl(objectPath, { upsert: false, contentType: body.content_type });
-        thumb = await storage.createSignedUploadUrl(thumbPath, { upsert: false, contentType: 'image/jpeg' });
-        if (originalPath) {
-          original = await storage.createSignedUploadUrl(originalPath, { upsert: false, contentType: origType });
-        }
+        [full, thumb, original] = await Promise.all([
+          storage.createSignedUploadUrl(objectPath, { upsert: false, contentType: body.content_type }),
+          storage.createSignedUploadUrl(thumbPath, { upsert: false, contentType: 'image/jpeg' }),
+          originalPath ? storage.createSignedUploadUrl(originalPath, { upsert: false, contentType: origType }) : Promise.resolve(null),
+        ]);
       } catch { fail('storage_unavailable', 503); }
       return Response.json({
         id, full, thumb, original,

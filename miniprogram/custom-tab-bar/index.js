@@ -1,4 +1,5 @@
 const ICONS = require('../utils/icons');
+const { vibrateLight } = require('../utils/haptics');
 
 Component({
   data: {
@@ -14,6 +15,7 @@ Component({
   methods: {
     switchTab(e) {
       const { path, index } = e.currentTarget.dataset;
+      if (this.data.selected !== index) vibrateLight();
       this.setData({ selected: index });
       wx.switchTab({ url: path });
     },

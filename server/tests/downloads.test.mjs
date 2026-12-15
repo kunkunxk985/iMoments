@@ -181,3 +181,32 @@ test('403 forgets locked album and falls back to accessible album', async () => 
   assert.equal(page.data.room.slug, 'b');
   assert.equal(app.globalData.activeRoomSlug, 'b');
 });
+
+test('SWR switchRoom paints cached album immediately without loading flash and prefetches downloads concurrently', async () => {
+  const { page, api, wx } = setup('a');
+  await page.loadData();
+  await page.switchRoom(tap({ slug: 'b' }));
+  let resolveSlow;
+  api.roomDetail = () => new Promise(r => { resolveSlow = r; });
+  const switching = page.switchRoom(tap({ slug: 'a' }));
+  // Cached 'a' renders synchronously without flipping loading=true
+  assert.equal(page.data.loading, false);
+  assert.equal(page.data.room.slug, 'a');
+  resolveSlow(detail('a', [10, 11, 12, 13, 14]));
+  await switching;
+  assert.equal(page.data.moments.length, 5);
+
+  let maxConcurrentDownloads = 0;
+  let activeDownloads = 0;
+  wx.downloadFile = o => {
+    activeDownloads++;
+    maxConcurrentDownloads = Math.max(maxConcurrentDownloads, activeDownloads);
+    setTimeout(() => {
+      activeDownloads--;
+      o.success({ statusCode: 200, tempFilePath: o.url });
+    }, 10);
+  };
+  await page.handleBatchSave();
+  assert.ok(maxConcurrentDownloads >= 2, `expected concurrent download prefetch, got ${maxConcurrentDownloads}`);
+  assert.equal(page.data.selectedCount, 0);
+});

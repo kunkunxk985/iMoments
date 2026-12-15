@@ -24,10 +24,30 @@ Page({
       this.getTabBar().setData({ selected: 0 });
     }
     const app = getApp();
-    this.setData({
-      account: app.globalData.account,
-      savedCount: app.globalData.savedCount || 0,
-    });
+    const cached = typeof api.peekRooms === 'function' ? api.peekRooms() : null;
+    if (cached && !this.data.rooms.length) {
+      const merged = [...(cached.unlocked || []), ...(cached.rooms || [])];
+      const seen = new Set();
+      const rooms = [];
+      for (const r of merged) {
+        if (!r?.slug || seen.has(r.slug)) continue;
+        seen.add(r.slug);
+        rooms.push({ ...r, modeLabel: MODE_LABELS[r.mode] || r.mode });
+      }
+      const activeSlug = app.globalData.activeRoomSlug;
+      const currentRoom = rooms.find(r => r.slug === activeSlug) || rooms[0] || null;
+      this.setData({
+        rooms,
+        currentRoom,
+        account: app.globalData.account || cached.me?.account || null,
+        savedCount: app.globalData.savedCount || 0,
+      });
+    } else {
+      this.setData({
+        account: app.globalData.account,
+        savedCount: app.globalData.savedCount || 0,
+      });
+    }
     this.loadRooms();
   },
 
@@ -44,7 +64,7 @@ Page({
     const activeSlug = app.globalData.activeRoomSlug;
     const request = this._load = {};
     const current = () => this._load === request && activeSlug === app.globalData.activeRoomSlug;
-    this.setData({ loading: true });
+    if (!this.data.rooms.length) this.setData({ loading: true });
     try {
       const res = await api.rooms();
       if (!current()) return;
@@ -79,6 +99,7 @@ Page({
         currentRoom,
         account: app.globalData.account,
       });
+      if (nextSlug && typeof api.prefetchRoom === 'function') api.prefetchRoom(nextSlug);
     } catch {
       if (current()) wx.showToast({ title: '加载失败，请下拉重试', icon: 'none' });
     } finally {

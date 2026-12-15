@@ -1,6 +1,6 @@
 // Standalone Disk Object Storage with HMAC-SHA256 Signed URLs.
 // Supports both standard PUT binary uploads AND POST multipart/form-data (for WeChat wx.uploadFile!).
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, createSecretKey, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, rmdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 
@@ -28,18 +28,21 @@ function safeObjectPath(rootDir, objectPath) {
 
 export function createDiskStorage({ dataDir, signingSecret, publicOrigin = '' }) {
   const rootDir = resolve(dataDir);
-  const secret = signingSecret || 'imoments-local-dev-secret-change-in-prod';
+  const secretKey = createSecretKey(Buffer.from(signingSecret || 'imoments-local-dev-secret-change-in-prod', 'utf8'));
+  const originPrefix = publicOrigin.replace(/\/+$/, '');
 
   function signToken(payloadObj) {
     const body = b64urlEncode(JSON.stringify(payloadObj));
-    const sig = createHmac('sha256', secret).update(body).digest('base64url');
+    const sig = createHmac('sha256', secretKey).update(body).digest('base64url');
     return `${body}.${sig}`;
   }
 
   function verifyToken(token) {
     if (typeof token !== 'string' || !token.includes('.')) return null;
-    const [body, sig] = token.split('.');
-    const expected = createHmac('sha256', secret).update(body).digest('base64url');
+    const dotIdx = token.indexOf('.');
+    const body = token.slice(0, dotIdx);
+    const sig = token.slice(dotIdx + 1);
+    const expected = createHmac('sha256', secretKey).update(body).digest('base64url');
     const a = Buffer.from(sig);
     const b = Buffer.from(expected);
     if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
@@ -54,9 +57,8 @@ export function createDiskStorage({ dataDir, signingSecret, publicOrigin = '' })
 
   function buildUrl(op, objectPath, ttlSeconds = 3600, contentType = '') {
     const token = signToken({ op, path: objectPath, exp: Date.now() + ttlSeconds * 1000, ct: contentType });
-    const prefix = publicOrigin.replace(/\/+$/, '');
     const segment = op === 'upload' ? 'upload/sign' : 'sign';
-    return `${prefix}/storage/v1/object/${segment}/${objectPath}?token=${encodeURIComponent(token)}`;
+    return `${originPrefix}/storage/v1/object/${segment}/${objectPath}?token=${encodeURIComponent(token)}`;
   }
 
   const storage = {
@@ -87,9 +89,7 @@ export function createDiskStorage({ dataDir, signingSecret, publicOrigin = '' })
     },
     async deleteObjects(paths) {
       const unique = [...new Set((paths || []).filter(Boolean))];
-      for (const p of unique) {
-        await storage.deleteObject(p).catch(() => {});
-      }
+      await Promise.all(unique.map(p => storage.deleteObject(p).catch(() => {})));
     },
     async download(path) {
       const filePath = safeObjectPath(rootDir, path);

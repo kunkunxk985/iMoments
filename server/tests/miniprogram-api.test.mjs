@@ -246,3 +246,28 @@ test('app.js setActiveRoom clears im_active_slug on empty slug and ICONS.modalDa
   assert.equal(capturedApp.globalData.activeRoomSlug, '');
   assert.equal(storage.has('im_active_slug'), false);
 });
+
+test('api SWR cache hydrates immediately via peek* and deduplicates concurrent identical GETs', async () => {
+  const { wxMock, calls } = createWxMock();
+  wxMock.request = ({ url, method, data, header, success }) => {
+    calls.requests.push({ url, method, data, header });
+    setTimeout(() => {
+      if (url.includes('/api/rooms/r-fast')) {
+        success?.({ statusCode: 200, data: { room: { slug: 'r-fast', title: '快取', cover_url: '/a.jpg' }, moments: [] } });
+      } else {
+        success?.({ statusCode: 200, data: { rooms: [{ slug: 'r-fast', title: '快取' }], unlocked: [] } });
+      }
+    }, 5);
+  };
+  const { api } = loadMiniprogramApi(wxMock);
+  assert.equal(api.peekRoomDetail('r-fast'), null);
+
+  const [d1, d2] = await Promise.all([api.roomDetail('r-fast'), api.roomDetail('r-fast')]);
+  assert.equal(calls.requests.length, 1);
+  assert.equal(d1.room.slug, 'r-fast');
+  assert.equal(d2.room.slug, 'r-fast');
+  assert.equal(api.peekRoomDetail('r-fast').room.title, '快取');
+
+  await api.rooms();
+  assert.equal(api.peekRooms().rooms[0].slug, 'r-fast');
+});

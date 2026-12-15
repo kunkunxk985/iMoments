@@ -1,6 +1,68 @@
 const { getApiBase, getCloudConfig, isUseCloud, resolveMediaUrl } = require('./config');
 
 let _cloudInitedEnv = null;
+const _memCache = {};
+const _inflight = {};
+const _STORAGE_CACHE_KEYS = {
+  rooms: 'im_swr_rooms',
+  me: 'im_swr_me',
+};
+
+function cacheRoomKey(slug) {
+  return `im_swr_room_${slug}`;
+}
+
+function readSwr(key, storageKey) {
+  if (_memCache[key]) return _memCache[key];
+  if (storageKey && typeof wx !== 'undefined' && typeof wx.getStorageSync === 'function') {
+    try {
+      const stored = wx.getStorageSync(storageKey);
+      if (stored && stored.data) {
+        _memCache[key] = stored;
+        return stored;
+      }
+    } catch { /* ignore */ }
+  }
+  return null;
+}
+
+function writeSwr(key, data, storageKey) {
+  const entry = { ts: Date.now(), data };
+  _memCache[key] = entry;
+  if (storageKey && typeof wx !== 'undefined') {
+    try {
+      if (typeof wx.setStorage === 'function') wx.setStorage({ key: storageKey, data: entry });
+      else if (typeof wx.setStorageSync === 'function') wx.setStorageSync(storageKey, entry);
+    } catch { /* ignore */ }
+  }
+  return data;
+}
+
+function clearSwr(key, storageKey) {
+  delete _memCache[key];
+  if (storageKey && typeof wx !== 'undefined' && typeof wx.removeStorageSync === 'function') {
+    try { wx.removeStorageSync(storageKey); } catch { /* ignore */ }
+  }
+}
+
+function clearAllSwr() {
+  for (const k of Object.keys(_memCache)) delete _memCache[k];
+  if (typeof wx !== 'undefined' && typeof wx.removeStorageSync === 'function') {
+    try {
+      wx.removeStorageSync(_STORAGE_CACHE_KEYS.rooms);
+      wx.removeStorageSync(_STORAGE_CACHE_KEYS.me);
+    } catch { /* ignore */ }
+  }
+}
+
+function dedupFetch(key, fetcher) {
+  if (_inflight[key]) return _inflight[key];
+  const p = Promise.resolve()
+    .then(fetcher)
+    .finally(() => { delete _inflight[key]; });
+  _inflight[key] = p;
+  return p;
+}
 
 function ensureCloudInit(env) {
   if (!wx.cloud || typeof wx.cloud.init !== 'function') return;
@@ -196,7 +258,11 @@ module.exports = {
   resolveMediaUrl,
 
   me() {
-    return request('/api/me');
+    return dedupFetch('me', async () => writeSwr('me', await request('/api/me'), _STORAGE_CACHE_KEYS.me));
+  },
+
+  peekMe() {
+    return readSwr('me', _STORAGE_CACHE_KEYS.me)?.data || null;
   },
 
   wechatLogin({ displayName = '', avatarUrl = '' } = {}) {
@@ -216,6 +282,7 @@ module.exports = {
               },
             });
             if (res.token) setAccountToken(res.token);
+            clearAllSwr();
             resolve(res);
           } catch (err) {
             reject(err);
@@ -229,17 +296,32 @@ module.exports = {
   async logout() {
     try { await request('/api/auth/logout', { method: 'POST', data: {} }); } catch { /* ignore */ }
     setAccountToken('');
+    clearAllSwr();
   },
 
-  async rooms() {
-    const codes = getUnlockedCodes();
-    const qs = codes.length ? `?codes=${encodeURIComponent(codes.join(','))}` : '';
-    const res = await request(`/api/rooms${qs}`);
+  peekRooms() {
+    const raw = readSwr('rooms', _STORAGE_CACHE_KEYS.rooms)?.data;
+    if (!raw) return null;
     return {
-      ...res,
-      rooms: (res.rooms || []).map(normalizeRoom),
-      unlocked: (res.unlocked || []).map(normalizeRoom),
+      ...raw,
+      rooms: (raw.rooms || []).map(normalizeRoom),
+      unlocked: (raw.unlocked || []).map(normalizeRoom),
     };
+  },
+
+  rooms() {
+    return dedupFetch('rooms', async () => {
+      const codes = getUnlockedCodes();
+      const qs = codes.length ? `?codes=${encodeURIComponent(codes.join(','))}` : '';
+      const res = await request(`/api/rooms${qs}`);
+      const normalized = {
+        ...res,
+        rooms: (res.rooms || []).map(normalizeRoom),
+        unlocked: (res.unlocked || []).map(normalizeRoom),
+      };
+      writeSwr('rooms', res, _STORAGE_CACHE_KEYS.rooms);
+      return normalized;
+    });
   },
 
   async createRoom(payload) {
@@ -251,6 +333,7 @@ module.exports = {
     if (res.room?.visibility === 'private' && res.room?.code) {
       saveRoomCode(res.room.slug, res.room.code);
     }
+    clearSwr('rooms', _STORAGE_CACHE_KEYS.rooms);
     return { ...res, room: normalizeRoom(res.room) };
   },
 
@@ -260,10 +343,12 @@ module.exports = {
       data: { code },
     });
     if (res.room?.slug) saveRoomCode(res.room.slug, res.room.code || code);
+    clearSwr('rooms', _STORAGE_CACHE_KEYS.rooms);
     return { ...res, room: normalizeRoom(res.room) };
   },
 
   forgetRoom(slug) {
+    clearSwr(`room:${slug}`, cacheRoomKey(slug));
     const codes = { ...(wx.getStorageSync('im_room_codes') || {}) };
     const code = codes[slug];
     if (!code) return;
@@ -280,23 +365,47 @@ module.exports = {
       method: 'POST', data: {}, headers: code ? { 'x-room-code': code } : {},
     });
     this.forgetRoom(slug);
+    clearSwr('rooms', _STORAGE_CACHE_KEYS.rooms);
     return result;
   },
 
-  async roomDetail(slug) {
-    const code = getRoomCode(slug);
-    const res = await request(`/api/rooms/${encodeURIComponent(slug)}`, {
-      headers: code ? { 'x-room-code': code } : {},
-    });
+  peekRoomDetail(slug) {
+    if (!slug) return null;
+    const raw = readSwr(`room:${slug}`, cacheRoomKey(slug))?.data;
+    if (!raw) return null;
     return {
-      ...res,
-      room: normalizeRoom(res.room),
-      moments: (res.moments || []).map(normalizeMoment),
+      ...raw,
+      room: normalizeRoom(raw.room),
+      moments: (raw.moments || []).map(normalizeMoment),
     };
+  },
+
+  roomDetail(slug) {
+    return dedupFetch(`room:${slug}`, async () => {
+      const code = getRoomCode(slug);
+      const res = await request(`/api/rooms/${encodeURIComponent(slug)}`, {
+        headers: code ? { 'x-room-code': code } : {},
+      });
+      const normalized = {
+        ...res,
+        room: normalizeRoom(res.room),
+        moments: (res.moments || []).map(normalizeMoment),
+      };
+      writeSwr(`room:${slug}`, res, cacheRoomKey(slug));
+      return normalized;
+    });
+  },
+
+  prefetchRoom(slug) {
+    if (!slug || _inflight[`room:${slug}`]) return;
+    const cached = _memCache[`room:${slug}`];
+    if (cached && Date.now() - cached.ts < 2500) return;
+    this.roomDetail(slug).catch(() => {});
   },
 
   toggleLike(slug, momentId) {
     const code = getRoomCode(slug);
+    clearSwr(`room:${slug}`);
     return request(`/api/moments/${momentId}/like`, {
       method: 'POST',
       data: {},
@@ -306,6 +415,7 @@ module.exports = {
 
   toggleVote(slug, momentId, voting) {
     const code = getRoomCode(slug);
+    clearSwr(`room:${slug}`);
     return request(`/api/moments/${momentId}/${voting ? 'vote' : 'unvote'}`, {
       method: 'POST',
       data: {},
@@ -315,6 +425,8 @@ module.exports = {
 
   deleteMoment(slug, momentId) {
     const code = getRoomCode(slug);
+    clearSwr(`room:${slug}`, cacheRoomKey(slug));
+    clearSwr('rooms', _STORAGE_CACHE_KEYS.rooms);
     return request(`/api/moments/${momentId}/delete`, {
       method: 'POST',
       data: {},
@@ -324,6 +436,7 @@ module.exports = {
 
   revealRoom(slug) {
     const code = getRoomCode(slug);
+    clearSwr(`room:${slug}`, cacheRoomKey(slug));
     return request(`/api/rooms/${encodeURIComponent(slug)}/reveal`, {
       method: 'POST',
       data: {},
@@ -340,6 +453,7 @@ module.exports = {
 
   aiAward(slug) {
     const code = getRoomCode(slug);
+    clearSwr(`room:${slug}`, cacheRoomKey(slug));
     return request(`/api/rooms/${encodeURIComponent(slug)}/ai-award`, {
       method: 'POST',
       data: {},
@@ -347,20 +461,34 @@ module.exports = {
     });
   },
 
-  async momentDetail(slug, momentId) {
-    const code = getRoomCode(slug);
-    const res = await request(`/api/moments/${momentId}`, {
-      headers: code ? { 'x-room-code': code } : {},
-    });
+  peekMomentDetail(slug, momentId) {
+    const raw = readSwr(`moment:${slug}:${momentId}`)?.data;
+    if (!raw) return null;
     return {
-      ...res,
-      moment: res.moment ? normalizeMoment(res.moment) : null,
-      comments: res.comments || [],
+      ...raw,
+      moment: raw.moment ? normalizeMoment(raw.moment) : null,
+      comments: raw.comments || [],
     };
+  },
+
+  momentDetail(slug, momentId) {
+    return dedupFetch(`moment:${slug}:${momentId}`, async () => {
+      const code = getRoomCode(slug);
+      const res = await request(`/api/moments/${momentId}`, {
+        headers: code ? { 'x-room-code': code } : {},
+      });
+      writeSwr(`moment:${slug}:${momentId}`, res);
+      return {
+        ...res,
+        moment: res.moment ? normalizeMoment(res.moment) : null,
+        comments: res.comments || [],
+      };
+    });
   },
 
   postComment(slug, momentId, body, authorName) {
     const code = getRoomCode(slug);
+    clearSwr(`moment:${slug}:${momentId}`);
     return request(`/api/moments/${momentId}/comments`, {
       method: 'POST',
       data: { body, author_name: authorName || '微信好友' },
@@ -416,7 +544,7 @@ module.exports = {
     });
   },
 
-  // Native WeChat photo upload pipeline: compress display/thumb variants -> reserve signed URLs -> wx.uploadFile -> complete
+  // Native WeChat photo upload pipeline: compress display/thumb concurrently -> reserve signed URLs -> parallel wx.uploadFile -> complete
   async uploadPhoto({ slug, filePath, imageType, size, width, height, tag, place = '', story = '', authorName = '' }) {
     const code = getRoomCode(slug);
     const headers = code ? { 'x-room-code': code } : {};
@@ -425,10 +553,16 @@ module.exports = {
     const safeW = Math.min(Math.max(Number(width) || 1200, 100), 12000);
     const safeH = Math.min(Math.max(Number(height) || 1600, 100), 12000);
 
-    const fullPath = await this.compressImageVariant(filePath, { quality: 80 });
-    const thumbPath = await this.compressImageVariant(filePath, { quality: 50, compressedWidth: 720 });
-    const fullSize = checkPhotoSize(await this.measureFileSize(fullPath, origSize), 12);
-    const thumbSize = checkPhotoSize(await this.measureFileSize(thumbPath, origSize), 2);
+    const [fullPath, thumbPath] = await Promise.all([
+      this.compressImageVariant(filePath, { quality: 80 }),
+      this.compressImageVariant(filePath, { quality: 50, compressedWidth: 720 }),
+    ]);
+    const [fullRawSize, thumbRawSize] = await Promise.all([
+      this.measureFileSize(fullPath, origSize),
+      this.measureFileSize(thumbPath, origSize),
+    ]);
+    const fullSize = checkPhotoSize(fullRawSize, 12);
+    const thumbSize = checkPhotoSize(thumbRawSize, 2);
 
     const ticket = await request(`/api/rooms/${encodeURIComponent(slug)}/uploads`, {
       method: 'POST',
@@ -451,11 +585,14 @@ module.exports = {
       },
     });
 
-    await uploadFileToSignedUrl(ticket.full.signedUrl, fullPath);
-    await uploadFileToSignedUrl(ticket.thumb.signedUrl, thumbPath);
-    if (ticket.original?.signedUrl) {
-      await uploadFileToSignedUrl(ticket.original.signedUrl, filePath);
-    }
+    await Promise.all([
+      uploadFileToSignedUrl(ticket.full.signedUrl, fullPath),
+      uploadFileToSignedUrl(ticket.thumb.signedUrl, thumbPath),
+      ...(ticket.original?.signedUrl ? [uploadFileToSignedUrl(ticket.original.signedUrl, filePath)] : []),
+    ]);
+
+    clearSwr(`room:${slug}`, cacheRoomKey(slug));
+    clearSwr('rooms', _STORAGE_CACHE_KEYS.rooms);
 
     return request(`/api/moments/${ticket.id}/complete`, {
       method: 'POST',

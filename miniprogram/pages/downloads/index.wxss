@@ -25,7 +25,7 @@
 }
 
 .dl-album.active {
-  background: var(--brand);
+  background: var(--tag-active-bg);
   color: var(--on-accent);
   font-weight: 600;
 }
@@ -222,6 +222,25 @@
   height: 72rpx;
   padding: 0 32rpx;
   font-size: 25rpx;
+}
+
+.dl-sk-summary {
+  min-height: 168rpx;
+}
+
+.dl-sk-title {
+  width: 52%;
+  height: 32rpx;
+}
+
+.dl-sk-metrics {
+  width: 100%;
+  height: 54rpx;
+}
+
+.dl-sk-author {
+  width: 60%;
+  height: 24rpx;
 }
 
 @media (prefers-reduced-motion: reduce) {

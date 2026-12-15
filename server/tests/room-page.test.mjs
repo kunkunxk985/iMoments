@@ -261,3 +261,67 @@ test('confirmUpload preserves safe newlines in story, strips control chars in pl
   await page.handleDeleteRoom();
   assert.match(modalOpts.confirmColor, /^#[0-9a-f]{6}$/i);
 });
+
+test('optimistic handleInteract patches only the tapped card path without reloading 200 photos and rolls back on error', async () => {
+  const { page, api, updates } = await setup();
+  const moments = Array.from({ length: 200 }, (_, id) => ({
+    id: `m-${id}`, author_name: '友', tag: '春', likes: 1, liked: false, votes: 0, voted: false,
+  }));
+  let detailFetches = 0;
+  api.roomDetail = slug => {
+    detailFetches++;
+    return {
+      room: { slug, title: slug, tags: ['春'], mode: 'ballot', is_creator: true },
+      moments: moments.map(m => ({ ...m })),
+      me: { remaining: 5, used: 0 },
+      stats: { moments: 200, participants: 1, likes: 200, votes: 0 },
+    };
+  };
+  await page.loadRoom();
+  detailFetches = 0;
+  updates.length = 0;
+
+  let voteResolve;
+  api.toggleVote = () => new Promise(resolve => { voteResolve = resolve; });
+  const tapping = page.handleInteract(event({ id: 'm-0', active: false }));
+  await Promise.resolve();
+  await Promise.resolve();
+
+  // Immediate optimistic update happened BEFORE network response, patching minimal keys only
+  assert.equal(updates.length, 1);
+  const patchObj = JSON.parse(updates[0]);
+  const patchKeys = Object.keys(patchObj);
+  assert.ok(patchKeys.every(k => k.startsWith('leftCol[0].') || k === 'me.remaining' || k === 'stats.votes'), patchKeys.join(','));
+  assert.equal(patchObj['leftCol[0].voted'], true);
+  assert.equal(patchObj['me.remaining'], 4);
+  assert.equal(detailFetches, 0);
+
+  voteResolve({ voted: true, votes: 1, remaining: 4, used: 1 });
+  await tapping;
+  assert.equal(detailFetches, 0);
+
+  // Error rollback restores pre-tap state cleanly
+  api.toggleVote = async () => { throw { code: 'no_ballots_left' }; };
+  updates.length = 0;
+  await page.handleInteract(event({ id: 'm-1', active: false }));
+  const lastPatch = JSON.parse(updates.at(-1));
+  assert.equal(lastPatch['rightCol[0].voted'], false);
+  assert.equal(lastPatch['me.remaining'], 4);
+});
+
+test('WXS gesture snap handler transitions detents and dual-layer detail marks full image ready', async () => {
+  const { page, bar } = await setup();
+  await page.openDetail(event({ id: 1 }));
+  assert.equal(page.data.sheetDetent, 'medium');
+  page.onWxsSheetEnd({ dy: -120, moved: true, detent: 'medium' });
+  assert.equal(page.data.sheetDetent, 'large');
+  page.onWxsSheetEnd({ dy: 120, moved: true, detent: 'large' });
+  assert.equal(page.data.sheetDetent, 'medium');
+  page.onDetailImgLoad();
+  assert.equal(page.data.detailFullReady, true);
+  page.onWxsSheetEnd({ dy: 150, moved: true, detent: 'medium' });
+  await new Promise(r => setTimeout(r, 170));
+  assert.equal(page.data.detailMoment, null);
+  assert.equal(bar.visible, true);
+  page.onUnload();
+});

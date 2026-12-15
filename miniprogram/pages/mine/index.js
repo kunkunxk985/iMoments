@@ -20,10 +20,15 @@ Page({
       this.getTabBar().setData({ selected: 3 });
     }
     const app = getApp();
+    const cachedMe = !app.globalData.account && typeof api.peekMe === 'function' ? api.peekMe() : null;
+    const account = app.globalData.account || cachedMe?.account || null;
+    const stats = app.globalData.stats?.rooms || app.globalData.stats?.moments
+      ? app.globalData.stats
+      : (cachedMe?.stats || app.globalData.stats || { rooms: 0, moments: 0 });
     this.setData({
-      account: app.globalData.account,
-      nickDraft: app.globalData.account?.display_name || '',
-      stats: app.globalData.stats || { rooms: 0, moments: 0 },
+      account,
+      nickDraft: account?.display_name || '',
+      stats,
       savedCount: app.globalData.savedCount || 0,
       apiBase: getApiBase(),
     });

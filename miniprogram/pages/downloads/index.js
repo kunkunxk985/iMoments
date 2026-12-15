@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const ICONS = require('../../utils/icons');
+const { vibrateLight } = require('../../utils/haptics');
 
 const emptyAlbum = {
   room: null, moments: [], stats: { moments: 0, participants: 0 },
@@ -48,12 +49,28 @@ Page({
   switchRoom(e) {
     const { slug } = e.currentTarget.dataset;
     if (!this.data.saving && this.data.rooms.some(r => r.slug === slug)) {
+      if (this.data.activeSlug !== slug) vibrateLight?.();
       return this.loadData(slug);
     }
   },
 
   retryLoad() {
     return this.loadData(this.data.activeSlug);
+  },
+
+  applyAlbumDetail(slug, res, rooms, initial, app) {
+    const previous = this.data;
+    const keep = previous.room?.slug === slug && previous.moments.length && !previous.allSelected;
+    const ids = new Set(previous.moments.filter(m => m.selected).map(m => String(m.id)));
+    const moments = (res.moments || []).map(m => ({ ...m, selected: !keep || ids.has(String(m.id)) }));
+    this._albumCache = this._albumCache || {};
+    this._albumCache[slug] = res;
+    if (slug !== initial) app.setActiveRoom(slug, 'wall');
+    this.setData({
+      ...albumTabs(rooms, slug), ...selection(moments),
+      room: res.room, loading: false, loadError: false,
+      stats: res.stats || { moments: moments.length, participants: 0 },
+    });
   },
 
   async loadData(requestedSlug) {
@@ -64,7 +81,31 @@ Page({
     const current = () => this.requestToken === token && app.globalData.activeRoomSlug === initial;
     let slug = requestedSlug || initial;
     let rooms = this.data.rooms;
-    this.setData({ loading: true, loadError: false, ...albumTabs(rooms, slug) });
+
+    if (!rooms.length && typeof api.peekRooms === 'function') {
+      const peekList = api.peekRooms();
+      if (peekList) {
+        const unique = new Map();
+        for (const r of [...(peekList.unlocked || []), ...(peekList.rooms || []), ...(this.shared || [])]) {
+          if (r?.slug && !unique.has(r.slug)) unique.set(r.slug, r);
+        }
+        rooms = Array.from(unique.values());
+        slug = slug || rooms[0]?.slug || '';
+      }
+    }
+
+    const warmDetail = slug
+      ? (this._albumCache?.[slug] || (typeof api.peekRoomDetail === 'function' ? api.peekRoomDetail(slug) : null))
+      : null;
+    if (warmDetail && (!this.data.room || this.data.room.slug !== slug)) {
+      this.applyAlbumDetail(slug, warmDetail, rooms, initial, app);
+      initial = app.globalData.activeRoomSlug;
+    } else if (!this.data.room || this.data.room.slug !== slug) {
+      this.setData({ loading: true, loadError: false, ...albumTabs(rooms, slug) });
+    } else {
+      this.setData({ loadError: false, ...albumTabs(rooms, slug) });
+    }
+
     if (!requestedSlug) {
       try {
         const list = await api.rooms();
@@ -98,6 +139,7 @@ Page({
           return;
         }
         api.forgetRoom(slug);
+        if (this._albumCache) delete this._albumCache[slug];
         if (slug === initial) {
           initial = '';
           app.setActiveRoom('', 'wall');
@@ -112,16 +154,7 @@ Page({
         this.shared = [...(this.shared || []), res.room];
         rooms = [...rooms, res.room];
       }
-      const previous = this.data;
-      const keep = previous.room?.slug === slug && previous.moments.length && !previous.allSelected;
-      const ids = new Set(previous.moments.filter(m => m.selected).map(m => String(m.id)));
-      const moments = (res.moments || []).map(m => ({ ...m, selected: !keep || ids.has(String(m.id)) }));
-      if (slug !== initial) app.setActiveRoom(slug, 'wall');
-      this.setData({
-        ...albumTabs(rooms, slug), ...selection(moments),
-        room: res.room, loading: false,
-        stats: res.stats || { moments: moments.length, participants: 0 },
-      });
+      this.applyAlbumDetail(slug, res, rooms, initial, app);
       return;
     }
     if (initial) app.setActiveRoom('', 'wall');
@@ -172,14 +205,26 @@ Page({
     this.setData({ saving: true });
     const saved = new Set();
     let blocked = '';
+    const PREFETCH = 4;
+    const downloadJobs = new Array(targets.length);
+    const startDownload = idx => {
+      if (idx >= targets.length || downloadJobs[idx]) return;
+      const url = targets[idx].original_url || targets[idx].image_url;
+      downloadJobs[idx] = url
+        ? new Promise((success, fail) => wx.downloadFile({ url, success, fail })).catch(() => null)
+        : Promise.resolve(null);
+    };
+
     try {
+      for (let w = 0; w < Math.min(PREFETCH, targets.length); w++) startDownload(w);
       for (const [index, photo] of targets.entries()) {
+        startDownload(index + PREFETCH);
         wx.showLoading({ title: `正在保存 ${index + 1}/${targets.length}`, mask: true });
         const url = photo.original_url || photo.image_url;
         if (!url) continue;
         try {
-          const dl = await new Promise((success, fail) => wx.downloadFile({ url, success, fail }));
-          if (dl.statusCode !== 200 || !dl.tempFilePath) continue;
+          const dl = await downloadJobs[index];
+          if (!dl || dl.statusCode !== 200 || !dl.tempFilePath) continue;
           await new Promise((success, fail) => wx.saveImageToPhotosAlbum({
             filePath: dl.tempFilePath, success, fail,
           }));
@@ -195,7 +240,10 @@ Page({
       wx.hideLoading();
       const remaining = moments.map(m => saved.has(m.id) ? { ...m, selected: false } : m);
       this.setData({ saving: false, ...selection(remaining) });
-      if (saved.size) getApp().bumpSavedCount(saved.size);
+      if (saved.size) {
+        getApp().bumpSavedCount(saved.size);
+        vibrateLight?.();
+      }
     }
 
     const failed = targets.length - saved.size;

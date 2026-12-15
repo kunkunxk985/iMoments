@@ -461,6 +461,17 @@
   opacity: 0.9;
 }
 
+.sk-title {
+  width: 62%;
+  height: 30rpx;
+  margin-bottom: 12rpx;
+}
+
+.sk-sub {
+  width: 44%;
+  height: 24rpx;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hero-action-primary,
   .hero-action-secondary,

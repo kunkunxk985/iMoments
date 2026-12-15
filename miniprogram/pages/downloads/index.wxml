@@ -5,7 +5,18 @@
       data-slug="{{item.slug}}" bindtap="switchRoom">{{item.title}}</view>
   </scroll-view>
 
-  <view wx:if="{{loading}}" class="tactile-card empty-box">正在加载相册…</view>
+  <view wx:if="{{loading}}" class="dl-skeleton">
+    <view class="tactile-card dl-summary dl-sk-summary">
+      <view class="skeleton-block dl-sk-title"></view>
+      <view class="skeleton-block dl-sk-metrics"></view>
+    </view>
+    <view class="dl-grid">
+      <view wx:for="{{[1, 2, 3, 4]}}" wx:key="*this" class="tactile-card dl-card">
+        <view class="dl-media skeleton-block"></view>
+        <view class="dl-foot"><view class="skeleton-block dl-sk-author"></view></view>
+      </view>
+    </view>
+  </view>
   <view wx:elif="{{loadError}}" class="tactile-card empty-box" bindtap="retryLoad">
     <text class="empty-title">加载相册失败</text>
     <text class="empty-desc">点此重试</text>

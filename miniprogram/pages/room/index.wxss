@@ -680,12 +680,24 @@
 
 /* widthFix 自适应高度，竖向照片不再上下留黑边；中档收敛至 36vh，首屏即见故事与投票 */
 .sheet-photo-wrap {
+  position: relative;
   max-height: 58vh;
   overflow: hidden;
   border-radius: 22rpx;
   background: var(--bg-sunken);
   border: 1rpx solid var(--img-stroke);
   margin-bottom: 16rpx;
+}
+
+.sheet-photo-loading {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.sheet-photo-ready {
+  opacity: 1;
+  transition: opacity 120ms ease-out;
 }
 
 .detail-sheet.detent-medium .sheet-photo-wrap {
@@ -889,4 +901,33 @@
   color: var(--gold-ink);
   font-size: 25rpx;
   word-break: break-all;
+}
+
+.room-sk-hero {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16rpx;
+  min-height: 152rpx;
+}
+
+.room-sk-title {
+  width: 56%;
+  height: 36rpx;
+}
+
+.room-sk-sub {
+  width: 38%;
+  height: 24rpx;
+}
+
+.room-sk-card-tall {
+  width: 100%;
+  height: 380rpx;
+  border-radius: 24rpx;
+}
+
+.room-sk-card-short {
+  width: 100%;
+  height: 260rpx;
+  border-radius: 24rpx;
 }

@@ -211,6 +211,18 @@ view, text, button, input, textarea, image, scroll-view {
   line-height: 1.6;
 }
 
+@keyframes im-shimmer {
+  0% { opacity: 0.55; }
+  50% { opacity: 0.92; }
+  100% { opacity: 0.55; }
+}
+
+.skeleton-block {
+  border-radius: 16rpx;
+  background: var(--bg-sunken);
+  animation: im-shimmer 1.1s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   view, text, button, image {
     transition-duration: 0.01ms !important;

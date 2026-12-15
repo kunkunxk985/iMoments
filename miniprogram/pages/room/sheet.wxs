@@ -1,0 +1,72 @@
+var startY = 0;
+var lastDy = 0;
+var moved = false;
+var dragging = false;
+var detent = 'medium';
+var winH = 753;
+
+function getClientY(e) {
+  var t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+  return t ? t.clientY : 0;
+}
+
+function touchStart(e, ins) {
+  var sheet = ins.selectComponent('.detail-sheet');
+  if (!sheet) return;
+  var ds = e.currentTarget.dataset || {};
+  detent = ds.detent || 'medium';
+  winH = ds.winH || 753;
+  startY = getClientY(e);
+  lastDy = 0;
+  moved = false;
+  dragging = true;
+  sheet.addClass('dragging');
+}
+
+function touchMove(e, ins) {
+  if (!dragging) return;
+  var dy = getClientY(e) - startY;
+  lastDy = dy;
+  if (!moved && Math.abs(dy) < 2) return;
+  moved = true;
+  var sheet = ins.selectComponent('.detail-sheet');
+  if (!sheet) return;
+  if (dy >= 0) {
+    sheet.setStyle({
+      transform: 'translate3d(0, ' + Math.round(dy) + 'px, 0)',
+      height: '',
+    });
+  } else if (detent === 'medium') {
+    var maxExpand = Math.round(winH * 0.26);
+    var expand = Math.min(maxExpand, Math.round(-dy));
+    sheet.setStyle({
+      transform: 'translate3d(0, 0, 0)',
+      height: 'calc(62vh + ' + expand + 'px)',
+    });
+  }
+  return false;
+}
+
+function touchEnd(e, ins) {
+  if (!dragging) return;
+  dragging = false;
+  var dy = moved ? lastDy : (getClientY(e) - startY);
+  var sheet = ins.selectComponent('.detail-sheet');
+  if (sheet) {
+    sheet.removeClass('dragging');
+    sheet.setStyle({ transform: '', height: '' });
+  }
+  ins.callMethod('onWxsSheetEnd', {
+    dy: dy,
+    moved: moved,
+    detent: detent,
+  });
+  moved = false;
+  lastDy = 0;
+}
+
+module.exports = {
+  touchStart: touchStart,
+  touchMove: touchMove,
+  touchEnd: touchEnd,
+};

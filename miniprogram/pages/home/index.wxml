@@ -130,8 +130,14 @@
       <text class="muted records-count tabular">{{rooms.length}} 个活动</text>
     </view>
 
-    <view wx:if="{{loading && !rooms.length}}" class="tactile-card empty-box">
-      <text class="empty-desc">正在加载活动列表…</text>
+    <view wx:if="{{loading && !rooms.length}}" class="records-list">
+      <view wx:for="{{[1, 2]}}" wx:key="*this" class="tactile-card room-row room-skeleton">
+        <view class="room-thumb skeleton-block"></view>
+        <view class="room-meta">
+          <view class="skeleton-block sk-title"></view>
+          <view class="skeleton-block sk-sub"></view>
+        </view>
+      </view>
     </view>
 
     <view wx:elif="{{!rooms.length}}" class="tactile-card empty-box">

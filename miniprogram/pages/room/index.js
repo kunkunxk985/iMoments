@@ -30,7 +30,7 @@ function emptyRoom() {
     top1: null, top23: [], restRanked: [], me: {}, stats: {},
     uploadCount: 0, placeDraft: '', storyDraft: '',
     loading: false, deleting: false, awardLoading: false, uploading: false,
-    detailMoment: null, detailComments: [], commentDraft: '', sendingComment: false,
+    detailMoment: null, detailFullReady: false, detailComments: [], commentDraft: '', sendingComment: false,
     sheetDetent: 'medium', sheetDragging: false, sheetDragY: 0, sheetStyle: '', sheetVisible: false,
   };
 }
@@ -40,7 +40,7 @@ function card({ id, author_name, thumb_url, image_url, tag, liked, voted, likes,
 }
 
 Page({
-  data: { icons: ICONS, activeTab: 'wall', ...emptyRoom() },
+  data: { icons: ICONS, activeTab: 'wall', winHeight: 753, ...emptyRoom() },
 
   resetRoom(slug) {
     if (this.data.uploading) wx.hideLoading();
@@ -50,6 +50,10 @@ Page({
     this._sheetStartY = null;
     this._session = { slug };
     this._moments = [];
+    this._me = { remaining: 5, used: 0 };
+    this._stats = { moments: 0, participants: 0, likes: 0, votes: 0 };
+    this._momentsRev = 0;
+    this._projCache = {};
     this.setData({ ...emptyRoom(), activeTab: getApp().globalData.activeRoomTab || 'wall' });
     this.toggleTabBar(true);
   },
@@ -67,6 +71,8 @@ Page({
   },
 
   onLoad(options) {
+    const metrics = this.getWindowMetrics();
+    this.setData({ winHeight: metrics.winHeight });
     if (options?.slug) {
       if (options.code) api.saveRoomCode(options.slug, options.code);
       getApp().setActiveRoom(options.slug, options.tab || 'wall');
@@ -108,17 +114,48 @@ Page({
     };
   },
 
-  // 原图和完整元数据留在逻辑层，仅传递当前视图需要的卡片。
+  // 原图和完整元数据留在逻辑层，仅传递当前视图需要的卡片，并按数据版本缓存投影结果。
   projection(room, tab, tag) {
+    const rev = this._momentsRev || 0;
+    const key = `${rev}:${tab}:${tag}:${room.mode}:${room.revealed ? 1 : 0}`;
+    if (this._projCache?.[key]) return this._projCache[key];
+    let result;
     if (tab === 'rank') {
       const ranked = [...this._moments].sort((a, b) => room.mode === 'gentle'
         ? b.likes - a.likes
         : ((b.votes || 0) - (a.votes || 0)) || (b.likes - a.likes)).map(card);
-      return { leftCol: [], rightCol: [], top1: ranked[0] || null, top23: ranked.slice(1, 3), restRanked: ranked.slice(3) };
+      result = { leftCol: [], rightCol: [], top1: ranked[0] || null, top23: ranked.slice(1, 3), restRanked: ranked.slice(3) };
+    } else {
+      const filtered = tag === 'all' ? this._moments : this._moments.filter(m => m.tag === tag);
+      const { left, right } = splitMasonry(filtered);
+      result = { leftCol: left.map(card), rightCol: right.map(card), top1: null, top23: [], restRanked: [] };
     }
-    const filtered = tag === 'all' ? this._moments : this._moments.filter(m => m.tag === tag);
-    const { left, right } = splitMasonry(filtered);
-    return { leftCol: left.map(card), rightCol: right.map(card), top1: null, top23: [], restRanked: [] };
+    this._projCache = this._projCache || {};
+    this._projCache[key] = result;
+    return result;
+  },
+
+  applyRoomPayload(res) {
+    const { room, moments = [] } = res;
+    this._moments = moments;
+    this._me = { ...(res.me || { remaining: 5, used: 0 }) };
+    this._stats = { ...(res.stats || { moments: moments.length, participants: 0, likes: 0, votes: 0 }) };
+    this._momentsRev = (this._momentsRev || 0) + 1;
+    this._projCache = {};
+    const { activeTab, activeTag, detailMoment } = this.data;
+    const tag = room.tags?.includes(activeTag) ? activeTag : 'all';
+    this.setData({
+      room, roomDate: (room.created_at || '').slice(0, 10).replace(/-/g, '.'),
+      activeTag: tag, ...this.projection(room, activeTab, tag),
+      me: { ...this._me },
+      stats: { ...this._stats },
+      loading: false,
+    });
+    if (detailMoment) {
+      const next = moments.find(m => m.id === detailMoment.id);
+      if (next) this.setData({ detailMoment: next });
+      else this.closeDetail();
+    }
   },
 
   async loadRoom() {
@@ -129,7 +166,16 @@ Page({
     const request = {};
     session.request = request;
     const latest = () => this.current(session) && session.request === request;
-    this.setData({ loading: true });
+
+    const cached = slug && !this._moments.length && typeof api.peekRoomDetail === 'function'
+      ? api.peekRoomDetail(slug)
+      : null;
+    if (cached) {
+      this.applyRoomPayload(cached);
+    } else if (!this.data.room) {
+      this.setData({ loading: true });
+    }
+
     try {
       if (!slug) {
         const list = await api.rooms();
@@ -138,24 +184,12 @@ Page({
         if (!first) return;
         slug = session.slug = first.slug;
         app.setActiveRoom(slug, this.data.activeTab);
+        const fast = typeof api.peekRoomDetail === 'function' ? api.peekRoomDetail(slug) : null;
+        if (fast) this.applyRoomPayload(fast);
       }
       const res = await api.roomDetail(slug);
       if (!latest()) return;
-      const { room, moments = [] } = res;
-      this._moments = moments;
-      const { activeTab, activeTag, detailMoment } = this.data;
-      const tag = room.tags?.includes(activeTag) ? activeTag : 'all';
-      this.setData({
-        room, roomDate: (room.created_at || '').slice(0, 10).replace(/-/g, '.'),
-        activeTag: tag, ...this.projection(room, activeTab, tag),
-        me: res.me || { remaining: 5, used: 0 },
-        stats: res.stats || { moments: moments.length, participants: 0, likes: 0, votes: 0 },
-      });
-      if (detailMoment) {
-        const next = moments.find(m => m.id === detailMoment.id);
-        if (next) this.setData({ detailMoment: next });
-        else this.closeDetail();
-      }
+      this.applyRoomPayload(res);
     } catch (err) {
       if (!latest()) return;
       if (slug && (err.status === 403 || err.code === 'room_locked')) this.leaveRoom('口令失效，请重新加入');
@@ -219,15 +253,27 @@ Page({
     wx.setClipboardData({ data: code });
   },
 
-  getRpxRatio() {
+  getWindowMetrics() {
+    if (this._metrics) return this._metrics;
     try {
-      const w = (wx.getWindowInfo && wx.getWindowInfo().windowWidth)
-        || (wx.getSystemInfoSync && wx.getSystemInfoSync().windowWidth)
-        || 390;
-      return w / 750;
+      const info = (wx.getWindowInfo && wx.getWindowInfo())
+        || (wx.getSystemInfoSync && wx.getSystemInfoSync())
+        || {};
+      const winWidth = info.windowWidth || 390;
+      const winHeight = info.windowHeight || 753;
+      this._metrics = { winWidth, winHeight, rpxRatio: winWidth / 750 };
     } catch {
-      return 390 / 750;
+      this._metrics = { winWidth: 390, winHeight: 753, rpxRatio: 390 / 750 };
     }
+    return this._metrics;
+  },
+
+  getRpxRatio() {
+    return this.getWindowMetrics().rpxRatio;
+  },
+
+  onDetailImgLoad() {
+    if (!this.data.detailFullReady) this.setData({ detailFullReady: true });
   },
 
   async openDetail(e) {
@@ -241,11 +287,16 @@ Page({
     this._closingSheet = false;
     const sheet = {};
     session.sheet = sheet;
+    const cachedDetail = typeof api.peekMomentDetail === 'function'
+      ? api.peekMomentDetail(this.data.room.slug, id)
+      : null;
+    const cachedMoment = cachedDetail?.moment ? { ...found, ...cachedDetail.moment } : found;
     this.toggleTabBar(false);
     this.setData({
-      detailMoment: found,
+      detailMoment: cachedMoment,
+      detailFullReady: !cachedMoment.image_url || cachedMoment.image_url === cachedMoment.thumb_url,
       sendingComment: false,
-      detailComments: [],
+      detailComments: cachedDetail?.comments || [],
       commentDraft: '',
       sheetDetent: 'medium',
       sheetDragging: false,
@@ -255,7 +306,7 @@ Page({
     });
     this._openTimer = setTimeout(() => {
       if (this.data.detailMoment) this.setData({ sheetVisible: true });
-    }, 20);
+    }, 16);
     try {
       const res = await api.momentDetail(this.data.room.slug, id);
       if (!this.current(session) || session.sheet !== sheet) return;
@@ -267,7 +318,25 @@ Page({
     } catch { /* keep preview */ }
   },
 
-  closeDetail() {
+  onWxsSheetEnd({ dy = 0, moved = false, detent = 'medium' } = {}) {
+    if (!moved && Math.abs(dy) < 8) return;
+    const thresholdPx = 96 * this.getRpxRatio();
+    if (detent === 'medium') {
+      if (dy > thresholdPx) {
+        this.closeDetail(dy);
+      } else if (dy < -thresholdPx) {
+        this.setData({ sheetDetent: 'large', sheetDragging: false, sheetDragY: 0, sheetStyle: '' });
+      }
+      return;
+    }
+    if (dy > thresholdPx * 2.5) {
+      this.closeDetail(dy);
+    } else if (dy > thresholdPx) {
+      this.setData({ sheetDetent: 'medium', sheetDragging: false, sheetDragY: 0, sheetStyle: '' });
+    }
+  },
+
+  closeDetail(dragY) {
     if (!this.data.detailMoment || this._closingSheet) return;
     this._session.sheet = null;
     this._closingSheet = true;
@@ -275,8 +344,9 @@ Page({
     clearTimeout(this._openTimer);
     clearTimeout(this._closeTimer);
 
-    const exitStyle = this.data.sheetDragY > 0
-      ? `transform: translateY(${Math.max(this.data.sheetDragY + 60, 120)}px);`
+    const startY = typeof dragY === 'number' && dragY > 0 ? dragY : this.data.sheetDragY;
+    const exitStyle = startY > 0
+      ? `transform: translateY(${Math.max(Math.round(startY) + 60, 120)}px);`
       : '';
 
     this.setData({
@@ -290,6 +360,7 @@ Page({
       this.toggleTabBar(true);
       this.setData({
         detailMoment: null,
+        detailFullReady: false,
         detailComments: [],
         commentDraft: '',
         sheetDetent: 'medium',
@@ -480,24 +551,157 @@ Page({
     return res.account;
   },
 
+  patchMomentPatch(id, updated, extra = {}) {
+    const patch = { ...extra };
+    const { activeTab, room, detailMoment } = this.data;
+    if (activeTab === 'rank' && room) {
+      Object.assign(patch, this.projection(room, 'rank', this.data.activeTag));
+    } else {
+      const li = (this.data.leftCol || []).findIndex(m => m.id === id);
+      if (li >= 0) {
+        patch[`leftCol[${li}].liked`] = updated.liked;
+        patch[`leftCol[${li}].likes`] = updated.likes;
+        patch[`leftCol[${li}].voted`] = updated.voted;
+        patch[`leftCol[${li}].votes`] = updated.votes;
+      } else {
+        const ri = (this.data.rightCol || []).findIndex(m => m.id === id);
+        if (ri >= 0) {
+          patch[`rightCol[${ri}].liked`] = updated.liked;
+          patch[`rightCol[${ri}].likes`] = updated.likes;
+          patch[`rightCol[${ri}].voted`] = updated.voted;
+          patch[`rightCol[${ri}].votes`] = updated.votes;
+        }
+      }
+    }
+    if (detailMoment && detailMoment.id === id) {
+      patch['detailMoment.liked'] = updated.liked;
+      patch['detailMoment.likes'] = updated.likes;
+      patch['detailMoment.voted'] = updated.voted;
+      patch['detailMoment.votes'] = updated.votes;
+    }
+    this.setData(patch);
+  },
+
   async handleInteract(e) {
     const { id, active } = e.currentTarget.dataset;
     const { room } = this.data;
     const session = this._session;
     if (!this.current(session) || !room) return;
+    const idx = this._moments.findIndex(m => m.id === id);
+    const target = idx >= 0 ? this._moments[idx] : null;
+    const isGentle = room.mode === 'gentle';
+
+    if (target && !isGentle) {
+      const wantVote = active !== undefined ? !active : !target.voted;
+      if (wantVote && typeof this._me?.remaining === 'number' && this._me.remaining <= 0) {
+        wx.showToast({ title: '5 票已投完，可取消后再改投', icon: 'none' });
+        return;
+      }
+    }
+
+    let snapshot = null;
+    const prevRemaining = this._me?.remaining;
+    const prevUsed = this._me?.used;
+    const prevStatsLikes = this._stats?.likes;
+    const prevStatsVotes = this._stats?.votes;
+
     try {
       await this.ensureLoggedIn();
       if (!this.current(session)) return;
-      if (room.mode === 'gentle') {
-        await api.toggleLike(room.slug, id);
-      } else {
-        await api.toggleVote(room.slug, id, !active);
-      }
-      if (!this.current(session)) return;
       vibrateLight();
-      await this.loadRoom();
+
+      if (target) {
+        snapshot = { ...target };
+        const extra = {};
+        if (isGentle) {
+          const nextLiked = !target.liked;
+          const delta = nextLiked ? 1 : -1;
+          target.liked = nextLiked;
+          target.likes = Math.max(0, (Number(target.likes) || 0) + delta);
+          if (typeof prevStatsLikes === 'number') {
+            this._stats.likes = Math.max(0, prevStatsLikes + delta);
+            extra['stats.likes'] = this._stats.likes;
+          }
+        } else {
+          const nextVoted = active !== undefined ? !active : !target.voted;
+          const delta = nextVoted ? 1 : -1;
+          target.voted = nextVoted;
+          if (typeof target.votes === 'number') target.votes = Math.max(0, target.votes + delta);
+          if (typeof prevRemaining === 'number') {
+            this._me.remaining = Math.max(0, prevRemaining - delta);
+            extra['me.remaining'] = this._me.remaining;
+          }
+          if (typeof prevUsed === 'number') {
+            this._me.used = Math.max(0, prevUsed + delta);
+          }
+          if (typeof prevStatsVotes === 'number') {
+            this._stats.votes = Math.max(0, prevStatsVotes + delta);
+            extra['stats.votes'] = this._stats.votes;
+          }
+        }
+        this._momentsRev = (this._momentsRev || 0) + 1;
+        this._projCache = {};
+        this.patchMomentPatch(id, target, extra);
+      }
+
+      const res = isGentle
+        ? await api.toggleLike(room.slug, id)
+        : await api.toggleVote(room.slug, id, snapshot ? target.voted : !active);
+      if (!this.current(session)) return;
+
+      if (target && res) {
+        const syncExtra = {};
+        let changed = false;
+        if (isGentle) {
+          if (typeof res.liked === 'boolean' && res.liked !== target.liked) { target.liked = res.liked; changed = true; }
+          if (typeof res.likes === 'number' && res.likes !== target.likes) { target.likes = res.likes; changed = true; }
+        } else {
+          if (typeof res.voted === 'boolean' && res.voted !== target.voted) { target.voted = res.voted; changed = true; }
+          if (typeof res.votes === 'number' && res.votes !== target.votes) { target.votes = res.votes; changed = true; }
+          if (typeof res.remaining === 'number' && res.remaining !== this._me.remaining) {
+            this._me.remaining = res.remaining;
+            syncExtra['me.remaining'] = res.remaining;
+            changed = true;
+          }
+          if (typeof res.used === 'number' && res.used !== this._me.used) {
+            this._me.used = res.used;
+            syncExtra['me.used'] = res.used;
+            changed = true;
+          }
+        }
+        if (changed) {
+          this._momentsRev = (this._momentsRev || 0) + 1;
+          this._projCache = {};
+          this.patchMomentPatch(id, target, syncExtra);
+        }
+      } else if (!target) {
+        await this.loadRoom();
+      }
     } catch (err) {
-      if (this.current(session)) wx.showToast({
+      if (!this.current(session)) return;
+      if (snapshot && idx >= 0) {
+        this._moments[idx] = snapshot;
+        this._momentsRev = (this._momentsRev || 0) + 1;
+        this._projCache = {};
+        const rbExtra = {};
+        if (typeof prevRemaining === 'number') {
+          this._me.remaining = prevRemaining;
+          rbExtra['me.remaining'] = prevRemaining;
+        }
+        if (typeof prevUsed === 'number') {
+          this._me.used = prevUsed;
+        }
+        if (typeof prevStatsLikes === 'number') {
+          this._stats.likes = prevStatsLikes;
+          rbExtra['stats.likes'] = prevStatsLikes;
+        }
+        if (typeof prevStatsVotes === 'number') {
+          this._stats.votes = prevStatsVotes;
+          rbExtra['stats.votes'] = prevStatsVotes;
+        }
+        this.patchMomentPatch(id, snapshot, rbExtra);
+      }
+      wx.showToast({
         title: err.code === 'no_ballots_left' ? '5 票已投完，可取消后再改投' : '操作失败',
         icon: 'none',
       });
@@ -569,14 +773,17 @@ Page({
     this.setData({ uploading: true });
     const failed = [];
     const reasons = new Set();
+    const total = files.length;
+    // Kick off image dimension probes in parallel so each photo uploads immediately with 3 parallel slots.
+    const infoPromises = files.map(file => new Promise(resolve => wx.getImageInfo({
+      src: file.tempFilePath, success: resolve,
+      fail: () => resolve({ width: 1200, height: 1600 }),
+    })));
     for (const [index, file] of files.entries()) {
       if (!this.current(session)) return;
-      wx.showLoading({ title: `正在上传 ${index + 1}/${files.length}`, mask: true });
+      wx.showLoading({ title: `正在上传 ${index + 1}/${total}`, mask: true });
       try {
-        const info = await new Promise(resolve => wx.getImageInfo({
-          src: file.tempFilePath, success: resolve,
-          fail: () => resolve({ width: 1200, height: 1600 }),
-        }));
+        const info = (await infoPromises[index]) || { width: 1200, height: 1600 };
         if (!this.current(session)) return;
         await api.uploadPhoto({
           ...options, filePath: file.tempFilePath, size: file.size,
@@ -590,7 +797,7 @@ Page({
     }
     if (!this.current(session)) return;
     wx.hideLoading();
-    const count = files.length - failed.length;
+    const count = total - failed.length;
     if (count) {
       vibrateLight();
       await this.loadRoom();

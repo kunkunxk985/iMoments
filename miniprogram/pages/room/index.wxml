@@ -1,5 +1,23 @@
+<wxs module="sheet" src="./sheet.wxs" />
 <view class="silk-page">
-  <view wx:if="{{!room && !loading}}" class="tactile-card empty-box">
+  <view wx:if="{{!room && loading}}" class="room-skeleton-wrap">
+    <view class="tactile-card room-hero room-sk-hero">
+      <view class="skeleton-block room-sk-title"></view>
+      <view class="skeleton-block room-sk-sub"></view>
+    </view>
+    <view class="masonry">
+      <view class="masonry-col">
+        <view class="skeleton-block room-sk-card-tall"></view>
+        <view class="skeleton-block room-sk-card-short"></view>
+      </view>
+      <view class="masonry-col">
+        <view class="skeleton-block room-sk-card-short"></view>
+        <view class="skeleton-block room-sk-card-tall"></view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:elif="{{!room && !loading}}" class="tactile-card empty-box">
     <text class="empty-title">还没有选中的活动</text>
     <text class="empty-desc">先去首页选择一个活动，或新建你的实时相册</text>
     <button class="gold-btn empty-cta" size="mini" bindtap="goCreate">创建活动</button>
@@ -264,10 +282,12 @@
     >
       <view
         class="sheet-header"
-        catchtouchstart="onSheetTouchStart"
-        catchtouchmove="onSheetTouchMove"
-        bindtouchend="onSheetTouchEnd"
-        bindtouchcancel="onSheetTouchEnd"
+        data-detent="{{sheetDetent}}"
+        data-win-h="{{winHeight}}"
+        catchtouchstart="{{sheet.touchStart}}"
+        catchtouchmove="{{sheet.touchMove}}"
+        bindtouchend="{{sheet.touchEnd}}"
+        bindtouchcancel="{{sheet.touchEnd}}"
       >
         <view class="sheet-grabber-zone" bindtap="toggleSheetDetent">
           <view class="sheet-grabber"></view>
@@ -293,9 +313,17 @@
       <scroll-view class="sheet-scroll" scroll-y>
         <view class="sheet-photo-wrap">
           <image
-            class="sheet-photo"
-            src="{{detailMoment.image_url}}"
+            wx:if="{{detailMoment.thumb_url && detailMoment.thumb_url !== detailMoment.image_url && !detailFullReady}}"
+            class="sheet-photo sheet-photo-thumb"
+            src="{{detailMoment.thumb_url}}"
             mode="widthFix"
+            bindtap="previewDetailFull"
+          />
+          <image
+            class="sheet-photo {{detailMoment.thumb_url && detailMoment.thumb_url !== detailMoment.image_url ? (detailFullReady ? 'sheet-photo-ready' : 'sheet-photo-loading') : ''}}"
+            src="{{detailMoment.image_url || detailMoment.thumb_url}}"
+            mode="widthFix"
+            bindload="onDetailImgLoad"
             bindtap="previewDetailFull"
           />
         </view>
