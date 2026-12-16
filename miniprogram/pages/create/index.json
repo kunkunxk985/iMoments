@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "创建实时相册"
+  "navigationBarTitleText": "创建实时相册",
+  "usingComponents": {
+    "privacy-dialog": "/components/privacy-dialog/index"
+  }
 }

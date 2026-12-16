@@ -257,6 +257,10 @@ module.exports = {
   getRoomCode,
   resolveMediaUrl,
 
+  health() {
+    return request('/api/health');
+  },
+
   me() {
     return dedupFetch('me', async () => writeSwr('me', await request('/api/me'), _STORAGE_CACHE_KEYS.me));
   },
@@ -401,6 +405,14 @@ module.exports = {
     const cached = _memCache[`room:${slug}`];
     if (cached && Date.now() - cached.ts < 2500) return;
     this.roomDetail(slug).catch(() => {});
+  },
+
+  // 活动直达小程序码：后端未配置微信密钥时返回 { mode: 'fallback', available: false }，前端据此绘制占位码。
+  roomQrcode(slug) {
+    const code = getRoomCode(slug);
+    return request(`/api/rooms/${encodeURIComponent(slug)}/qrcode`, {
+      headers: code ? { 'x-room-code': code } : {},
+    });
   },
 
   toggleLike(slug, momentId) {

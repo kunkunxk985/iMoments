@@ -1,4 +1,7 @@
 {
   "navigationBarTitleText": "相册管理与原图下载",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "privacy-dialog": "/components/privacy-dialog/index"
+  }
 }

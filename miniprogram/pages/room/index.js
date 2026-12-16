@@ -1,6 +1,7 @@
 const api = require('../../utils/api');
 const ICONS = require('../../utils/icons');
 const { vibrateLight } = require('../../utils/haptics');
+const { parseRoomEntry } = require('../../utils/room-entry');
 
 function splitMasonry(list) {
   const left = [];
@@ -24,12 +25,246 @@ function permissionDenied(err) {
   return /auth.*den(y|ied)|permission|authorize.*fail|access denied|无权限/i.test(err?.errMsg || '');
 }
 
+const MODE_LABELS = { gentle: '温柔共赏', ballot: '稀缺选票冲榜', blind: '盲盒开奖' };
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.lineTo(x + w - rr, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+  ctx.lineTo(x + w, y + h - rr);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+  ctx.lineTo(x + rr, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+  ctx.lineTo(x, y + rr);
+  ctx.quadraticCurveTo(x, y, x + rr, y);
+  ctx.closePath();
+}
+
+function wrapCanvasText(ctx, text, maxWidth, maxLines) {
+  const chars = Array.from(String(text || '').replace(/\s+/g, ' ').trim());
+  const lines = [];
+  let line = '';
+  for (const ch of chars) {
+    const next = line + ch;
+    if (ctx.measureText(next).width > maxWidth && line) {
+      lines.push(line);
+      line = ch;
+      if (lines.length === maxLines) break;
+    } else {
+      line = next;
+    }
+  }
+  if (lines.length < maxLines && line) lines.push(line);
+  if (lines.length === maxLines) {
+    const consumed = lines.join('').length;
+    if (consumed < chars.length) {
+      let last = lines[maxLines - 1];
+      while (last.length > 1 && ctx.measureText(`${last}…`).width > maxWidth) last = last.slice(0, -1);
+      lines[maxLines - 1] = `${last}…`;
+    }
+  }
+  return lines;
+}
+
+// 2D Canvas 邀请海报：所有颜色取自 icons.js 的 posterPalette，页面 JS 不出现字面量颜色。
+function drawInvitePoster(ctx, W, H, { room, roomDate, stats, palette: p, qr, qrImg }) {
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, p.bgStart);
+  bg.addColorStop(1, p.bgEnd);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const glowA = ctx.createRadialGradient(W * 0.12, H * 0.06, 10, W * 0.12, H * 0.06, W * 0.8);
+  glowA.addColorStop(0, p.glow);
+  glowA.addColorStop(1, p.clear);
+  ctx.fillStyle = glowA;
+  ctx.fillRect(0, 0, W, H);
+
+  const glowB = ctx.createRadialGradient(W * 0.92, H * 0.94, 10, W * 0.92, H * 0.94, W * 0.75);
+  glowB.addColorStop(0, p.glow);
+  glowB.addColorStop(1, p.clear);
+  ctx.fillStyle = glowB;
+  ctx.fillRect(0, 0, W, H);
+
+  const cardX = 48;
+  const cardY = 48;
+  const cardW = W - 96;
+  const cardH = H - 96;
+  ctx.save();
+  ctx.shadowColor = p.shadow;
+  ctx.shadowBlur = 36;
+  ctx.shadowOffsetY = 14;
+  roundRectPath(ctx, cardX, cardY, cardW, cardH, 56);
+  ctx.fillStyle = p.card;
+  ctx.fill();
+  ctx.restore();
+  roundRectPath(ctx, cardX, cardY, cardW, cardH, 56);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = p.cardEdge;
+  ctx.stroke();
+
+  const padX = cardX + 30;
+  const rightX = cardX + cardW - 30;
+  const contentW = rightX - padX;
+
+  ctx.font = '600 24px sans-serif';
+  const badgeText = '拾光相册 · 实时相册';
+  const badgeW = ctx.measureText(badgeText).width + 44;
+  roundRectPath(ctx, padX, 104, badgeW, 50, 25);
+  ctx.fillStyle = p.tintGold;
+  ctx.fill();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = p.gold;
+  ctx.fillText(badgeText, padX + 22, 130);
+
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = p.ink;
+  ctx.font = '700 56px sans-serif';
+  const titleLines = wrapCanvasText(ctx, room.title || '拾光相册', contentW, 2);
+  let y = 240;
+  for (const line of titleLines) {
+    ctx.fillText(line, padX, y);
+    y += 70;
+  }
+
+  ctx.font = '400 26px sans-serif';
+  ctx.fillStyle = p.inkSoft;
+  const tagLines = wrapCanvasText(ctx, room.tagline || '实时收集现场照片，投票选出今天最动人的瞬间', contentW, 2);
+  y = titleLines.length > 1 ? 372 : 306;
+  for (const line of tagLines) {
+    ctx.fillText(line, padX, y);
+    y += 40;
+  }
+
+  const metaY = Math.max(436, y + 36);
+  ctx.font = '600 26px sans-serif';
+  ctx.fillStyle = p.ink;
+  ctx.fillText(`${roomDate || ''} · ${Number(stats?.moments ?? room.moment_count ?? 0)} 张照片`, padX, metaY);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = p.gold;
+  ctx.fillText(MODE_LABELS[room.mode] || '实时相册', rightX, metaY);
+  ctx.textAlign = 'left';
+
+  const dividerY = metaY + 26;
+  ctx.strokeStyle = p.line;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(padX, dividerY);
+  ctx.lineTo(rightX, dividerY);
+  ctx.stroke();
+
+  const codeLabelY = dividerY + 52;
+  if (room.code) {
+    const codeText = String(room.code);
+    ctx.font = '500 24px sans-serif';
+    ctx.fillStyle = p.inkSoft;
+    ctx.fillText('活动口令', padX, codeLabelY);
+    ctx.font = codeText.length > 5 ? '700 46px sans-serif' : '700 62px sans-serif';
+    ctx.fillStyle = p.gold;
+    ctx.fillText(codeText, padX, codeLabelY + 68);
+    ctx.textAlign = 'right';
+    ctx.font = '400 23px sans-serif';
+    ctx.fillStyle = p.inkSoft;
+    ctx.fillText('扫码或输入口令', rightX, codeLabelY + 34);
+    ctx.fillText('即可加入实时相册', rightX, codeLabelY + 68);
+    ctx.textAlign = 'left';
+  } else {
+    ctx.font = '500 24px sans-serif';
+    ctx.fillStyle = p.inkSoft;
+    ctx.fillText('公开活动', padX, codeLabelY);
+    ctx.font = '700 40px sans-serif';
+    ctx.fillStyle = p.gold;
+    ctx.fillText('扫码直达活动相册', padX, codeLabelY + 58);
+  }
+
+  const frameW = 448;
+  const frameX = (W - frameW) / 2;
+  const frameY = Math.max(636, dividerY + 158);
+  const frameH = 398;
+  roundRectPath(ctx, frameX, frameY, frameW, frameH, 36);
+  ctx.fillStyle = p.qrBg;
+  ctx.fill();
+  ctx.strokeStyle = p.line;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  const qrSize = 256;
+  const qrX = (W - qrSize) / 2;
+  const qrY = frameY + 26;
+  if (qrImg) {
+    ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
+  } else {
+    roundRectPath(ctx, qrX, qrY, qrSize, qrSize, 28);
+    ctx.fillStyle = p.qrPlaceholderBg;
+    ctx.fill();
+    ctx.strokeStyle = p.line;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = p.qrInk;
+    ctx.font = '700 34px sans-serif';
+    ctx.fillText('小程序码', W / 2, qrY + 110);
+    ctx.fillStyle = p.qrSoft;
+    ctx.font = '400 22px sans-serif';
+    ctx.fillText(qr && qr.mode === 'fallback' ? '开发模式 · 扫码直达' : '扫码直达活动相册', W / 2, qrY + 152);
+    ctx.font = '400 19px sans-serif';
+    ctx.fillText(String((qr && qr.scene) || room.slug || '').slice(0, 22), W / 2, qrY + 188);
+    ctx.textAlign = 'left';
+  }
+  ctx.textAlign = 'center';
+  ctx.font = '500 22px sans-serif';
+  ctx.fillStyle = p.qrSoft;
+  ctx.fillText('长按识别小程序码 · 直达活动相册', W / 2, frameY + frameH - 28);
+  ctx.textAlign = 'left';
+
+  ctx.font = '600 24px sans-serif';
+  ctx.fillStyle = p.gold;
+  ctx.fillText('拾光相册 · iMoments', padX, 1112);
+  ctx.textAlign = 'right';
+  ctx.font = '400 22px sans-serif';
+  ctx.fillStyle = p.inkSoft;
+  ctx.fillText('邀请你一起收集高光瞬间', rightX, 1112);
+  ctx.textAlign = 'left';
+}
+
+function loadCanvasImage(canvas, src) {
+  return new Promise(resolve => {
+    if (!canvas || typeof canvas.createImage !== 'function' || !src) { resolve(null); return; }
+    try {
+      const img = canvas.createImage();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    } catch { resolve(null); }
+  });
+}
+
+function dataUrlToFile(dataUrl, name) {
+  const match = /^data:image\/(?:png|jpe?g);base64,(.+)$/i.exec(String(dataUrl || ''));
+  if (!match) return Promise.resolve('');
+  return new Promise(resolve => {
+    try {
+      const fs = wx.getFileSystemManager();
+      const filePath = `${wx.env.USER_DATA_PATH}/${name}`;
+      fs.writeFile({
+        filePath, data: match[1], encoding: 'base64',
+        success: () => resolve(filePath),
+        fail: () => resolve(''),
+      });
+    } catch { resolve(''); }
+  });
+}
+
 function emptyRoom() {
   return {
     room: null, roomDate: '', activeTag: 'all', leftCol: [], rightCol: [],
     top1: null, top23: [], restRanked: [], me: {}, stats: {},
     uploadCount: 0, placeDraft: '', storyDraft: '',
     loading: false, deleting: false, deleteBusy: false, awardLoading: false, uploading: false,
+    inviteOpen: false, posterOpen: false, posterLoading: false, posterPath: '',
     detailMoment: null, detailFullReady: false, detailComments: [], commentDraft: '', sendingComment: false,
     sheetDetent: 'medium', sheetDragging: false, sheetDragY: 0, sheetStyle: '', sheetVisible: false,
   };
@@ -73,16 +308,17 @@ Page({
   onLoad(options) {
     const metrics = this.getWindowMetrics();
     this.setData({ winHeight: metrics.winHeight });
-    if (options?.slug) {
-      if (options.code) api.saveRoomCode(options.slug, options.code);
-      getApp().setActiveRoom(options.slug, options.tab || 'wall');
+    const entry = parseRoomEntry(options);
+    if (entry) {
+      if (entry.code) api.saveRoomCode(entry.slug, entry.code);
+      getApp().setActiveRoom(entry.slug, options?.tab || 'wall');
     }
   },
 
   onShow() {
     if (typeof ICONS.pick === 'function') this.setData({ icons: ICONS.pick() });
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
-      this.getTabBar().setData({ selected: 1, visible: !this.data.detailMoment && !this.data.uploadCount });
+      this.getTabBar().setData({ selected: 1, visible: !this.data.detailMoment && !this.data.uploadCount && !this.data.inviteOpen });
     }
     const app = getApp();
     this.setData({ activeTab: app.globalData.activeRoomTab || 'wall' });
@@ -97,7 +333,7 @@ Page({
   },
 
   onPullDownRefresh() {
-    if (this.data.detailMoment || this.data.uploadCount || Date.now() - (this._sheetDismissedAt || 0) < 800) {
+    if (this.data.detailMoment || this.data.uploadCount || this.data.inviteOpen || Date.now() - (this._sheetDismissedAt || 0) < 800) {
       wx.stopPullDownRefresh();
       return;
     }
@@ -215,9 +451,9 @@ Page({
   },
 
   async handleDeleteRoom() {
-    const { room, deleting, uploading, detailMoment } = this.data;
+    const { room, deleting, uploading, detailMoment, inviteOpen } = this.data;
     const session = this._session;
-    if (!room?.is_creator || deleting || uploading || this.data.uploadCount || session?.picking || detailMoment || !this.current(session)) return;
+    if (!room?.is_creator || deleting || uploading || this.data.uploadCount || session?.picking || detailMoment || inviteOpen || !this.current(session)) return;
     this.setData({ deleting: true });
     let loggedIn = false;
     try {
@@ -281,7 +517,7 @@ Page({
   async openDetail(e) {
     const id = e.currentTarget.dataset.id;
     const session = this._session;
-    if (!this.current(session) || this.data.deleting || this.data.uploadCount || session.picking) return;
+    if (!this.current(session) || this.data.deleting || this.data.uploadCount || this.data.inviteOpen || session.picking) return;
     const found = this._moments.find(m => m.id === id);
     if (!found || !this.data.room) return;
     clearTimeout(this._openTimer);
@@ -463,6 +699,128 @@ Page({
     if (bar && typeof bar.setData === 'function') bar.setData({ visible });
   },
 
+  // 供隐私弹窗等外部浮层关闭时按页面当前叠加态恢复 tabbar
+  syncTabBar() {
+    const visible = !this.data.detailMoment && !this.data.uploadCount && !this.data.inviteOpen;
+    this.toggleTabBar(visible);
+    return visible;
+  },
+
+  openInvite() {
+    const { room, detailMoment, uploadCount, deleting, inviteOpen } = this.data;
+    if (!room || detailMoment || uploadCount || deleting || inviteOpen) return;
+    this.setData({ inviteOpen: true });
+    this.toggleTabBar(false);
+  },
+
+  closeInvite() {
+    if (!this.data.inviteOpen) return;
+    this.setData({ inviteOpen: false, posterOpen: false, posterLoading: false, posterPath: '' });
+    this.syncTabBar();
+  },
+
+  onInviteShareTap() {
+    vibrateLight();
+  },
+
+  closePoster() {
+    if (!this.data.posterOpen) return;
+    this.setData({ posterOpen: false });
+  },
+
+  getPosterCanvas() {
+    return new Promise(resolve => {
+      try {
+        const query = wx.createSelectorQuery().in(this);
+        query.select('#invitePosterCanvas').fields({ node: true, size: true }).exec(res => {
+          resolve(res && res[0] && res[0].node ? res[0].node : null);
+        });
+      } catch { resolve(null); }
+    });
+  },
+
+  async loadInviteQrcode(room) {
+    let res = null;
+    try {
+      if (typeof api.roomQrcode === 'function') res = await api.roomQrcode(room.slug);
+    } catch { res = null; }
+    if (res && res.available && typeof res.image === 'string') {
+      const path = await dataUrlToFile(res.image, `invite-qr-${room.slug}.png`);
+      if (path) return { mode: 'wxacode', path, scene: res.scene || room.slug };
+    }
+    return { mode: 'fallback', path: '', scene: (res && res.scene) || room.slug };
+  },
+
+  async renderInvitePoster(room, qr) {
+    const canvas = await this.getPosterCanvas();
+    if (!canvas) throw new Error('canvas_unavailable');
+    const W = 750;
+    const H = 1200;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('canvas_unavailable');
+    const palette = typeof ICONS.posterPalette === 'function' ? ICONS.posterPalette() : null;
+    if (!palette) throw new Error('palette_unavailable');
+    const qrImg = qr && qr.path ? await loadCanvasImage(canvas, qr.path) : null;
+    drawInvitePoster(ctx, W, H, {
+      room, roomDate: this.data.roomDate, stats: this.data.stats, palette, qr, qrImg,
+    });
+    const res = await new Promise((resolve, reject) => {
+      wx.canvasToTempFilePath({
+        canvas, x: 0, y: 0, width: W, height: H, destWidth: W, destHeight: H,
+        fileType: 'png', quality: 1, success: resolve, fail: reject,
+      }, this);
+    });
+    return res && res.tempFilePath ? res.tempFilePath : '';
+  },
+
+  async openPoster() {
+    const { room, posterLoading } = this.data;
+    if (!room || posterLoading) return;
+    this.setData({ posterLoading: true });
+    try {
+      const qr = await this.loadInviteQrcode(room);
+      const posterPath = await this.renderInvitePoster(room, qr);
+      if (!posterPath) throw new Error('poster_empty');
+      if (!this.data.inviteOpen) return;
+      this.setData({ posterOpen: true, posterPath, posterLoading: false });
+    } catch {
+      if (this.current(this._session)) {
+        this.setData({ posterLoading: false });
+        wx.showToast({ title: '海报生成失败，请重试', icon: 'none' });
+      }
+    }
+  },
+
+  savePoster() {
+    const { posterPath } = this.data;
+    if (!posterPath) return;
+    wx.showLoading({ title: '正在保存海报…', mask: true });
+    wx.saveImageToPhotosAlbum({
+      filePath: posterPath,
+      success: () => {
+        wx.hideLoading();
+        vibrateLight();
+        wx.showToast({ title: '海报已存入相册', icon: 'success' });
+      },
+      fail: err => {
+        wx.hideLoading();
+        const message = err?.errMsg || '';
+        if (/privacy/i.test(message)) {
+          wx.showToast({ title: '需同意隐私保护指引后保存', icon: 'none' });
+        } else if (permissionDenied(err)) {
+          wx.showModal({
+            title: '需要相册权限', content: '请在设置中开启「保存到相册」权限', confirmText: '去设置',
+            ...(typeof ICONS.modalDangerColor === 'function' ? { confirmColor: ICONS.modalDangerColor() } : {}),
+            success: res => { if (res.confirm) wx.openSetting(); },
+          });
+        } else if (!/cancel/i.test(message)) {
+          wx.showToast({ title: '保存失败，请重试', icon: 'none' });
+        }
+      },
+    });
+  },
 
   noop() {},
 
@@ -711,9 +1069,9 @@ Page({
   },
 
   async handleUploadPhoto() {
-    const { room, uploading, deleting, detailMoment, uploadCount } = this.data;
+    const { room, uploading, deleting, detailMoment, uploadCount, inviteOpen } = this.data;
     const session = this._session;
-    if (!room || !this.current(session) || session.picking || uploading || deleting || detailMoment || uploadCount) return;
+    if (!room || !this.current(session) || session.picking || uploading || deleting || detailMoment || uploadCount || inviteOpen) return;
     session.picking = true;
     let account;
     try {
@@ -755,7 +1113,7 @@ Page({
     if (!this.data.uploadCount) return;
     this._session.batch = null;
     this.setData({ uploadCount: 0, placeDraft: '', storyDraft: '' });
-    this.toggleTabBar(true);
+    this.syncTabBar();
   },
 
   skipUpload() { return this.confirmUpload(true); },

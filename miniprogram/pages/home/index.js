@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const ICONS = require('../../utils/icons');
+const { parseScanEntry } = require('../../utils/room-entry');
 
 const MODE_LABELS = {
   gentle: '温柔共赏',
@@ -182,19 +183,28 @@ Page({
     }
   },
 
+  async handleScanResult(scanRes) {
+    const entry = parseScanEntry(scanRes);
+    if (!entry) {
+      wx.showToast({ title: '未识别到活动或口令', icon: 'none' });
+      return false;
+    }
+    if (entry.type === 'code') {
+      this.setData({ joinCode: entry.code });
+      await this.handleJoinCode();
+      return true;
+    }
+
+    if (entry.code) api.saveRoomCode(entry.slug, entry.code);
+    getApp().setActiveRoom(entry.slug, 'wall');
+    wx.switchTab({ url: '/pages/room/index' });
+    return true;
+  },
+
   handleScanJoin() {
     wx.scanCode({
       onlyFromCamera: false,
-      success: async scanRes => {
-        const text = String(scanRes.result || '').trim();
-        const codeMatch = text.match(/(?:[?&]code=|\b)(SG-[A-Z0-9]{6}|\d{4})(?:\b|$)/i);
-        if (codeMatch) {
-          this.setData({ joinCode: codeMatch[1].toUpperCase() });
-          await this.handleJoinCode();
-        } else {
-          wx.showToast({ title: '未识别到活动口令', icon: 'none' });
-        }
-      },
+      success: scanRes => this.handleScanResult(scanRes),
     });
   },
 });

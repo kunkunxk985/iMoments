@@ -1,0 +1,20 @@
+<view wx:if="{{visible}}" class="privacy-mask" catchtouchmove="noop">
+  <view class="privacy-card">
+    <view class="privacy-icon">
+      <image class="privacy-icon-svg" src="{{icons.shield}}" mode="aspectFit" />
+    </view>
+    <text class="privacy-title">隐私保护提示</text>
+    <text class="privacy-body">为了向你提供相册上传、保存原图与活动分享服务，请阅读并同意</text>
+    <text class="privacy-link" bindtap="openContract">{{contractName}}</text>
+    <text class="privacy-note">同意后即可继续使用选图、保存原图与复制口令等功能</text>
+    <view class="privacy-actions">
+      <button class="privacy-btn privacy-disagree" bindtap="handleDisagree">暂不同意</button>
+      <button
+        id="privacy-agree-btn"
+        class="privacy-btn gold-btn privacy-agree"
+        open-type="agreePrivacyAuthorization"
+        bindagreeprivacyauthorization="handleAgree"
+      >同意并继续</button>
+    </view>
+  </view>
+</view>

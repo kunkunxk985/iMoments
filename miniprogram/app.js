@@ -1,5 +1,6 @@
 const api = require('./utils/api');
 const { getCloudConfig } = require('./utils/config');
+const { parseRoomEntry } = require('./utils/room-entry');
 
 App({
   globalData: {
@@ -25,6 +26,15 @@ App({
       }
     }
     this.syncSession();
+  },
+
+  // 热启动扫码直达：微信会把 scene 放在 options.query 中，这里同步活动并保存口令。
+  onShow(options) {
+    const query = options && options.query ? options.query : null;
+    const entry = parseRoomEntry(query);
+    if (!entry) return;
+    if (entry.code) api.saveRoomCode(entry.slug, entry.code);
+    this.setActiveRoom(entry.slug, (query && query.tab) || 'wall');
   },
 
   async syncSession() {

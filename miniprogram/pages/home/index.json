@@ -1,4 +1,7 @@
 {
   "navigationBarTitleText": "拾光相册",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "privacy-dialog": "/components/privacy-dialog/index"
+  }
 }

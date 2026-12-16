@@ -113,8 +113,61 @@ function buildIcons({ gold: GOLD, goldDark: GOLD_DARK, muted: MUTED, white: WHIT
     downloadSm: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path d="M12 4v11m0 0l-4-4m4 4l4-4" stroke="${GOLD_DARK}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" stroke="${GOLD_DARK}" stroke-width="2.2" stroke-linecap="round"/></svg>`),
     close: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="${MUTED}" stroke-width="2.3" stroke-linecap="round"/></svg>`),
     sparkle: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3z" fill="rgba(234,213,176,0.35)" stroke="${GOLD}" stroke-width="2" stroke-linejoin="round"/></svg>`),
+    share: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path d="M12 15V4m0 0L8 8m4-4l4 4" stroke="${GOLD_DARK}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" stroke="${GOLD_DARK}" stroke-width="2.2" stroke-linecap="round"/></svg>`),
+    poster: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="3" stroke="${GOLD_DARK}" stroke-width="2.1"/><circle cx="9" cy="9.5" r="1.5" fill="${GOLD_DARK}"/><path d="M5 17l4.4-4.4 3 3 2.4-2.4L19 17" stroke="${GOLD_DARK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`),
+    shield: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v5c0 4.5-3 7.8-7 10-4-2.2-7-5.5-7-10V6l7-3z" stroke="${GOLD_DARK}" stroke-width="2.1" stroke-linejoin="round"/><path d="M8.8 12l2.2 2.2 4.2-4.4" stroke="${GOLD}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`),
   };
 }
+
+// 2D Canvas 邀请海报调色板（页面 JS 不出现字面量颜色，统一从这里取）。
+const POSTER_PALETTES = {
+  light: {
+    bgStart: '#f7f6f3',
+    bgEnd: '#eae5dc',
+    glow: 'rgba(210, 173, 116, 0.20)',
+    clear: 'rgba(0, 0, 0, 0)',
+    card: '#ffffff',
+    cardEdge: 'rgba(150, 132, 104, 0.22)',
+    shadow: 'rgba(44, 38, 30, 0.16)',
+    ink: '#1c1b19',
+    inkSoft: '#6b665f',
+    gold: '#8c672b',
+    onGold: '#33220a',
+    brand: '#d2ad74',
+    brandSoft: '#eedfc4',
+    tintGold: 'rgba(210, 173, 116, 0.16)',
+    tagBg: '#1e1c19',
+    onTag: '#ffffff',
+    line: 'rgba(150, 132, 104, 0.20)',
+    qrBg: '#ffffff',
+    qrInk: '#1c1b19',
+    qrSoft: '#6b665f',
+    qrPlaceholderBg: '#f3f1ec',
+  },
+  dark: {
+    bgStart: '#0e0e10',
+    bgEnd: '#1b1b20',
+    glow: 'rgba(216, 184, 138, 0.10)',
+    clear: 'rgba(0, 0, 0, 0)',
+    card: '#18181b',
+    cardEdge: 'rgba(255, 255, 255, 0.12)',
+    shadow: 'rgba(0, 0, 0, 0.55)',
+    ink: '#f3f2ef',
+    inkSoft: '#a8a5a0',
+    gold: '#e0bd85',
+    onGold: '#241a09',
+    brand: '#d8b88a',
+    brandSoft: '#efd9b4',
+    tintGold: 'rgba(216, 184, 138, 0.14)',
+    tagBg: '#34343b',
+    onTag: '#ffffff',
+    line: 'rgba(214, 190, 150, 0.22)',
+    qrBg: '#ffffff',
+    qrInk: '#1c1b19',
+    qrSoft: '#6b665f',
+    qrPlaceholderBg: '#f3f1ec',
+  },
+};
 
 const LIGHT_ICONS = buildIcons(LIGHT_PALETTE);
 const DARK_ICONS = buildIcons(DARK_PALETTE);
@@ -136,6 +189,10 @@ ICONS.dark = DARK_ICONS;
 ICONS.currentTheme = currentTheme;
 ICONS.pick = function pick(theme) {
   return (theme || currentTheme()) === 'dark' ? DARK_ICONS : LIGHT_ICONS;
+};
+
+ICONS.posterPalette = function posterPalette(theme) {
+  return (theme || currentTheme()) === 'dark' ? POSTER_PALETTES.dark : POSTER_PALETTES.light;
 };
 
 ICONS.modalDangerColor = function modalDangerColor() {

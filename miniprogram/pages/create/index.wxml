@@ -19,6 +19,20 @@
       />
       <button class="gold-btn ai-btn" size="mini" loading="{{aiLoading}}" bindtap="handleAiFill">自动填表</button>
     </view>
+    <view class="local-template-block">
+      <text class="local-template-title">{{aiUsingFallback ? '本地精选模板（无需 AI 密钥）' : '本地精选，也可一键填表'}}</text>
+      <view class="local-template-row" aria-label="本地精选活动模板">
+        <button
+          wx:for="{{localScenarios}}"
+          wx:key="key"
+          class="template-btn"
+          size="mini"
+          data-key="{{item.key}}"
+          bindtap="handleLocalTemplate"
+        >{{item.label}}</button>
+      </view>
+    </view>
+    <view wx:if="{{aiNotice}}" class="ai-notice" role="status">{{aiNotice}}</view>
   </view>
 
   <!-- 活动核心表单 -->
@@ -85,4 +99,5 @@
   <button class="gold-btn btn-block submit-btn" loading="{{submitting}}" bindtap="handleSubmit">
     立即创建实时相册
   </button>
+  <privacy-dialog id="privacyDialog" />
 </view>

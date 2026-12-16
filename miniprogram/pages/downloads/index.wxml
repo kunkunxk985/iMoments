@@ -89,4 +89,5 @@
       </view>
     </view>
   </block>
+  <privacy-dialog id="privacyDialog" />
 </view>

@@ -11,7 +11,7 @@
     "dev": "node --env-file-if-exists=.env.local --watch server/index.mjs",
     "start": "node --env-file-if-exists=.env server/index.mjs",
     "test": "node --test server/tests/*.test.mjs",
-    "check": "for f in server/*.mjs server/core/*.mjs server/tests/*.mjs miniprogram/*.js miniprogram/utils/*.js miniprogram/custom-tab-bar/*.js miniprogram/pages/*/*.js; do node --check \"$f\" || exit 1; done && npm test"
+    "check": "for f in server/*.mjs server/core/*.mjs server/tests/*.mjs miniprogram/*.js miniprogram/utils/*.js miniprogram/custom-tab-bar/*.js miniprogram/components/*/*.js miniprogram/pages/*/*.js; do node --check \"$f\" || exit 1; done && npm test"
   },
   "dependencies": {
     "pg": "^8.13.1"

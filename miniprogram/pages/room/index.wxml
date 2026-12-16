@@ -46,7 +46,7 @@
           </view>
         </view>
       </view>
-      <button class="invite-btn" open-type="share">
+      <button class="invite-btn" bindtap="openInvite">
         <image class="invite-svg" src="{{icons.qrInvite}}" mode="aspectFit" />
         <text class="invite-txt">邀请</text>
       </button>
@@ -381,4 +381,65 @@
       </view>
     </view>
   </view>
+
+  <!-- 邀请选项液态玻璃弹层：转发好友 / 生成活动邀请海报 -->
+  <view wx:if="{{inviteOpen && !posterOpen}}" class="sheet-mask open" bindtap="closeInvite" catchtouchmove="noop">
+    <view class="detail-sheet invite-sheet" catchtap="noop">
+      <view class="sheet-bar">
+        <text class="sheet-author">邀请亲友加入</text>
+        <view class="sheet-close" bindtap="closeInvite">
+          <image class="sheet-close-svg" src="{{icons.close}}" mode="aspectFit" />
+        </view>
+      </view>
+      <view class="invite-body">
+        <view class="invite-room">
+          <text class="invite-room-title">{{room.title}}</text>
+          <text class="invite-room-sub">{{room.code ? ('口令 ' + room.code + ' · 扫码或输入口令加入') : '公开活动 · 转发或扫码直达'}}</text>
+        </view>
+        <button class="invite-action" open-type="share" bindtap="onInviteShareTap">
+          <view class="invite-action-icon">
+            <image class="invite-action-svg" src="{{icons.share}}" mode="aspectFit" />
+          </view>
+          <view class="invite-action-text">
+            <text class="invite-action-title">转发给微信好友</text>
+            <text class="invite-action-desc">发送活动卡片，好友点开即可加入</text>
+          </view>
+        </button>
+        <button class="invite-action" bindtap="openPoster">
+          <view class="invite-action-icon">
+            <image class="invite-action-svg" src="{{icons.poster}}" mode="aspectFit" />
+          </view>
+          <view class="invite-action-text">
+            <text class="invite-action-title">{{posterLoading ? '正在生成海报…' : '生成活动邀请海报'}}</text>
+            <text class="invite-action-desc">含活动名、口令与小程序码，可保存到相册</text>
+          </view>
+        </button>
+        <view class="invite-cancel" bindtap="closeInvite">取消</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 活动邀请海报预览 -->
+  <view wx:if="{{posterOpen}}" class="sheet-mask open" bindtap="closePoster" catchtouchmove="noop">
+    <view class="detail-sheet poster-sheet" catchtap="noop">
+      <view class="sheet-bar">
+        <text class="sheet-author">活动邀请海报</text>
+        <view class="sheet-close" bindtap="closePoster">
+          <image class="sheet-close-svg" src="{{icons.close}}" mode="aspectFit" />
+        </view>
+      </view>
+      <scroll-view class="poster-scroll" scroll-y>
+        <image wx:if="{{posterPath}}" class="poster-preview" src="{{posterPath}}" mode="widthFix" show-menu-by-longpress />
+        <text class="poster-tip">长按海报可转发给好友，或点击下方按钮保存到相册</text>
+      </scroll-view>
+      <view class="poster-actions">
+        <button class="gold-btn btn-block poster-save-btn" bindtap="savePoster">保存海报到相册</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 离屏 2D Canvas：生成海报临时文件 -->
+  <canvas type="2d" id="invitePosterCanvas" class="poster-canvas"></canvas>
+
+  <privacy-dialog id="privacyDialog" />
 </view>

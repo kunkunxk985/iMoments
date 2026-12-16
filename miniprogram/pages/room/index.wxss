@@ -530,7 +530,7 @@
 .fab-upload {
   position: fixed;
   right: 28rpx;
-  bottom: calc(158rpx + env(safe-area-inset-bottom));
+  bottom: calc(168rpx + env(safe-area-inset-bottom));
   z-index: 50;
   height: 84rpx;
   padding: 0 28rpx;
@@ -1015,4 +1015,162 @@
   width: 100%;
   height: 260rpx;
   border-radius: 24rpx;
+}
+
+/* 邀请选项弹层：与详情/上传抽屉共用液态玻璃表面，内部选项使用高净度实底避免玻璃叠玻璃 */
+.detail-sheet.invite-sheet {
+  height: auto;
+  max-height: 86vh;
+  background: var(--glass-surface-strong);
+}
+
+.invite-body {
+  padding: 24rpx 28rpx 32rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.invite-room {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  padding: 4rpx 4rpx 8rpx;
+}
+
+.invite-room-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.invite-room-sub {
+  font-size: 24rpx;
+  color: var(--ink-3);
+}
+
+.invite-action {
+  width: 100% !important;
+  margin: 0;
+  padding: 24rpx;
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  background: var(--bg-card);
+  border: 1rpx solid var(--line);
+  border-radius: 30rpx;
+  box-shadow:
+    inset 0 2rpx 0 var(--card-highlight),
+    0 10rpx 24rpx -18rpx var(--card-shadow);
+  text-align: left;
+  line-height: 1.3;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.invite-action::after { border: none; }
+.invite-action:active { transform: scale(0.985); opacity: 0.92; }
+
+.invite-action-icon {
+  width: 76rpx;
+  height: 76rpx;
+  border-radius: 50%;
+  background: var(--tint-gold);
+  border: 1rpx solid var(--line-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.invite-action-svg {
+  width: 40rpx;
+  height: 40rpx;
+  display: block;
+}
+
+.invite-action-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.invite-action-title {
+  font-size: 29rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.invite-action-desc {
+  font-size: 23rpx;
+  color: var(--ink-3);
+}
+
+.invite-cancel {
+  margin-top: 6rpx;
+  height: 84rpx;
+  border-radius: 999rpx;
+  background: var(--bg-soft);
+  color: var(--ink-2);
+  font-size: 27rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.invite-cancel:active { transform: scale(0.985); opacity: 0.92; }
+
+/* 活动邀请海报预览 */
+.detail-sheet.poster-sheet {
+  height: auto;
+  max-height: 92vh;
+  background: var(--glass-surface-strong);
+}
+
+.poster-scroll {
+  max-height: 68vh;
+  box-sizing: border-box;
+  padding: 20rpx 28rpx 8rpx;
+}
+
+.poster-preview {
+  width: 88%;
+  margin: 0 auto;
+  display: block;
+  border-radius: 28rpx;
+  border: 1rpx solid var(--img-stroke);
+  background: var(--bg-sunken);
+}
+
+.poster-tip {
+  display: block;
+  text-align: center;
+  font-size: 22rpx;
+  color: var(--ink-3);
+  padding: 16rpx 0 8rpx;
+}
+
+.poster-actions {
+  padding: 16rpx 28rpx 28rpx;
+}
+
+.poster-save-btn {
+  height: 88rpx;
+  font-size: 28rpx;
+}
+
+/* 离屏 2D Canvas：生成海报临时文件 */
+.poster-canvas {
+  position: fixed;
+  left: -9999rpx;
+  top: 0;
+  width: 750rpx;
+  height: 1200rpx;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
 }

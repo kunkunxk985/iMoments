@@ -346,6 +346,77 @@ export function application({ db, storage, BackendError }) {
     });
   }
 
+  // 活动直达小程序码：scene 同时承载 slug 与私密房口令（32 字符以内），本地未配置密钥时降级返回 JSON。
+  const ROOM_ENTRY_PAGE = 'pages/room/index';
+  const QRCODE_TTL_MS = 24 * 60 * 60 * 1000;
+  const QRCODE_MAX_ENTRIES = 200;
+  const qrcodeCache = new Map();
+  let wxTokenCache = null;
+
+  function buildRoomScene(room) {
+    const code = room.visibility === 'private' && room.code ? `_${room.code}` : '';
+    return `${room.slug}${code}`;
+  }
+
+  async function getWechatAccessToken(appId, appSecret) {
+    if (wxTokenCache && wxTokenCache.appId === appId && wxTokenCache.expiresAt > Date.now() + 60000) {
+      return wxTokenCache.token;
+    }
+    let res;
+    try {
+      res = await fetch(`https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid=${encodeURIComponent(appId)}&secret=${encodeURIComponent(appSecret)}`, { signal: AbortSignal.timeout(8000) });
+    } catch { fail('qrcode_unavailable', 502); }
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.access_token) fail('qrcode_unavailable', 502);
+    const ttl = Math.max(60, Number(data.expires_in) || 7200);
+    wxTokenCache = { appId, token: data.access_token, expiresAt: Date.now() + ttl * 1000 };
+    return data.access_token;
+  }
+
+  async function requestWechatQrcode(scene, appId, appSecret, retried = false) {
+    const token = await getWechatAccessToken(appId, appSecret);
+    let res;
+    try {
+      res = await fetch(`https://api.weixin.qq.com/wxa/getwxacodeunlimit?access_token=${encodeURIComponent(token)}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ scene, page: ROOM_ENTRY_PAGE, width: 430, check_path: false, env_version: 'release' }),
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch { fail('qrcode_unavailable', 502); }
+    const type = res.headers.get('content-type') || '';
+    if (type.includes('application/json')) {
+      const err = await res.json().catch(() => null);
+      const errcode = Number(err?.errcode) || 0;
+      // access_token 失效（40001/40014/42001）时清缓存并重试一次
+      if (!retried && [40001, 40014, 42001].includes(errcode)) {
+        wxTokenCache = null;
+        return requestWechatQrcode(scene, appId, appSecret, true);
+      }
+      fail('qrcode_unavailable', 502);
+    }
+    if (!res.ok) fail('qrcode_unavailable', 502);
+    let bytes;
+    try { bytes = new Uint8Array(await res.arrayBuffer()); } catch { fail('qrcode_unavailable', 502); }
+    if (!bytes.length || bytes.length > 512 * 1024) fail('qrcode_unavailable', 502);
+    return bytes;
+  }
+
+  async function getRoomQrcode(room, appId, appSecret) {
+    const scene = buildRoomScene(room);
+    const key = `${appId}:${scene}`;
+    const hit = qrcodeCache.get(key);
+    if (hit && hit.expiresAt > Date.now()) return { scene, buffer: hit.buffer, cached: true };
+    const bytes = await requestWechatQrcode(scene, appId, appSecret);
+    const buffer = Buffer.from(bytes);
+    qrcodeCache.set(key, { buffer, expiresAt: Date.now() + QRCODE_TTL_MS });
+    if (qrcodeCache.size > QRCODE_MAX_ENTRIES) {
+      const oldest = qrcodeCache.keys().next().value;
+      if (oldest !== undefined) qrcodeCache.delete(oldest);
+    }
+    return { scene, buffer, cached: false };
+  }
+
   return async ctx => {
     const request = ctx.request;
     const path = new URL(request.url).pathname;
@@ -612,6 +683,29 @@ export function application({ db, storage, BackendError }) {
       } catch (err) {
         fail(err?.code || 'ai_unavailable', err?.status || 503);
       }
+    }
+
+    const qrcodeRoute = path.match(/^\/api\/rooms\/([a-z0-9-]{3,40})\/qrcode$/);
+    if (qrcodeRoute) {
+      if (method !== 'GET') fail('method_not_allowed', 405);
+      const room = await roomBySlug(qrcodeRoute[1]);
+      assertAccess(room, ident, roomCode(request));
+      const code = room.visibility === 'private' ? room.code : null;
+      const scene = buildRoomScene(room);
+      const appId = (typeof process !== 'undefined' && process?.env?.WECHAT_APPID) || '';
+      const appSecret = (typeof process !== 'undefined' && process?.env?.WECHAT_SECRET) || '';
+      if (!appId || !appSecret) {
+        return Response.json({
+          mode: 'fallback', available: false, reason: 'wechat_not_configured',
+          slug: room.slug, code, scene, page: ROOM_ENTRY_PAGE, title: room.title,
+        });
+      }
+      const qr = await getRoomQrcode(room, appId, appSecret);
+      return Response.json({
+        mode: 'wxacode', available: true, cached: qr.cached,
+        slug: room.slug, code, scene, page: ROOM_ENTRY_PAGE, title: room.title,
+        image: `data:image/png;base64,${qr.buffer.toString('base64')}`,
+      });
     }
 
     const roomRoute = path.match(/^\/api\/rooms\/([a-z0-9-]{3,40})(\/reveal|\/delete)?$/);

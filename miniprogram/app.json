@@ -19,14 +19,27 @@
     "selectedColor": "@tabSelected",
     "backgroundColor": "@tabBg",
     "list": [
-      { "pagePath": "pages/home/index", "text": "首页" },
-      { "pagePath": "pages/room/index", "text": "活动" },
-      { "pagePath": "pages/downloads/index", "text": "下载" },
-      { "pagePath": "pages/mine/index", "text": "我的" }
+      {
+        "pagePath": "pages/home/index",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/room/index",
+        "text": "活动"
+      },
+      {
+        "pagePath": "pages/downloads/index",
+        "text": "下载"
+      },
+      {
+        "pagePath": "pages/mine/index",
+        "text": "我的"
+      }
     ]
   },
   "darkmode": true,
   "themeLocation": "theme.json",
   "style": "v2",
-  "sitemapLocation": "sitemap.json"
+  "sitemapLocation": "sitemap.json",
+  "__usePrivacyCheck__": true
 }

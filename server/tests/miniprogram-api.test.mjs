@@ -137,6 +137,22 @@ test('miniprogram api falls back safely on compressImage failure and maps PATCH-
   assert.equal(resolved, '/tmp/raw.jpg');
 });
 
+test('api.health probes /api/health through the active HTTP/cloud transport', async () => {
+  const http = createWxMock();
+  const { api: httpApi } = loadMiniprogramApi(http.wxMock);
+  const httpResult = await httpApi.health();
+  assert.equal(httpResult.ok, true);
+  assert.equal(http.calls.requests[0].url, 'http://localhost:8000/api/health');
+  assert.equal(http.calls.requests[0].method, 'GET');
+
+  const cloud = createWxMock({ useCloud: true });
+  const { api: cloudApi } = loadMiniprogramApi(cloud.wxMock);
+  await cloudApi.health();
+  assert.equal(cloud.calls.cloud[0].path, '/api/health');
+  assert.equal(cloud.calls.cloud[0].method, 'GET');
+  assert.equal(cloud.calls.cloud[0].header['X-WX-SERVICE'], 'imoments');
+});
+
 test('deleteRoom keeps codes on denial and forgets only the deleted album on success', async () => {
   const { wxMock } = createWxMock();
   const { api } = loadMiniprogramApi(wxMock);

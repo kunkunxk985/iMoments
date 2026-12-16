@@ -62,6 +62,55 @@
   flex: none;
 }
 
+.local-template-block {
+  margin-top: 18rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.local-template-title {
+  color: var(--ink-3);
+  font-size: 22rpx;
+}
+
+.local-template-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.template-btn {
+  height: 58rpx;
+  margin: 0;
+  padding: 0 24rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999rpx;
+  border: 1rpx solid var(--line-strong);
+  background: var(--bg-card);
+  color: var(--gold-deep);
+  font-size: 23rpx;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.template-btn::after {
+  border: none;
+}
+
+.ai-notice {
+  margin-top: 16rpx;
+  padding: 14rpx 16rpx;
+  border-radius: 16rpx;
+  background: var(--tint-gold);
+  border: 1rpx solid var(--line);
+  color: var(--gold-deep);
+  font-size: 22rpx;
+  line-height: 1.5;
+}
+
 .form-card {
   padding: 28rpx 24rpx;
   display: flex;

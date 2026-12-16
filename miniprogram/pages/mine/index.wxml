@@ -59,17 +59,62 @@
     <view class="dev-toggle" bindtap="toggleDevCard">
       <text class="dev-title">开发者设置</text>
       <view class="dev-toggle-right">
-        <text class="dev-status">{{apiBase === 'http://localhost:8000' ? '本地联调' : '自定义域名'}}</text>
+        <text class="dev-status">{{useCloud ? '微信云托管' : (apiBase === defaultApiBase ? '本地联调' : '自定义域名')}}</text>
         <image class="dev-chevron {{devExpanded ? 'open' : ''}}" src="{{icons.chevronRight}}" mode="aspectFit" />
       </view>
     </view>
 
     <view wx:if="{{devExpanded}}" class="dev-body">
-      <text class="dev-desc">本地开发填 http://localhost:8000，正式上线填已备案 HTTPS 域名</text>
-      <view class="dev-row">
-        <input class="dev-input" placeholder-class="input-placeholder" value="{{apiBase}}" bindinput="onApiInput" />
-        <button class="gold-btn dev-btn" size="mini" bindtap="saveApiBase">保存</button>
+      <text class="dev-desc">本地开发使用 HTTP；线上可切换微信云托管，环境 ID 可留空使用默认环境</text>
+      <view class="dev-segment" aria-label="后端连接方式">
+        <view class="dev-segment-item {{!useCloud ? 'active' : ''}}" data-mode="http" bindtap="setTransport">HTTP 域名</view>
+        <view class="dev-segment-item {{useCloud ? 'active' : ''}}" data-mode="cloud" bindtap="setTransport">微信云托管</view>
+      </view>
+
+      <view wx:if="{{!useCloud}}" class="dev-section">
+        <text class="dev-label">接口域名</text>
+        <view class="dev-row">
+          <input
+            class="dev-input"
+            placeholder="http://localhost:8000"
+            placeholder-class="input-placeholder"
+            value="{{apiBase}}"
+            bindinput="onApiInput"
+          />
+          <button class="gold-btn dev-btn" size="mini" bindtap="saveApiBase">保存</button>
+        </view>
+      </view>
+
+      <view wx:else class="dev-section">
+        <text class="dev-label">环境 ID（可留空）</text>
+        <input
+          class="dev-input dev-cloud-input"
+          placeholder="云开发环境 ID"
+          placeholder-class="input-placeholder"
+          value="{{cloudEnv}}"
+          bindinput="onCloudEnvInput"
+        />
+        <text class="dev-label">服务名</text>
+        <view class="dev-row">
+          <input
+            class="dev-input"
+            placeholder="imoments"
+            placeholder-class="input-placeholder"
+            value="{{cloudService}}"
+            bindinput="onCloudServiceInput"
+          />
+          <button class="gold-btn dev-btn" size="mini" bindtap="saveCloudConfig">保存</button>
+        </view>
+      </view>
+
+      <view class="dev-actions">
+        <button class="gold-btn dev-action" size="mini" loading="{{healthChecking}}" bindtap="testConnection">测试连接</button>
+        <button class="ghost-btn dev-action" size="mini" bindtap="resetDevConfig">恢复默认</button>
+      </view>
+      <view wx:if="{{healthMessage}}" class="health-result {{healthStatus}}" role="status">
+        <text>{{healthMessage}}</text>
       </view>
     </view>
   </view>
+  <privacy-dialog id="privacyDialog" />
 </view>
