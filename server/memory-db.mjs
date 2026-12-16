@@ -29,6 +29,7 @@ const UNIQUE = {
   sessions: [['token_hash']],
 };
 
+const IDENT_RE = /^[a-z_][a-z0-9_]*$/;
 const matches = (row, keys, values) => keys.every(key => row[key] === values[key]);
 
 export function createMemoryDb() {
@@ -50,6 +51,7 @@ export function createMemoryDb() {
     from(table) {
       if (!(table in tables)) throw new Error(`invalid_table:${table}`);
       const filters = [];
+      const inFilters = [];
       const order = [];
       let mode = 'read';
       let values;
@@ -60,6 +62,13 @@ export function createMemoryDb() {
       const query = {
         select(value) { columns = value; return query; },
         eq(key, value) { filters.push([key, value]); return query; },
+        in(key, values) {
+          if (!IDENT_RE.test(String(key || ''))) throw new Error(`invalid_identifier:${key}`);
+          const list = Array.isArray(values) ? values : [];
+          if (list.length > 200) throw new Error('in_list_too_large');
+          inFilters.push([key, list]);
+          return query;
+        },
         order(key, options = {}) { order.push([key, options.ascending !== false]); return query; },
         limit(value) { count = Math.max(1, Math.min(2000, Number(value) || 1000)); return query; },
         insert(value) { mode = 'insert'; values = value; return query; },
@@ -83,13 +92,17 @@ export function createMemoryDb() {
               }
               result = inserted;
             } else if (mode === 'update') {
+              const rowMatches = row => filters.every(([key, value]) => row[key] === value)
+                && inFilters.every(([key, list]) => list.includes(row[key]));
               if (!values || Object.keys(values).length === 0) {
                 return { data: [], error: null };
               }
-              result = tables[table].filter(row => filters.every(([key, value]) => row[key] === value));
+              result = tables[table].filter(rowMatches);
               result.forEach(row => Object.assign(row, values));
             } else {
-              result = tables[table].filter(row => filters.every(([key, value]) => row[key] === value));
+              const rowMatches = row => filters.every(([key, value]) => row[key] === value)
+                && inFilters.every(([key, list]) => list.includes(row[key]));
+              result = tables[table].filter(rowMatches);
             }
             for (const [key, asc] of [...order].reverse()) {
               result = [...result].sort((a, b) => {

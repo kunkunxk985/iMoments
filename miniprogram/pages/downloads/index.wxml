@@ -77,15 +77,25 @@
     <view wx:if="{{moments.length}}" class="dl-bar-wrap">
       <view class="dl-bar">
         <text class="dl-count tabular">已选 {{selectedCount}} 张</text>
-        <button
-          class="gold-btn dl-save-btn tabular"
-          size="mini"
-          disabled="{{selectedCount === 0 || saving}}"
-          loading="{{saving}}"
-          bindtap="handleBatchSave"
-        >
-          {{saving ? '正在保存…' : ('保存原图 (' + selectedCount + ')')}}
-        </button>
+        <view class="dl-actions">
+          <button
+            wx:if="{{showBatchDelete}}"
+            class="dl-delete-btn tabular"
+            size="mini"
+            disabled="{{purging || saving}}"
+            loading="{{purging}}"
+            bindtap="handleBatchDelete"
+          >删除 ({{deletableCount}})</button>
+          <button
+            class="gold-btn dl-save-btn tabular"
+            size="mini"
+            disabled="{{selectedCount === 0 || saving || purging}}"
+            loading="{{saving}}"
+            bindtap="handleBatchSave"
+          >
+            {{saving ? '正在保存…' : ('保存原图 (' + selectedCount + ')')}}
+          </button>
+        </view>
       </view>
     </view>
   </block>

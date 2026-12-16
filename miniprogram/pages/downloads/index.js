@@ -4,12 +4,19 @@ const { vibrateLight } = require('../../utils/haptics');
 
 const emptyAlbum = {
   room: null, moments: [], stats: { moments: 0, participants: 0 },
-  selectedCount: 0, allSelected: false,
+  selectedCount: 0, deletableCount: 0, showBatchDelete: false, allSelected: false,
 };
 
 function selection(moments) {
-  const selectedCount = moments.filter(m => m.selected).length;
-  return { moments, selectedCount, allSelected: selectedCount > 0 && selectedCount === moments.length };
+  const selected = moments.filter(m => m.selected);
+  const selectedCount = selected.length;
+  return {
+    moments,
+    selectedCount,
+    deletableCount: selected.filter(m => m.can_delete).length,
+    showBatchDelete: selected.some(m => m.can_delete),
+    allSelected: selectedCount > 0 && selectedCount === moments.length,
+  };
 }
 
 function albumTabs(rooms, activeSlug) {
@@ -25,6 +32,7 @@ Page({
     loading: true,
     loadError: false,
     saving: false,
+    purging: false,
   },
 
   onShow() {
@@ -163,14 +171,14 @@ Page({
   },
 
   toggleSelect(e) {
-    if (this.data.saving || this.data.loading) return;
+    if (this.data.saving || this.data.loading || this.data.purging) return;
     const id = e.currentTarget.dataset.id;
     this.setData(selection(this.data.moments.map(m =>
       String(m.id) === String(id) ? { ...m, selected: !m.selected } : m)));
   },
 
   toggleSelectAll() {
-    if (this.data.saving || this.data.loading) return;
+    if (this.data.saving || this.data.loading || this.data.purging) return;
     const next = !this.data.allSelected;
     this.setData(selection(this.data.moments.map(m => ({ ...m, selected: next }))));
   },
@@ -178,7 +186,7 @@ Page({
   handleDelete(e) {
     const id = e.currentTarget.dataset.id;
     const { room } = this.data;
-    if (!room || this.data.loading || this.data.saving) return;
+    if (!room || this.data.loading || this.data.saving || this.data.purging) return;
     const token = this.requestToken;
     wx.showModal({
       title: '删除这张照片？',
@@ -198,10 +206,40 @@ Page({
     });
   },
 
+  handleBatchDelete() {
+    const { room, moments, loading, saving, purging } = this.data;
+    const targets = moments.filter(m => m.selected && m.can_delete);
+    if (!room || loading || saving || purging || !targets.length) return;
+    const token = this.requestToken;
+    const slug = room.slug;
+    const ids = targets.map(m => m.id);
+    wx.showModal({
+      title: '删除选中的照片？',
+      content: `将从本场活动移除 ${targets.length} 张可删除的照片。`,
+      confirmColor: ICONS.modalDangerColor(),
+      success: async res => {
+        if (!res.confirm || token !== this.requestToken || this.data.saving || this.data.purging) return;
+        this.setData({ purging: true });
+        try {
+          await api.deleteMoments(slug, ids);
+          if (token !== this.requestToken) return;
+          if (this._albumCache) delete this._albumCache[slug];
+          this.setData(selection(this.data.moments.map(m => ({ ...m, selected: false }))));
+          wx.showToast({ title: '已删除', icon: 'success' });
+          await this.loadData(slug);
+        } catch {
+          if (token === this.requestToken) wx.showToast({ title: '删除失败', icon: 'none' });
+        } finally {
+          if (token === this.requestToken) this.setData({ purging: false });
+        }
+      },
+    });
+  },
+
   async handleBatchSave() {
     const { moments, saving, loading } = this.data;
     const targets = moments.filter(m => m.selected);
-    if (!targets.length || saving || loading) return;
+    if (!targets.length || saving || loading || this.data.purging) return;
 
     this.setData({ saving: true });
     const saved = new Set();

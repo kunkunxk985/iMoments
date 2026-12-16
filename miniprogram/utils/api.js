@@ -439,9 +439,22 @@ module.exports = {
     const code = getRoomCode(slug);
     clearSwr(`room:${slug}`, cacheRoomKey(slug));
     clearSwr('rooms', _STORAGE_CACHE_KEYS.rooms);
+    clearSwr(`moment:${slug}:${momentId}`);
     return request(`/api/moments/${momentId}/delete`, {
       method: 'POST',
       data: {},
+      headers: code ? { 'x-room-code': code } : {},
+    });
+  },
+
+  deleteMoments(slug, ids) {
+    const code = getRoomCode(slug);
+    clearSwr(`room:${slug}`, cacheRoomKey(slug));
+    clearSwr('rooms', _STORAGE_CACHE_KEYS.rooms);
+    for (const id of ids || []) clearSwr(`moment:${slug}:${id}`);
+    return request(`/api/rooms/${encodeURIComponent(slug)}/moments/batch-delete`, {
+      method: 'POST',
+      data: { ids },
       headers: code ? { 'x-room-code': code } : {},
     });
   },

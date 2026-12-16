@@ -266,12 +266,22 @@ function emptyRoom() {
     loading: false, deleting: false, deleteBusy: false, awardLoading: false, uploading: false,
     inviteOpen: false, posterOpen: false, posterLoading: false, posterPath: '',
     detailMoment: null, detailFullReady: false, detailComments: [], commentDraft: '', sendingComment: false,
+    detailIndex: -1, detailTotal: 0, detailCursor: '', detailEpoch: 0,
     sheetDetent: 'medium', sheetDragging: false, sheetDragY: 0, sheetStyle: '', sheetVisible: false,
   };
 }
 
 function card({ id, author_name, thumb_url, image_url, tag, liked, voted, likes, votes }) {
   return { id, author_name, thumb_url: thumb_url || image_url, tag, liked, voted, likes, votes };
+}
+
+function concealBlind(moment, room) {
+  if (!moment || room?.mode !== 'blind' || room.revealed) return moment;
+  return { ...moment, votes: null, rank: null };
+}
+
+function imageReady(moment) {
+  return !moment?.image_url || moment.image_url === moment.thumb_url;
 }
 
 Page({
@@ -390,9 +400,36 @@ Page({
     });
     if (detailMoment) {
       const next = moments.find(m => m.id === detailMoment.id);
-      if (next) this.setData({ detailMoment: next });
-      else this.closeDetail();
+      if (next) {
+        this.setData({ detailMoment: concealBlind(next, room) });
+        this.refreshDetailPager();
+      } else this.closeDetail();
     }
+  },
+
+  detailSequence() {
+    const room = this.data.room;
+    const moments = this._moments || [];
+    if (!room) return [];
+    if (this.data.activeTab === 'rank') {
+      if (room.mode === 'blind' && !room.revealed) return [];
+      return [...moments].sort((a, b) => room.mode === 'gentle'
+        ? b.likes - a.likes
+        : ((b.votes || 0) - (a.votes || 0)) || (b.likes - a.likes));
+    }
+    const tag = this.data.activeTag;
+    return tag && tag !== 'all' ? moments.filter(m => m.tag === tag) : moments.slice();
+  },
+
+  refreshDetailPager() {
+    if (!this.data.detailMoment) return;
+    const list = this.detailSequence();
+    const index = list.findIndex(m => String(m.id) === String(this.data.detailMoment.id));
+    this.setData({
+      detailIndex: index,
+      detailTotal: list.length,
+      detailCursor: index >= 0 ? `${index + 1} / ${list.length}` : '',
+    });
   },
 
   async loadRoom() {
@@ -443,11 +480,13 @@ Page({
     if (!room || tab === this.data.activeTab) return;
     getApp().globalData.activeRoomTab = tab;
     this.setData({ activeTab: tab, ...this.projection(room, tab, activeTag) });
+    this.refreshDetailPager();
   },
 
   selectTag(e) {
     const tag = e.currentTarget.dataset.tag;
     if (this.data.room) this.setData({ activeTag: tag, ...this.projection(this.data.room, 'wall', tag) });
+    this.refreshDetailPager();
   },
 
   async handleDeleteRoom() {
@@ -510,32 +549,66 @@ Page({
     return this.getWindowMetrics().rpxRatio;
   },
 
-  onDetailImgLoad() {
+  onDetailImgLoad(e) {
+    const epoch = e?.currentTarget?.dataset?.epoch;
+    if (epoch !== undefined && Number(epoch) !== this.data.detailEpoch) return;
     if (!this.data.detailFullReady) this.setData({ detailFullReady: true });
+  },
+
+  async presentDetail(found, list, index, sheet) {
+    const session = this._session;
+    const room = this.data.room;
+    if (!this.current(session) || !found || !room) return;
+    if (sheet && session.sheet !== sheet) return;
+    const cachedDetail = typeof api.peekMomentDetail === 'function'
+      ? api.peekMomentDetail(room.slug, found.id)
+      : null;
+    const cachedMoment = concealBlind(cachedDetail?.moment ? { ...found, ...cachedDetail.moment } : found, room);
+    const epoch = (this.data.detailEpoch || 0) + 1;
+    this._detailEpoch = epoch;
+    this.setData({
+      detailMoment: cachedMoment,
+      detailFullReady: imageReady(cachedMoment),
+      detailComments: cachedDetail?.comments || [],
+      detailIndex: index,
+      detailTotal: list.length,
+      detailCursor: `${index + 1} / ${list.length}`,
+      detailEpoch: epoch,
+      commentDraft: '',
+    });
+    try {
+      const res = await api.momentDetail(room.slug, found.id);
+      if (!this.current(session) || session.sheet !== sheet || this._detailEpoch !== epoch) return;
+      const base = this._moments.find(m => String(m.id) === String(found.id)) || found;
+      const moment = concealBlind({ ...base, ...res.moment }, this.data.room);
+      const comments = res.comments || [];
+      const changed = moment.image_url !== cachedMoment.image_url || moment.thumb_url !== cachedMoment.thumb_url;
+      this.setData({
+        detailMoment: moment,
+        detailComments: comments.concat(this.data.detailComments.filter(c => !comments.some(m => m.id === c.id))),
+        ...(changed ? { detailFullReady: imageReady(moment) } : {}),
+      });
+    } catch { /* keep the thumb preview and any cached comments */ }
   },
 
   async openDetail(e) {
     const id = e.currentTarget.dataset.id;
     const session = this._session;
     if (!this.current(session) || this.data.deleting || this.data.uploadCount || this.data.inviteOpen || session.picking) return;
-    const found = this._moments.find(m => m.id === id);
+    const list = this.detailSequence();
+    let index = list.findIndex(m => String(m.id) === String(id));
+    const found = index >= 0 ? list[index] : this._moments.find(m => String(m.id) === String(id));
     if (!found || !this.data.room) return;
+    const seq = index >= 0 ? list : [found];
+    if (index < 0) index = 0;
     clearTimeout(this._openTimer);
     clearTimeout(this._closeTimer);
     this._closingSheet = false;
     const sheet = {};
     session.sheet = sheet;
-    const cachedDetail = typeof api.peekMomentDetail === 'function'
-      ? api.peekMomentDetail(this.data.room.slug, id)
-      : null;
-    const cachedMoment = cachedDetail?.moment ? { ...found, ...cachedDetail.moment } : found;
     this.toggleTabBar(false);
     this.setData({
-      detailMoment: cachedMoment,
-      detailFullReady: !cachedMoment.image_url || cachedMoment.image_url === cachedMoment.thumb_url,
       sendingComment: false,
-      detailComments: cachedDetail?.comments || [],
-      commentDraft: '',
       sheetDetent: 'medium',
       sheetDragging: false,
       sheetDragY: 0,
@@ -545,15 +618,41 @@ Page({
     this._openTimer = setTimeout(() => {
       if (this.data.detailMoment) this.setData({ sheetVisible: true });
     }, 16);
-    try {
-      const res = await api.momentDetail(this.data.room.slug, id);
-      if (!this.current(session) || session.sheet !== sheet) return;
-      const comments = res.comments || [];
-      this.setData({
-        detailMoment: this._moments.includes(found) ? { ...found, ...res.moment } : this.data.detailMoment,
-        detailComments: comments.concat(this.data.detailComments.filter(c => !comments.some(m => m.id === c.id))),
-      });
-    } catch { /* keep preview */ }
+    await this.presentDetail(found, seq, index, sheet);
+  },
+
+  showPrevDetail() {
+    return this.stepDetail(-1);
+  },
+
+  showNextDetail() {
+    return this.stepDetail(1);
+  },
+
+  stepDetail(delta) {
+    if (!this.data.detailMoment || this._closingSheet) return;
+    const list = this.detailSequence();
+    const index = list.findIndex(m => String(m.id) === String(this.data.detailMoment.id));
+    const next = index + delta;
+    if (index < 0 || next < 0 || next >= list.length) return;
+    return this.presentDetail(list[next], list, next, this._session?.sheet);
+  },
+
+  onDetailSwipeStart(e) {
+    const touch = e.touches?.[0];
+    if (!touch) return;
+    this._detailSwipe = { x: touch.clientX, y: touch.clientY };
+  },
+
+  onDetailSwipeEnd(e) {
+    const start = this._detailSwipe;
+    this._detailSwipe = null;
+    const touch = e.changedTouches?.[0];
+    if (!start || !touch || !this.data.detailMoment) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
+    return this.stepDetail(dx < 0 ? 1 : -1);
   },
 
   onWxsSheetEnd({ dy = 0, moved = false, detent = 'medium' } = {}) {
@@ -601,6 +700,9 @@ Page({
         detailFullReady: false,
         detailComments: [],
         commentDraft: '',
+        detailIndex: -1,
+        detailTotal: 0,
+        detailCursor: '',
         sheetDetent: 'medium',
         sheetDragging: false,
         sheetDragY: 0,

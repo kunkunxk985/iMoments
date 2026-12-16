@@ -19,8 +19,38 @@ const MAX_ORIGINAL = 32 * 1024 * 1024;
 const GATE_ALL = '00000000-0000-4000-8000-000000000000';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-export function application({ db, storage, BackendError }) {
+export function application({ db, storage, BackendError, rateLimit } = {}) {
   const fail = (code, status) => { throw new BackendError(code, status); };
+  const rateWindowMs = Math.max(1000, Number(rateLimit?.windowMs) || 60_000);
+  const rateMax = Math.max(1, Number(rateLimit?.max) || 30);
+  const rateHits = new Map();
+  const allowRate = key => {
+    const now = Date.now();
+    const fresh = (rateHits.get(key) || []).filter(ts => now - ts < rateWindowMs);
+    if (fresh.length >= rateMax) {
+      rateHits.set(key, fresh);
+      return false;
+    }
+    fresh.push(now);
+    rateHits.set(key, fresh);
+    if (rateHits.size > 4000) {
+      const oldest = rateHits.keys().next().value;
+      if (oldest !== undefined) rateHits.delete(oldest);
+    }
+    return true;
+  };
+  const clientKey = (request, ident) => {
+    if (ident?.account?.id) return `acct:${ident.account.id}`;
+    if (ident?.visitorId) return ident.visitorId;
+    const token = request.headers.get('x-account-token') || '';
+    if (token) return `tok:${token.slice(0, 16)}`;
+    const forwarded = request.headers.get('x-forwarded-for') || '';
+    if (forwarded) return `ip:${forwarded.split(',')[0].trim()}`;
+    return 'local';
+  };
+  const enforceRate = (bucket, request, ident) => {
+    if (!allowRate(`${bucket}:${clientKey(request, ident)}`)) fail('rate_limited', 429);
+  };
   // The reviewed schema carries no DB defaults; the Function supplies generated values.
   const stamp = () => ({ id: crypto.randomUUID(), created_at: new Date().toISOString() });
   const rows = result => { if (result?.error) fail(result.error.code || 'database_unavailable', result.error.status || 503); return result?.data; };
@@ -448,6 +478,7 @@ export function application({ db, storage, BackendError }) {
 
     // Account: WeChat Mini Program one-tap login (wx.login -> jscode2session or local DevTools fallback)
     if (path === '/api/auth/wechat' && method === 'POST') {
+      enforceRate('wechat_auth', request, ident);
       const body = await input(request, 96 * 1024);
       const wxCode = typeof body?.code === 'string' ? body.code.trim() : '';
       if (!wxCode || wxCode.length > 128) fail('invalid_input', 400);
@@ -535,6 +566,7 @@ export function application({ db, storage, BackendError }) {
 
     // AI Capability 1: One-sentence Room Vibe Architect & Live AI Random Inspiration
     if (path === '/api/ai/vibe' && method === 'POST') {
+      enforceRate('ai_vibe', request, ident);
       requireAccount(ident);
       const body = await input(request);
       const surprise = body?.surprise === true;
@@ -555,20 +587,20 @@ export function application({ db, storage, BackendError }) {
       const accountCodes = ident.account && Array.isArray(ident.account.unlocked_codes) ? ident.account.unlocked_codes.filter(isCode) : [];
       const codes = [...new Set([...accountCodes, ...queryCodes])].slice(0, 12);
       const publicRooms = rows(await db.from('rooms').select(ROOM_COLS).eq('visibility', 'public').order('created_at', { ascending: false }).limit(60)) || [];
-      const unlocked = [];
-      for (const code of codes) {
-        const room = await one('rooms', ROOM_COLS, [['code', code]]);
-        if (room && room.visibility === 'private') unlocked.push(room);
+      let unlocked = [];
+      if (codes.length) {
+        const matched = rows(await db.from('rooms').select(ROOM_COLS).in('code', codes).limit(codes.length)) || [];
+        const byCode = new Map(matched.filter(room => room?.visibility === 'private').map(room => [room.code, room]));
+        unlocked = codes.map(code => byCode.get(code)).filter(Boolean);
       }
       const profiles = await loadProfiles([...publicRooms, ...unlocked].map(r => r.creator_id));
       const withCover = list => Promise.all(list.map(async room => publicRoom(room, await coverUrl(room), ident, profiles)));
-      const publicIds = new Set(publicRooms.map(room => room.id));
-      const totals = rows(await db.from('moments').select('id,room_id').eq('status', 'ready').limit(1000)) || [];
       const [roomsOut, unlockedOut] = await Promise.all([withCover(publicRooms), withCover(unlocked)]);
+      const momentTotal = publicRooms.reduce((sum, room) => sum + (Number(room.moment_count) || 0), 0);
       return Response.json({
         rooms: roomsOut,
         unlocked: unlockedOut,
-        stats: { rooms: publicRooms.length, moments: totals.filter(moment => publicIds.has(moment.room_id)).length },
+        stats: { rooms: publicRooms.length, moments: momentTotal },
         me: { id: ident.id, authenticated: ident.authenticated, account: publicAccount(ident.account) },
       });
     }
@@ -671,6 +703,7 @@ export function application({ db, storage, BackendError }) {
     // AI Capability 3: Room Chief Curator Summary & TOP 3 Award Speech
     const aiAwardRoute = path.match(/^\/api\/rooms\/([a-z0-9-]{3,40})\/ai-award$/);
     if (aiAwardRoute && method === 'POST') {
+      enforceRate('ai_award', request, ident);
       requireAccount(ident);
       const room = await roomBySlug(aiAwardRoute[1]);
       assertAccess(room, ident, roomCode(request));
@@ -688,6 +721,7 @@ export function application({ db, storage, BackendError }) {
     const qrcodeRoute = path.match(/^\/api\/rooms\/([a-z0-9-]{3,40})\/qrcode$/);
     if (qrcodeRoute) {
       if (method !== 'GET') fail('method_not_allowed', 405);
+      enforceRate('qrcode', request, ident);
       const room = await roomBySlug(qrcodeRoute[1]);
       assertAccess(room, ident, roomCode(request));
       const code = room.visibility === 'private' ? room.code : null;
@@ -836,6 +870,52 @@ export function application({ db, storage, BackendError }) {
         rows(await db.from('rooms').update({ cover_thumb_path: moment.thumb_path }).eq('id', room.id).select('id'));
       }
       return Response.json({ id: moment.id, status: 'ready', slug: room.slug });
+    }
+
+    const batchDeleteRoute = path.match(/^\/api\/rooms\/([a-z0-9-]{3,40})\/moments\/batch-delete$/);
+    if (batchDeleteRoute && method === 'POST') {
+      requireAccount(ident);
+      const room = await roomBySlug(batchDeleteRoute[1]);
+      assertAccess(room, ident, roomCode(request));
+      const body = await input(request, 32 * 1024);
+      const ids = [...new Set((Array.isArray(body?.ids) ? body.ids : []).filter(isUuid))].slice(0, 50);
+      if (!ids.length) fail('invalid_input', 400);
+      const found = rows(await db.from('moments').select(MOMENT_COLS).in('id', ids).eq('room_id', room.id).limit(ids.length)) || [];
+      const byId = new Map(found.map(moment => [moment.id, moment]));
+      const deleted = [];
+      const skipped = [];
+      const paths = [];
+      let coverHit = false;
+      for (const id of ids) {
+        const moment = byId.get(id);
+        if (!moment || moment.status !== 'ready' || moment.room_id !== room.id) {
+          skipped.push(id);
+          continue;
+        }
+        if (!isActor(ident, moment.author_id) && !isActor(ident, room.creator_id)) {
+          skipped.push(id);
+          continue;
+        }
+        const updated = rows(await db.from('moments').update({ status: 'deleted' }).eq('id', moment.id).eq('status', 'ready').select('id,status'));
+        if (!updated?.length) {
+          skipped.push(id);
+          continue;
+        }
+        await bump('rooms', room.id, 'moment_count', -1);
+        deleted.push(id);
+        paths.push(moment.object_path, moment.thumb_path, moment.original_path);
+        if (moment.thumb_path && room.cover_thumb_path === moment.thumb_path) coverHit = true;
+      }
+      if (paths.length) await storage.deleteObjects?.(paths.filter(Boolean));
+      let coverUrlOut = null;
+      if (coverHit) {
+        const remaining = rows(await db.from('moments').select('thumb_path').eq('room_id', room.id).eq('status', 'ready').order('created_at', { ascending: false }).limit(1)) || [];
+        const nextCover = remaining[0]?.thumb_path || null;
+        rows(await db.from('rooms').update({ cover_thumb_path: nextCover }).eq('id', room.id).select('id'));
+        room.cover_thumb_path = nextCover;
+        coverUrlOut = nextCover ? await coverUrl(room) : null;
+      }
+      return Response.json({ deleted, skipped, cover_url: coverUrlOut });
     }
 
     const deleteMomentRoute = path.match(/^\/api\/moments\/([0-9a-f-]{36})\/delete$/);

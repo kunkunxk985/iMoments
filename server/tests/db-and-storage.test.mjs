@@ -4,6 +4,7 @@ import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createMemoryDb } from '../memory-db.mjs';
+import { inSql } from '../pg-adapter.mjs';
 import { createDiskStorage } from '../storage.mjs';
 
 test('memory-db supports select(*), empty update({}), null-safe ordering, and unique conflicts', async () => {
@@ -63,6 +64,28 @@ test('memory-db supports select(*), empty update({}), null-safe ordering, and un
   }).select('id');
   assert.equal(dup.error?.code, 'duplicate_key');
   assert.equal(dup.error?.status, 409);
+
+  const codes = await db.from('rooms').select('slug,code').in('code', ['1234', '9999']).limit(10);
+  assert.deepEqual(codes.data.map(row => row.slug), ['room-a']);
+  const none = await db.from('rooms').select('slug').in('code', []).limit(10);
+  assert.deepEqual(none.data, []);
+  const scoped = await db.from('rooms').select('slug').in('slug', ['room-a', 'room-b']).eq('visibility', 'public').limit(10);
+  assert.deepEqual(scoped.data.map(row => row.slug), ['room-b']);
+  const updated = await db.from('rooms').update({ tagline: 'batched' }).in('slug', ['room-b']).select('slug,tagline');
+  assert.equal(updated.data.length, 1);
+  assert.equal(updated.data[0].tagline, 'batched');
+  assert.equal((await db.from('rooms').select('tagline').eq('slug', 'room-a').limit(1)).data[0].tagline, 'T');
+  assert.throws(() => db.from('rooms').in('code;drop', ['1']), /invalid_identifier/);
+  assert.throws(() => db.from('rooms').in('code', new Array(201).fill('1')), /in_list_too_large/);
+
+  const params = [];
+  assert.equal(inSql('code', ['1234', '5678'], params), '"code" IN ($1, $2)');
+  assert.deepEqual(params, ['1234', '5678']);
+  assert.equal(inSql('slug', [], []), 'FALSE');
+  assert.throws(() => inSql('bad-col', ['x'], []), /invalid_identifier/);
+  const jsonParams = [];
+  assert.equal(inSql('tags', [['春', '夏']], jsonParams), '"tags" IN ($1)');
+  assert.equal(jsonParams[0], JSON.stringify(['春', '夏']));
 });
 
 test('disk storage supports WeChat multipart upload, signed download, tamper rejection, and deleteObjects cleanup', async () => {

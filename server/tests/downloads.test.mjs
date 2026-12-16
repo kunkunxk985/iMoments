@@ -29,7 +29,9 @@ function setup(activeRoomSlug = '') {
     saveImageToPhotosAlbum: o => o.success(),
   };
   vm.runInNewContext(source('js'), {
-    getApp: () => app, wx, require: path => path.endsWith('/api') ? api : {},
+    getApp: () => app, wx, require: path => path.endsWith('/api') ? api
+      : path.endsWith('/icons') ? { modalDangerColor: () => '#c8454f' }
+      : { vibrateLight() {} },
     Page: config => { page = { ...config, setData(data) { Object.assign(this.data, data); } }; },
   });
   return { page, app, api, wx, forgotten, notices, saved };
@@ -209,4 +211,46 @@ test('SWR switchRoom paints cached album immediately without loading flash and p
   await page.handleBatchSave();
   assert.ok(maxConcurrentDownloads >= 2, `expected concurrent download prefetch, got ${maxConcurrentDownloads}`);
   assert.equal(page.data.selectedCount, 0);
+});
+
+test('batch delete appears only for deletable selection, confirms in theme color, then clears cache and refreshes the cover', async () => {
+  const { page, api, wx, notices } = setup('a');
+  api.roomDetail = async () => ({
+    room: { slug: 'a', title: 'a', cover_url: 'cover-old' },
+    moments: [
+      { id: 1, can_delete: true, image_url: '1' },
+      { id: 2, can_delete: false, image_url: '2' },
+    ],
+  });
+  await page.loadData();
+  page._albumCache.a = { stale: true };
+  if (page.data.allSelected) page.toggleSelectAll();
+  page.toggleSelect(tap({ id: 2 }));
+  assert.equal(page.data.deletableCount, 0);
+  page.toggleSelect(tap({ id: 1 }));
+  assert.equal(page.data.deletableCount, 1);
+  assert.match(source('wxml'), /showBatchDelete/);
+  assert.match(source('wxml'), /handleBatchDelete/);
+  let deleted;
+  api.deleteMoments = async (slug, ids) => { deleted = { slug, ids }; };
+  api.roomDetail = async () => ({
+    room: { slug: 'a', title: 'a', cover_url: 'cover-new' },
+    moments: [{ id: 2, can_delete: false, image_url: '2' }],
+  });
+  let modalOpts;
+  wx.showModal = opts => { modalOpts = opts; };
+  page.handleBatchDelete();
+  assert.equal(modalOpts.confirmColor, '#c8454f');
+  await modalOpts.success({ confirm: false });
+  assert.equal(deleted, undefined);
+  page.handleBatchDelete();
+  await modalOpts.success({ confirm: true });
+  assert.deepEqual(deleted, { slug: 'a', ids: [1] });
+  assert.equal(page._albumCache.a.stale, undefined);
+  assert.equal(page._albumCache.a.room.cover_url, 'cover-new');
+  assert.equal(page.data.room.cover_url, 'cover-new');
+  assert.equal(page.data.selectedCount, 0);
+  assert.equal(page.data.deletableCount, 0);
+  assert.equal(page.data.moments.some(m => m.id === 1), false);
+  assert.ok(notices.some(item => item.title === '已删除'));
 });

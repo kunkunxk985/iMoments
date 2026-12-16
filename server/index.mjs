@@ -3,13 +3,64 @@
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { gzip as gzipCallback } from 'node:zlib';
+import { promisify } from 'node:util';
 import { application } from './core/routes.mjs';
 import { createMemoryDb } from './memory-db.mjs';
 import { createPgDb } from './pg-adapter.mjs';
 import { createDiskStorage } from './storage.mjs';
 
 const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const gzip = promisify(gzipCallback);
+export const GZIP_MIN_BYTES = 1024;
+
+export function acceptsGzip(header) {
+  return String(header || '').split(',').some(part => {
+    const [enc, ...params] = part.trim().toLowerCase().split(';').map(piece => piece.trim());
+    if (enc !== 'gzip') return false;
+    const q = params.find(piece => piece.startsWith('q='));
+    return !q || Number(q.slice(2)) > 0;
+  });
+}
+
+export function isCompressibleType(contentType) {
+  const type = String(contentType || '').toLowerCase().split(';')[0].trim();
+  if (!type || type.startsWith('image/') || type.startsWith('audio/') || type.startsWith('video/') || type === 'application/octet-stream') {
+    return false;
+  }
+  return type === 'application/json'
+    || type.endsWith('+json')
+    || type.startsWith('text/')
+    || type === 'application/javascript'
+    || type === 'application/xml'
+    || type === 'image/svg+xml';
+}
+
+export async function encodeOutgoing(acceptEncoding, headers, body) {
+  const buf = Buffer.isBuffer(body) ? body : Buffer.from(body);
+  const next = { ...headers };
+  const type = next['content-type'] || next['Content-Type'] || '';
+  const encoded = next['content-encoding'] || next['Content-Encoding'];
+  if (encoded || buf.length <= GZIP_MIN_BYTES || !acceptsGzip(acceptEncoding) || !isCompressibleType(type)) {
+    return { body: buf, headers: next };
+  }
+  const zipped = await gzip(buf);
+  delete next['content-length'];
+  delete next['Content-Length'];
+  const vary = next.vary || next.Vary;
+  next['content-encoding'] = 'gzip';
+  next.vary = vary ? String(vary).includes('Accept-Encoding') ? vary : `${vary}, Accept-Encoding` : 'Accept-Encoding';
+  next['content-length'] = String(zipped.length);
+  return { body: zipped, headers: next };
+}
+
+function invokedAsEntry() {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try { return import.meta.url === pathToFileURL(resolve(entry)).href; }
+  catch { return false; }
+}
 
 class BackendError extends Error {
   constructor(code, status = 500) {
@@ -108,8 +159,9 @@ const server = createServer(async (incoming, outgoing) => {
 
     const outHeaders = { ...corsHeaders(), ...Object.fromEntries(response.headers) };
     if (!outHeaders['cache-control']) outHeaders['cache-control'] = 'no-store';
-    outgoing.writeHead(response.status, outHeaders);
-    outgoing.end(Buffer.from(await response.arrayBuffer()));
+    const payload = await encodeOutgoing(incoming.headers['accept-encoding'], outHeaders, Buffer.from(await response.arrayBuffer()));
+    outgoing.writeHead(response.status, payload.headers);
+    outgoing.end(payload.body);
   } catch (error) {
     const status = error instanceof BackendError ? error.status : 500;
     const code = error instanceof BackendError ? error.code : 'internal_error';
@@ -119,18 +171,20 @@ const server = createServer(async (incoming, outgoing) => {
   }
 });
 
-server.listen(PORT, HOST, () => {
-  const dbMode = process.env.DATABASE_URL ? 'PostgreSQL' : '本地内存库（配置 DATABASE_URL 即可切换 PostgreSQL）';
-  console.log(`\n  iMoments 独立后端已启动 -> http://${HOST}:${PORT}`);
-  console.log(`  数据模式: ${dbMode}`);
-  console.log(`  文件目录: ${DATA_DIR}`);
-  console.log(`  健康检查: http://${HOST}:${PORT}/api/health\n`);
-});
+if (invokedAsEntry()) {
+  server.listen(PORT, HOST, () => {
+    const dbMode = process.env.DATABASE_URL ? 'PostgreSQL' : '本地内存库（配置 DATABASE_URL 即可切换 PostgreSQL）';
+    console.log(`\n  iMoments 独立后端已启动 -> http://${HOST}:${PORT}`);
+    console.log(`  数据模式: ${dbMode}`);
+    console.log(`  文件目录: ${DATA_DIR}`);
+    console.log(`  健康检查: http://${HOST}:${PORT}/api/health\n`);
+  });
 
-const shutdown = async () => {
-  server.close();
-  await db.close?.();
-  process.exit(0);
-};
-process.once('SIGINT', shutdown);
-process.once('SIGTERM', shutdown);
+  const shutdown = async () => {
+    server.close();
+    await db.close?.();
+    process.exit(0);
+  };
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+}

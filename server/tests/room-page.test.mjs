@@ -342,9 +342,88 @@ test('WXS gesture snap handler transitions detents and dual-layer detail marks f
   assert.equal(page.data.sheetDetent, 'medium');
   page.onDetailImgLoad();
   assert.equal(page.data.detailFullReady, true);
+  assert.match(pageFile('wxml'), /sheet\.touchStart/);
+  assert.match(pageFile('wxml'), /onDetailSwipeStart/);
   page.onWxsSheetEnd({ dy: 150, moved: true, detent: 'medium' });
   await new Promise(r => setTimeout(r, 170));
   assert.equal(page.data.detailMoment, null);
   assert.equal(bar.visible, true);
   page.onUnload();
+});
+
+test('detail pager follows the active tag and rank order, fades from thumb to full image, and hides sealed blind tallies', async () => {
+  const { page, api, app } = await setup();
+  const moments = [
+    { id: 'a', tag: '春', likes: 1, votes: 1, rank: 3, thumb_url: 'ta', image_url: 'ia' },
+    { id: 'b', tag: '夏', likes: 5, votes: 9, rank: 1, thumb_url: 'tb', image_url: 'ib' },
+    { id: 'c', tag: '春', likes: 3, votes: 4, rank: 2, thumb_url: 'tc', image_url: 'ic' },
+  ];
+  api.roomDetail = () => ({
+    room: { slug: 'a', title: 'a', tags: ['春', '夏'], mode: 'ballot', revealed: false, is_creator: true },
+    moments,
+  });
+  api.peekMomentDetail = (_slug, id) => (id === 'a'
+    ? { moment: { id: 'a', thumb_url: 'ta', image_url: 'ia' }, comments: [{ id: 'cached', body: '先看到缓存短评' }] }
+    : null);
+  const seen = [];
+  let releaseDetail;
+  const firstDetail = new Promise(resolve => { releaseDetail = resolve; });
+  api.momentDetail = async (_slug, id) => {
+    seen.push(id);
+    if (seen.length === 1) await firstDetail;
+    return {
+      moment: { id, thumb_url: `t${id}`, image_url: `i${id}`, votes: 99, rank: 1 },
+      comments: [{ id: `live-${id}`, body: 'live' }],
+    };
+  };
+  await page.loadRoom();
+  page.selectTag(event({ tag: '春' }));
+  const opening = page.openDetail(event({ id: 'a' }));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(page.data.detailCursor, '1 / 2');
+  assert.equal(page.data.detailFullReady, false);
+  assert.equal(page.data.detailComments[0].body, '先看到缓存短评');
+  releaseDetail();
+  await opening;
+  assert.equal(seen.at(-1), 'a');
+  assert.equal(page.data.detailComments.some(item => item.id === 'live-a'), true);
+  page.onDetailImgLoad({ currentTarget: { dataset: { epoch: page.data.detailEpoch } } });
+  assert.equal(page.data.detailFullReady, true);
+  const staleEpoch = page.data.detailEpoch;
+  await page.showNextDetail();
+  assert.equal(page.data.detailMoment.id, 'c');
+  assert.equal(page.data.detailCursor, '2 / 2');
+  assert.equal(page.data.detailFullReady, false);
+  page.onDetailImgLoad({ currentTarget: { dataset: { epoch: staleEpoch } } });
+  assert.equal(page.data.detailFullReady, false);
+  page.onDetailSwipeStart({ touches: [{ clientX: 20, clientY: 30 }] });
+  await page.onDetailSwipeEnd({ changedTouches: [{ clientX: 28, clientY: 160 }] });
+  assert.equal(page.data.detailMoment.id, 'c');
+  page.onDetailSwipeStart({ touches: [{ clientX: 30, clientY: 40 }] });
+  await page.onDetailSwipeEnd({ changedTouches: [{ clientX: 180, clientY: 46 }] });
+  assert.equal(page.data.detailMoment.id, 'a');
+  assert.equal(page.data.detailCursor, '1 / 2');
+  page.switchViewTab(event({ tab: 'rank' }));
+  assert.equal(page.data.detailCursor, '3 / 3');
+  await page.showPrevDetail();
+  assert.equal(page.data.detailMoment.id, 'c');
+  assert.equal(page.data.detailCursor, '2 / 3');
+
+  app.globalData.activeRoomTab = 'wall';
+  api.roomDetail = () => ({
+    room: { slug: 'a', title: 'a', tags: ['春'], mode: 'blind', revealed: false, is_creator: true },
+    moments,
+  });
+  await page.loadRoom();
+  page.setData({ activeTab: 'wall', activeTag: 'all' });
+  await page.openDetail(event({ id: 'a' }));
+  assert.equal(page.data.detailMoment.votes, null);
+  assert.equal(page.data.detailMoment.rank, null);
+  await page.showNextDetail();
+  assert.equal(page.data.detailMoment.id, 'b');
+  assert.equal(page.data.detailMoment.votes, null);
+  assert.equal(page.data.detailMoment.rank, null);
+  assert.match(pageFile('wxml'), /room\.mode === 'blind' && !room\.revealed/);
+  assert.match(pageFile('wxml'), /detailCursor/);
+  assert.match(pageFile('wxml'), /chevronLeft/);
 });

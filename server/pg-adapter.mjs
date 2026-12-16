@@ -23,6 +23,18 @@ function parseCols(cols) {
   return cols.split(',').map(c => safeIdent(c)).join(', ');
 }
 
+export function inSql(column, values, params) {
+  const col = safeIdent(column);
+  const list = Array.isArray(values) ? values : [];
+  if (list.length > 200) throw new Error('in_list_too_large');
+  if (!list.length) return 'FALSE';
+  const placeholders = list.map(value => {
+    params.push(encodeValue(column, value));
+    return `$${params.length}`;
+  });
+  return `${col} IN (${placeholders.join(', ')})`;
+}
+
 function encodeValue(key, value) {
   if (JSONB_COLS.has(key) && value !== null && value !== undefined && typeof value !== 'string') {
     return JSON.stringify(value);
@@ -75,6 +87,7 @@ export async function createPgDb(connectionString) {
       if (!ALLOWED_TABLES.has(table)) throw new Error(`invalid_table:${table}`);
       const tableRef = `app.${safeIdent(table)}`;
       const filters = [];
+      const inFilters = [];
       const order = [];
       let mode = 'read';
       let payload = null;
@@ -85,6 +98,13 @@ export async function createPgDb(connectionString) {
       const query = {
         select(cols) { selectCols = cols; return query; },
         eq(key, value) { filters.push([key, value]); return query; },
+        in(key, values) {
+          safeIdent(key);
+          const list = Array.isArray(values) ? values : [];
+          if (list.length > 200) throw new Error('in_list_too_large');
+          inFilters.push([key, list]);
+          return query;
+        },
         order(key, options = {}) { order.push([key, options.ascending !== false]); return query; },
         limit(value) { limitCount = Math.max(1, Math.min(2000, Number(value) || 1000)); return query; },
         insert(value) { mode = 'insert'; payload = value; return query; },
@@ -125,6 +145,7 @@ export async function createPgDb(connectionString) {
               params.push(encodeValue(k, v));
               return `${safeIdent(k)} = $${params.length}`;
             });
+            for (const [key, list] of inFilters) whereClauses.push(inSql(key, list, params));
             const whereSql = whereClauses.length ? ` WHERE ${whereClauses.join(' AND ')}` : '';
 
             if (mode === 'update') {
