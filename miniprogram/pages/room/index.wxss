@@ -634,6 +634,10 @@
   background: var(--glass-surface-strong);
 }
 
+.detail-sheet.upload-sheet.kb-open {
+  padding-bottom: 0;
+}
+
 .detail-sheet.dragging {
   transition: none;
 }
@@ -930,7 +934,12 @@
   gap: 14rpx;
   padding: 14rpx 24rpx;
   border-top: 1rpx solid var(--line);
-  background: var(--bg-card);
+  background: transparent;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cmt-input-bar.kb-open {
+  background: var(--glass-surface-strong);
 }
 
 .cmt-input {
@@ -968,6 +977,7 @@
 @media (prefers-reduced-motion: reduce) {
   .sheet-mask,
   .detail-sheet,
+  .cmt-input-bar,
   .photo-card,
   .fab-upload,
   .seg-item {

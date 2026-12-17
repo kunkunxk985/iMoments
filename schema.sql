@@ -108,6 +108,7 @@ CREATE TABLE app.accounts (
   avatar_url text NOT NULL,
   bio text NOT NULL,
   unlocked_codes jsonb NOT NULL,
+  wx_openid text NOT NULL DEFAULT '',
   created_at timestamptz NOT NULL
 );
 

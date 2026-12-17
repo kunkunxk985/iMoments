@@ -257,6 +257,48 @@
   color: var(--ink-3);
 }
 
+.health-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 12rpx;
+}
+
+.health-tag {
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid var(--line-soft);
+  background: var(--bg-card);
+  color: var(--ink-2);
+  font-size: 21rpx;
+  line-height: 1.5;
+}
+
+.health-tag.on {
+  border-color: var(--brand);
+  color: var(--gold-deep);
+}
+
+.health-tag.off {
+  border-color: var(--line);
+  color: var(--ink-3);
+}
+
+.brand-version {
+  margin-top: 12rpx;
+  padding: 20rpx 12rpx 8rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand-version-text {
+  color: var(--ink-3);
+  font-size: 22rpx;
+  letter-spacing: 1rpx;
+  line-height: 1.4;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dev-chevron {
     transition: none !important;

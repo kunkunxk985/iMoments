@@ -54,8 +54,8 @@
     退出当前登录
   </button>
 
-  <!-- 开发者接口地址配置（默认折叠，按需展开） -->
-  <view class="tactile-card dev-card">
+  <!-- 开发者接口地址配置（正式版默认隐藏，开发/体验版与模拟器保持可见） -->
+  <view wx:if="{{showDevSettings}}" class="tactile-card dev-card">
     <view class="dev-toggle" bindtap="toggleDevCard">
       <text class="dev-title">开发者设置</text>
       <view class="dev-toggle-right">
@@ -113,8 +113,18 @@
       </view>
       <view wx:if="{{healthMessage}}" class="health-result {{healthStatus}}" role="status">
         <text>{{healthMessage}}</text>
+        <view wx:if="{{healthStatus === 'success' && healthReady}}" class="health-tags">
+          <text class="health-tag {{healthReady.wechat ? 'on' : 'off'}}">微信登录 · {{healthReady.wechat ? '就绪' : '未配置'}}</text>
+          <text class="health-tag {{healthReady.ai ? 'on' : 'off'}}">AI 能力 · {{healthReady.ai ? '就绪' : '未配置'}}</text>
+          <text class="health-tag on">小程序码 · {{healthReady.wxacodeLabel}}</text>
+          <text class="health-tag on">存储 · {{healthReady.storageLabel}}</text>
+          <text class="health-tag {{healthReady.contentCheck ? 'on' : 'off'}}">内容安全 · {{healthReady.contentCheck ? '已开启' : '未开启'}}</text>
+        </view>
       </view>
     </view>
+  </view>
+  <view wx:else class="brand-version" bindtap="onBrandTap">
+    <text class="brand-version-text">{{brandVersionLabel}}</text>
   </view>
   <privacy-dialog id="privacyDialog" />
 </view>

@@ -14,7 +14,7 @@ const DEFAULTS = {
   ballots: { used: 0 },
   comments: { floor: 1 },
   gate_attempts: { fails: 0, window_start: () => new Date().toISOString() },
-  accounts: { avatar_url: '', bio: '', unlocked_codes: [] },
+  accounts: { avatar_url: '', bio: '', unlocked_codes: [], wx_openid: '' },
   sessions: {},
 };
 

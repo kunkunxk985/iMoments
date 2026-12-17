@@ -255,7 +255,7 @@
   </block>
 
   <view wx:if="{{uploadCount}}" class="sheet-mask open" bindtap="cancelUpload" catchtouchmove="noop">
-    <view class="detail-sheet upload-sheet" catchtap="noop">
+    <view class="detail-sheet upload-sheet {{keyboardOffset ? 'kb-open' : ''}}" style="{{keyboardOffset ? 'transform: translateY(-' + keyboardOffset + 'rpx);' : ''}}" catchtap="noop">
       <view class="upload-form">
         <view class="sheet-bar">
           <text class="sheet-author">为这 {{uploadCount}} 张照片留点回忆</text>
@@ -263,8 +263,26 @@
             <image class="sheet-close-svg" src="{{icons.close}}" mode="aspectFit" />
           </view>
         </view>
-        <input class="upload-field" placeholder="地点（选填）" maxlength="40" value="{{placeDraft}}" bindinput="onPlaceInput" />
-        <textarea class="upload-field upload-story" placeholder="写下照片背后的故事（选填）" maxlength="140" value="{{storyDraft}}" bindinput="onStoryInput" />
+        <input
+          class="upload-field"
+          placeholder="地点（选填）"
+          maxlength="40"
+          value="{{placeDraft}}"
+          bindinput="onPlaceInput"
+          adjust-position="{{false}}"
+          bindkeyboardheightchange="onKeyboardHeightChange"
+          bindblur="onKeyboardBlur"
+        />
+        <textarea
+          class="upload-field upload-story"
+          placeholder="写下照片背后的故事（选填）"
+          maxlength="140"
+          value="{{storyDraft}}"
+          bindinput="onStoryInput"
+          adjust-position="{{false}}"
+          bindkeyboardheightchange="onKeyboardHeightChange"
+          bindblur="onKeyboardBlur"
+        />
         <view class="upload-actions">
           <view class="sheet-chip-btn" bindtap="skipUpload">跳过，直接上传</view>
           <button class="gold-btn cmt-send" size="mini" bindtap="confirmUpload">确认上传</button>
@@ -387,7 +405,7 @@
         </view>
       </scroll-view>
 
-      <view class="cmt-input-bar">
+      <view class="cmt-input-bar {{keyboardOffset ? 'kb-open' : ''}}" style="{{keyboardOffset ? 'transform: translateY(-' + keyboardOffset + 'rpx);' : ''}}">
         <input
           class="cmt-input"
           placeholder="写一句短评或祝福…"
@@ -397,6 +415,9 @@
           bindinput="onCommentInput"
           confirm-type="send"
           bindconfirm="sendComment"
+          adjust-position="{{false}}"
+          bindkeyboardheightchange="onKeyboardHeightChange"
+          bindblur="onKeyboardBlur"
         />
         <button class="gold-btn cmt-send" size="mini" loading="{{sendingComment}}" bindtap="sendComment">发送</button>
       </view>

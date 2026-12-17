@@ -26,6 +26,7 @@ function permissionDenied(err) {
 }
 
 const MODE_LABELS = { gentle: '温柔共赏', ballot: '稀缺选票冲榜', blind: '盲盒开奖' };
+const KEYBOARD_MAX_OFFSET_RPX = 600;
 
 function roundRectPath(ctx, x, y, w, h, r) {
   const rr = Math.min(r, w / 2, h / 2);
@@ -268,6 +269,7 @@ function emptyRoom() {
     detailMoment: null, detailFullReady: false, detailComments: [], commentDraft: '', sendingComment: false,
     detailIndex: -1, detailTotal: 0, detailCursor: '', detailEpoch: 0,
     sheetDetent: 'medium', sheetDragging: false, sheetDragY: 0, sheetStyle: '', sheetVisible: false,
+    keyboardOffset: 0,
   };
 }
 
@@ -293,6 +295,8 @@ Page({
     clearTimeout(this._closeTimer);
     this._closingSheet = false;
     this._sheetStartY = null;
+    clearTimeout(this._prefetchTimer);
+    this._prefetchInflight = new Set();
     this._session = { slug };
     this._moments = [];
     this._me = { remaining: 5, used: 0 };
@@ -335,11 +339,18 @@ Page({
     return this.loadRoom();
   },
 
+  onHide() {
+    this.resetKeyboardOffset();
+  },
+
   onUnload() {
     if (this.data.uploading) wx.hideLoading();
     this._session = null;
     clearTimeout(this._openTimer);
     clearTimeout(this._closeTimer);
+    clearTimeout(this._prefetchTimer);
+    this._prefetchInflight = new Set();
+    this.resetKeyboardOffset();
   },
 
   onPullDownRefresh() {
@@ -538,9 +549,13 @@ Page({
         || {};
       const winWidth = info.windowWidth || 390;
       const winHeight = info.windowHeight || 753;
-      this._metrics = { winWidth, winHeight, rpxRatio: winWidth / 750 };
+      const screenHeight = Number(info.screenHeight) || 0;
+      const safeBottom = info.safeArea && Number.isFinite(Number(info.safeArea.bottom)) && screenHeight > 0
+        ? Math.max(0, screenHeight - Number(info.safeArea.bottom))
+        : 0;
+      this._metrics = { winWidth, winHeight, rpxRatio: winWidth / 750, safeBottom };
     } catch {
-      this._metrics = { winWidth: 390, winHeight: 753, rpxRatio: 390 / 750 };
+      this._metrics = { winWidth: 390, winHeight: 753, rpxRatio: 390 / 750, safeBottom: 0 };
     }
     return this._metrics;
   },
@@ -549,10 +564,34 @@ Page({
     return this.getWindowMetrics().rpxRatio;
   },
 
+  computeKeyboardOffset(heightPx) {
+    const height = Number(heightPx) || 0;
+    if (height <= 0) return 0;
+    const ratio = this.getRpxRatio() || 0.5;
+    const safeBottom = Math.max(0, Number(this.getWindowMetrics().safeBottom) || 0);
+    const usable = Math.max(0, height - safeBottom);
+    const offset = Math.round(usable / ratio);
+    return Math.max(0, Math.min(KEYBOARD_MAX_OFFSET_RPX, offset));
+  },
+
+  onKeyboardHeightChange(e) {
+    const offset = this.computeKeyboardOffset(e?.detail?.height);
+    if (offset !== this.data.keyboardOffset) this.setData({ keyboardOffset: offset });
+  },
+
+  onKeyboardBlur() {
+    this.resetKeyboardOffset();
+  },
+
+  resetKeyboardOffset() {
+    if (this.data.keyboardOffset) this.setData({ keyboardOffset: 0 });
+  },
+
   onDetailImgLoad(e) {
     const epoch = e?.currentTarget?.dataset?.epoch;
     if (epoch !== undefined && Number(epoch) !== this.data.detailEpoch) return;
     if (!this.data.detailFullReady) this.setData({ detailFullReady: true });
+    this.prefetchNextDetail({ immediate: false });
   },
 
   async presentDetail(found, list, index, sheet) {
@@ -576,6 +615,7 @@ Page({
       detailEpoch: epoch,
       commentDraft: '',
     });
+    clearTimeout(this._prefetchTimer);
     try {
       const res = await api.momentDetail(room.slug, found.id);
       if (!this.current(session) || session.sheet !== sheet || this._detailEpoch !== epoch) return;
@@ -589,6 +629,44 @@ Page({
         ...(changed ? { detailFullReady: imageReady(moment) } : {}),
       });
     } catch { /* keep the thumb preview and any cached comments */ }
+    if (this.current(session) && session.sheet === sheet && this._detailEpoch === epoch) {
+      this.prefetchNextDetail({ immediate: imageReady(this.data.detailMoment) });
+    }
+  },
+
+  // 静默预取下一张照片的详情（含完整图片与短评），不触碰当前页面状态，失败直接吞掉。
+  prefetchNextDetail({ immediate = false } = {}) {
+    const { detailMoment, room } = this.data;
+    if (!detailMoment || !room || typeof api.momentDetail !== 'function') return;
+    const list = this.detailSequence();
+    const index = list.findIndex(m => String(m.id) === String(detailMoment.id));
+    const next = index >= 0 ? list[index + 1] : null;
+    if (!next) return;
+    const slug = room.slug;
+    const key = `${slug}:${next.id}`;
+    const hasCache = typeof api.peekMomentDetail === 'function' ? api.peekMomentDetail(slug, next.id) : null;
+    if (hasCache) return;
+    const session = this._session;
+    const run = () => {
+      if (!this.current(session) || !this.data.detailMoment) return;
+      if (this._prefetchInflight?.has(key)) return;
+      if (typeof api.peekMomentDetail === 'function' && api.peekMomentDetail(slug, next.id)) return;
+      this._prefetchInflight = this._prefetchInflight || new Set();
+      this._prefetchInflight.add(key);
+      try {
+        Promise.resolve(api.momentDetail(slug, next.id))
+          .catch(() => {})
+          .finally(() => { this._prefetchInflight?.delete(key); });
+      } catch {
+        this._prefetchInflight.delete(key);
+      }
+    };
+    if (immediate) {
+      run();
+      return;
+    }
+    clearTimeout(this._prefetchTimer);
+    this._prefetchTimer = setTimeout(run, 0);
   },
 
   async openDetail(e) {
@@ -680,6 +758,7 @@ Page({
     this._sheetDismissedAt = Date.now();
     clearTimeout(this._openTimer);
     clearTimeout(this._closeTimer);
+    clearTimeout(this._prefetchTimer);
 
     const startY = typeof dragY === 'number' && dragY > 0 ? dragY : this.data.sheetDragY;
     const exitStyle = startY > 0
@@ -690,6 +769,7 @@ Page({
       sheetVisible: false,
       sheetDragging: false,
       sheetStyle: exitStyle,
+      keyboardOffset: 0,
     });
 
     this._closeTimer = setTimeout(() => {
@@ -708,6 +788,7 @@ Page({
         sheetDragY: 0,
         sheetStyle: '',
         sheetVisible: false,
+        keyboardOffset: 0,
       });
     }, 145);
   },
@@ -997,8 +1078,13 @@ Page({
         detailComments: [...this.data.detailComments, res.comment],
       });
       wx.showToast({ title: '短评已发送', icon: 'success' });
-    } catch {
-      if (active()) wx.showToast({ title: '发送失败', icon: 'none' });
+    } catch (err) {
+      if (active()) {
+        wx.showToast({
+          title: err?.code === 'content_unsafe' ? '内容包含敏感信息，请修改后重试' : '发送失败',
+          icon: 'none',
+        });
+      }
     } finally {
       if (active()) this.setData({ sendingComment: false });
     }
@@ -1214,7 +1300,7 @@ Page({
   cancelUpload() {
     if (!this.data.uploadCount) return;
     this._session.batch = null;
-    this.setData({ uploadCount: 0, placeDraft: '', storyDraft: '' });
+    this.setData({ uploadCount: 0, placeDraft: '', storyDraft: '', keyboardOffset: 0 });
     this.syncTabBar();
   },
 
@@ -1254,7 +1340,8 @@ Page({
       } catch (err) {
         failed.push(file);
         reasons.add(err.code === 'file_too_large' ? '照片过大'
-          : err.code === 'unsupported_image' ? '不支持的图片格式' : '上传失败');
+          : err.code === 'unsupported_image' ? '不支持的图片格式'
+            : err.code === 'content_unsafe' ? '内容包含敏感信息，请修改后重试' : '上传失败');
       }
     }
     if (!this.current(session)) return;

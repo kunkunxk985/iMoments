@@ -8,6 +8,19 @@ const {
   setCloudConfig,
 } = require('../../utils/config');
 
+const WXACODE_ENV_LABELS = { release: '正式版', trial: '体验版', develop: '开发版' };
+const BRAND_VERSION_LABEL = '拾光相册 · v1.0.0';
+const BRAND_TAP_WINDOW_MS = 3000;
+const BRAND_TAP_UNLOCK = 5;
+
+function readMiniProgramEnv() {
+  try {
+    const version = wx.getAccountInfoSync?.()?.miniProgram?.envVersion;
+    if (version === 'release' || version === 'trial' || version === 'develop') return version;
+  } catch { /* 模拟器或测试环境没有账号信息接口 */ }
+  return '';
+}
+
 function healthErrorMessage(err, useCloud) {
   const code = String(err?.code || '');
   const status = Number(err?.status) || 0;
@@ -44,10 +57,15 @@ Page({
     healthStatus: 'idle',
     healthMessage: '',
     healthLatency: 0,
+    healthReady: null,
     nickDraft: '',
     savingNick: false,
     loading: false,
     devExpanded: false,
+    showDevSettings: true,
+    devUnlocked: false,
+    envVersion: '',
+    brandVersionLabel: BRAND_VERSION_LABEL,
   },
 
   onShow() {
@@ -56,6 +74,7 @@ Page({
     }
     const app = getApp();
     const cloud = getCloudConfig();
+    const envVersion = readMiniProgramEnv();
     const cachedMe = !app.globalData.account && typeof api.peekMe === 'function' ? api.peekMe() : null;
     const account = app.globalData.account || cachedMe?.account || null;
     const stats = app.globalData.stats?.rooms || app.globalData.stats?.moments
@@ -71,6 +90,8 @@ Page({
       useCloud: cloud.useCloud,
       cloudEnv: cloud.env,
       cloudService: cloud.service,
+      envVersion,
+      showDevSettings: this.data.devUnlocked || envVersion !== 'release',
     });
     this.refreshMe();
   },
@@ -118,8 +139,9 @@ Page({
       getApp().globalData.account = res.account;
       this.setData({ account: res.account, nickDraft: res.account.display_name });
       wx.showToast({ title: '昵称已更新', icon: 'success' });
-    } catch {
-      wx.showToast({ title: '保存失败', icon: 'none' });
+    } catch (err) {
+      const title = err?.code === 'content_unsafe' ? '内容包含敏感信息，请修改后重试' : '保存失败';
+      wx.showToast({ title, icon: 'none' });
     } finally {
       this.setData({ savingNick: false });
     }
@@ -135,7 +157,7 @@ Page({
   },
 
   clearHealthState() {
-    this.setData({ healthStatus: 'idle', healthMessage: '', healthLatency: 0 });
+    this.setData({ healthStatus: 'idle', healthMessage: '', healthLatency: 0, healthReady: null });
   },
 
   syncDevConfig() {
@@ -207,11 +229,22 @@ Page({
       const transport = this.data.useCloud ? '微信云托管' : 'HTTP';
       const version = res.version ? ` · v${res.version}` : '';
       const message = `${transport} 连接正常 · ${latency} ms${version}`;
-      this.setData({ healthStatus: 'success', healthMessage: message, healthLatency: latency });
+      const wxacodeEnv = WXACODE_ENV_LABELS[res.wxacode_env] ? res.wxacode_env : 'release';
+      const storageMode = res.storage_mode === 's3' ? 's3' : 'disk';
+      const healthReady = {
+        wechat: res.wechat_ready === true,
+        ai: res.ai_ready === true,
+        wxacodeEnv,
+        wxacodeLabel: WXACODE_ENV_LABELS[wxacodeEnv],
+        storageMode,
+        storageLabel: storageMode === 's3' ? '对象存储' : '本地磁盘',
+        contentCheck: res.content_check_ready === true,
+      };
+      this.setData({ healthStatus: 'success', healthMessage: message, healthLatency: latency, healthReady });
       wx.showToast({ title: `连接正常 ${latency}ms`, icon: 'success' });
     } catch (err) {
       const message = healthErrorMessage(err, this.data.useCloud);
-      this.setData({ healthStatus: 'error', healthMessage: message, healthLatency: 0 });
+      this.setData({ healthStatus: 'error', healthMessage: message, healthLatency: 0, healthReady: null });
       wx.showToast({ title: message, icon: 'none', duration: 2800 });
     } finally {
       this.setData({ healthChecking: false });
@@ -228,5 +261,15 @@ Page({
 
   toggleDevCard() {
     this.setData({ devExpanded: !this.data.devExpanded });
+  },
+
+  onBrandTap() {
+    const now = Date.now();
+    const recent = (this._brandTaps || []).filter(ts => now - ts < BRAND_TAP_WINDOW_MS);
+    recent.push(now);
+    this._brandTaps = recent;
+    if (recent.length < BRAND_TAP_UNLOCK) return;
+    this._brandTaps = [];
+    this.setData({ devUnlocked: true, showDevSettings: true });
   },
 });

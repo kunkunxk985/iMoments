@@ -9,7 +9,7 @@ import { promisify } from 'node:util';
 import { application } from './core/routes.mjs';
 import { createMemoryDb } from './memory-db.mjs';
 import { createPgDb } from './pg-adapter.mjs';
-import { createDiskStorage } from './storage.mjs';
+import { createConfiguredStorage } from './storage.mjs';
 
 const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const gzip = promisify(gzipCallback);
@@ -97,7 +97,15 @@ const db = process.env.DATABASE_URL
   ? await createPgDb(process.env.DATABASE_URL)
   : createMemoryDb();
 
-const storage = createDiskStorage({
+const storage = createConfiguredStorage({
+  S3_ENDPOINT: process.env.S3_ENDPOINT,
+  S3_BUCKET: process.env.S3_BUCKET,
+  S3_REGION: process.env.S3_REGION,
+  S3_ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID,
+  S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY,
+  S3_PUBLIC_BASE_URL: process.env.S3_PUBLIC_BASE_URL,
+  S3_FORCE_PATH_STYLE: process.env.S3_FORCE_PATH_STYLE,
+}, {
   dataDir: DATA_DIR,
   signingSecret: SIGNING_SECRET,
   publicOrigin: PUBLIC_ORIGIN,
@@ -176,7 +184,7 @@ if (invokedAsEntry()) {
     const dbMode = process.env.DATABASE_URL ? 'PostgreSQL' : '本地内存库（配置 DATABASE_URL 即可切换 PostgreSQL）';
     console.log(`\n  iMoments 独立后端已启动 -> http://${HOST}:${PORT}`);
     console.log(`  数据模式: ${dbMode}`);
-    console.log(`  文件目录: ${DATA_DIR}`);
+    console.log(`  存储模式: ${storage.mode === 's3' ? 'S3/COS' : DATA_DIR}`);
     console.log(`  健康检查: http://${HOST}:${PORT}/api/health\n`);
   });
 

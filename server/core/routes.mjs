@@ -18,9 +18,24 @@ const MAX_THUMB = 2 * 1024 * 1024;
 const MAX_ORIGINAL = 32 * 1024 * 1024;
 const GATE_ALL = '00000000-0000-4000-8000-000000000000';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const PENDING_TTL_MS = 2 * 60 * 60 * 1000;
+const PENDING_SWEEP_INTERVAL_MS = 10 * 60 * 1000;
+const PENDING_SWEEP_BATCH = 200;
+const WXACODE_ENV_VERSIONS = ['release', 'trial', 'develop'];
 
-export function application({ db, storage, BackendError, rateLimit } = {}) {
+export function application({
+  db, storage, BackendError, rateLimit,
+  pendingTtlMs = PENDING_TTL_MS,
+  pendingSweepIntervalMs = PENDING_SWEEP_INTERVAL_MS,
+} = {}) {
   const fail = (code, status) => { throw new BackendError(code, status); };
+  const pendingTtl = Number.isFinite(Number(pendingTtlMs)) && Number(pendingTtlMs) >= 0 ? Number(pendingTtlMs) : PENDING_TTL_MS;
+  const pendingSweepInterval = Number.isFinite(Number(pendingSweepIntervalMs)) && Number(pendingSweepIntervalMs) >= 0
+    ? Number(pendingSweepIntervalMs)
+    : PENDING_SWEEP_INTERVAL_MS;
+  let lastPendingSweepAt = 0;
+  let pendingSweepRunning = false;
+  const wechatOpenids = new Map();
   const rateWindowMs = Math.max(1000, Number(rateLimit?.windowMs) || 60_000);
   const rateMax = Math.max(1, Number(rateLimit?.max) || 30);
   const rateHits = new Map();
@@ -97,6 +112,10 @@ export function application({ db, storage, BackendError, rateLimit } = {}) {
         if (session && Date.parse(session.expires_at) > Date.now()) {
           const account = await one('accounts', ACCOUNT_COLS, [['id', session.account_id]]);
           if (account) {
+            try {
+              const secret = await one('accounts', 'wx_openid', [['id', account.id]]);
+              rememberOpenid(account.id, secret?.wx_openid);
+            } catch { /* older databases may not have wx_openid yet */ }
             return {
               id: `u:${account.id}`,
               visitorId,
@@ -383,34 +402,177 @@ export function application({ db, storage, BackendError, rateLimit } = {}) {
   const qrcodeCache = new Map();
   let wxTokenCache = null;
 
+  const wechatEnvVersion = () => {
+    const raw = (typeof process !== 'undefined' && process?.env?.WECHAT_ENV_VERSION) || '';
+    return WXACODE_ENV_VERSIONS.includes(raw) ? raw : 'release';
+  };
+
+  // 过期 pending 上传回收：仅清理早于阈值的 pending 记录，ready 与刚创建的 pending 不受影响。
+  async function sweepExpiredPending() {
+    const now = Date.now();
+    if (pendingSweepRunning) return;
+    if (now - lastPendingSweepAt < pendingSweepInterval) return;
+    pendingSweepRunning = true;
+    lastPendingSweepAt = now;
+    try {
+      const candidates = rows(await db.from('moments')
+        .select('id,object_path,thumb_path,original_path,created_at')
+        .eq('status', 'pending')
+        .order('created_at', { ascending: true })
+        .limit(PENDING_SWEEP_BATCH)) || [];
+      const cutoff = now - pendingTtl;
+      const expired = candidates.filter(moment => {
+        const createdAt = Date.parse(moment.created_at);
+        return Number.isFinite(createdAt) && createdAt < cutoff;
+      });
+      if (!expired.length) return;
+      const paths = [];
+      for (const moment of expired) {
+        const updated = rows(await db.from('moments')
+          .update({ status: 'deleted' })
+          .eq('id', moment.id)
+          .eq('status', 'pending')
+          .select('id,status'));
+        if (updated?.length) {
+          paths.push(moment.object_path, moment.thumb_path, moment.original_path);
+        }
+      }
+      const cleanPaths = paths.filter(Boolean);
+      if (!cleanPaths.length) return;
+      if (typeof storage.deleteObjects === 'function') await storage.deleteObjects(cleanPaths);
+      else if (typeof storage.deleteObject === 'function') await Promise.all(cleanPaths.map(p => storage.deleteObject(p)));
+    } catch {
+      // 回收失败不影响正常上传流程
+    } finally {
+      pendingSweepRunning = false;
+    }
+  }
+
   function buildRoomScene(room) {
     const code = room.visibility === 'private' && room.code ? `_${room.code}` : '';
     return `${room.slug}${code}`;
   }
 
-  async function getWechatAccessToken(appId, appSecret) {
+  async function getWechatAccessToken(appId, appSecret, unavailable = { code: 'qrcode_unavailable', status: 502 }) {
     if (wxTokenCache && wxTokenCache.appId === appId && wxTokenCache.expiresAt > Date.now() + 60000) {
       return wxTokenCache.token;
     }
     let res;
     try {
       res = await fetch(`https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid=${encodeURIComponent(appId)}&secret=${encodeURIComponent(appSecret)}`, { signal: AbortSignal.timeout(8000) });
-    } catch { fail('qrcode_unavailable', 502); }
+    } catch { fail(unavailable.code, unavailable.status); }
     const data = await res.json().catch(() => null);
-    if (!res.ok || !data?.access_token) fail('qrcode_unavailable', 502);
+    if (!res.ok || !data?.access_token) fail(unavailable.code, unavailable.status);
     const ttl = Math.max(60, Number(data.expires_in) || 7200);
     wxTokenCache = { appId, token: data.access_token, expiresAt: Date.now() + ttl * 1000 };
     return data.access_token;
   }
 
-  async function requestWechatQrcode(scene, appId, appSecret, retried = false) {
+  function contentCheckConfig() {
+    const env = typeof process !== 'undefined' && process?.env ? process.env : {};
+    if (env.WECHAT_CONTENT_CHECK !== '1') return null;
+    const appId = typeof env.WECHAT_APPID === 'string' ? env.WECHAT_APPID.trim() : '';
+    const appSecret = typeof env.WECHAT_SECRET === 'string' ? env.WECHAT_SECRET.trim() : '';
+    if (!appId || !appSecret) return null;
+    return { appId, appSecret };
+  }
+
+  function rememberOpenid(accountId, openid) {
+    if (accountId && openid) wechatOpenids.set(accountId, String(openid));
+  }
+
+  function assertChecked(data) {
+    const errcode = Number(data?.errcode) || 0;
+    if (errcode === 87014 || data?.result?.suggest === 'risky') fail('content_unsafe', 422);
+    if (errcode !== 0) fail('content_check_unavailable', 503);
+  }
+
+  async function wechatAccessForCheck() {
+    const cfg = contentCheckConfig();
+    if (!cfg) return null;
+    try {
+      const token = await getWechatAccessToken(cfg.appId, cfg.appSecret, { code: 'content_check_unavailable', status: 503 });
+      return token;
+    } catch (err) {
+      if (err?.code === 'content_unsafe') throw err;
+      fail('content_check_unavailable', 503);
+    }
+  }
+
+  async function postMsgSecCheck(payload, retried = false) {
+    const token = await wechatAccessForCheck();
+    if (!token) return null;
+    let res;
+    try {
+      res = await fetch(`https://api.weixin.qq.com/wxa/msg_sec_check?access_token=${encodeURIComponent(token)}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch { fail('content_check_unavailable', 503); }
+    const data = await res.json().catch(() => null);
+    const errcode = Number(data?.errcode) || 0;
+    if (!retried && [40001, 40014, 42001].includes(errcode)) {
+      wxTokenCache = null;
+      return postMsgSecCheck(payload, true);
+    }
+    if (!res.ok || !data) fail('content_check_unavailable', 503);
+    assertChecked(data);
+    return data;
+  }
+
+  async function postImgSecCheck(bytes, retried = false) {
+    const token = await wechatAccessForCheck();
+    if (!token) return null;
+    const form = new FormData();
+    form.append('media', new Blob([bytes], { type: 'image/jpeg' }), 'thumb.jpg');
+    let res;
+    try {
+      res = await fetch(`https://api.weixin.qq.com/wxa/img_sec_check?access_token=${encodeURIComponent(token)}`, {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch { fail('content_check_unavailable', 503); }
+    const data = await res.json().catch(() => null);
+    const errcode = Number(data?.errcode) || 0;
+    if (!retried && [40001, 40014, 42001].includes(errcode)) {
+      wxTokenCache = null;
+      return postImgSecCheck(bytes, true);
+    }
+    if (!res.ok || !data) fail('content_check_unavailable', 503);
+    assertChecked(data);
+    return data;
+  }
+
+  async function ensureTextSafe(text, scene, ident) {
+    const content = typeof text === 'string' ? text.trim() : '';
+    if (!content || !contentCheckConfig()) return;
+    const openid = wechatOpenids.get(ident?.account?.id) || '';
+    if (!openid) fail('content_check_unavailable', 503);
+    await postMsgSecCheck({ version: 2, scene, openid, content });
+  }
+
+  async function readStoredBytes(objectPath, maxBytes) {
+    let response;
+    try { response = await storage.download(objectPath); }
+    catch { fail('content_check_unavailable', 503); }
+    let bytes;
+    try { bytes = new Uint8Array(await response.arrayBuffer()); }
+    catch { fail('content_check_unavailable', 503); }
+    if (!bytes.byteLength || bytes.byteLength >= maxBytes) fail('content_check_unavailable', 503);
+    return bytes;
+  }
+
+  async function requestWechatQrcode(scene, appId, appSecret, retried = false, envVersion = wechatEnvVersion()) {
     const token = await getWechatAccessToken(appId, appSecret);
     let res;
     try {
       res = await fetch(`https://api.weixin.qq.com/wxa/getwxacodeunlimit?access_token=${encodeURIComponent(token)}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ scene, page: ROOM_ENTRY_PAGE, width: 430, check_path: false, env_version: 'release' }),
+        body: JSON.stringify({ scene, page: ROOM_ENTRY_PAGE, width: 430, check_path: false, env_version: envVersion }),
         signal: AbortSignal.timeout(10000),
       });
     } catch { fail('qrcode_unavailable', 502); }
@@ -421,7 +583,7 @@ export function application({ db, storage, BackendError, rateLimit } = {}) {
       // access_token 失效（40001/40014/42001）时清缓存并重试一次
       if (!retried && [40001, 40014, 42001].includes(errcode)) {
         wxTokenCache = null;
-        return requestWechatQrcode(scene, appId, appSecret, true);
+        return requestWechatQrcode(scene, appId, appSecret, true, envVersion);
       }
       fail('qrcode_unavailable', 502);
     }
@@ -434,10 +596,11 @@ export function application({ db, storage, BackendError, rateLimit } = {}) {
 
   async function getRoomQrcode(room, appId, appSecret) {
     const scene = buildRoomScene(room);
-    const key = `${appId}:${scene}`;
+    const envVersion = wechatEnvVersion();
+    const key = `${appId}:${envVersion}:${scene}`;
     const hit = qrcodeCache.get(key);
     if (hit && hit.expiresAt > Date.now()) return { scene, buffer: hit.buffer, cached: true };
-    const bytes = await requestWechatQrcode(scene, appId, appSecret);
+    const bytes = await requestWechatQrcode(scene, appId, appSecret, false, envVersion);
     const buffer = Buffer.from(bytes);
     qrcodeCache.set(key, { buffer, expiresAt: Date.now() + QRCODE_TTL_MS });
     if (qrcodeCache.size > QRCODE_MAX_ENTRIES) {
@@ -452,7 +615,25 @@ export function application({ db, storage, BackendError, rateLimit } = {}) {
     const path = new URL(request.url).pathname;
     if (!path.startsWith('/api/')) fail('not_found', 404);
     const method = request.method;
-    if (path === '/api/health' && method === 'GET') return Response.json({ ok: true, service: 'imoments', version: 4 });
+    if (path === '/api/health' && method === 'GET') {
+      const env = typeof process !== 'undefined' && process?.env ? process.env : {};
+      const appId = typeof env.WECHAT_APPID === 'string' ? env.WECHAT_APPID.trim() : '';
+      const appSecret = typeof env.WECHAT_SECRET === 'string' ? env.WECHAT_SECRET.trim() : '';
+      const aiKey = (typeof env.OPENAI_API_KEY === 'string' && env.OPENAI_API_KEY.trim())
+        || (typeof env.DASHSCOPE_API_KEY === 'string' && env.DASHSCOPE_API_KEY.trim())
+        || '';
+      const contentCheck = env.WECHAT_CONTENT_CHECK === '1' && appId.length > 0 && appSecret.length > 0;
+      return Response.json({
+        ok: true,
+        service: 'imoments',
+        version: 4,
+        wxacode_env: wechatEnvVersion(),
+        wechat_ready: appId.length > 0 && appSecret.length > 0,
+        ai_ready: aiKey.length > 0,
+        storage_mode: storage?.mode === 's3' ? 's3' : 'disk',
+        content_check_ready: contentCheck,
+      });
+    }
 
     const ident = await resolveIdentity(ctx);
 
@@ -526,6 +707,10 @@ export function application({ db, storage, BackendError, rateLimit } = {}) {
       }
 
       if (!account) fail('write_conflict', 409);
+      try {
+        rows(await db.from('accounts').update({ wx_openid: openid }).eq('id', account.id).select('id'));
+      } catch { /* older databases may not have wx_openid yet */ }
+      rememberOpenid(account.id, openid);
       const token = await createSession(account.id);
       return Response.json({ token, account: publicAccount(account), mode: appId && appSecret ? 'wechat' : 'dev' });
     }
@@ -559,6 +744,8 @@ export function application({ db, storage, BackendError, rateLimit } = {}) {
         patch.bio = body.bio.trim();
       }
       if (Object.keys(patch).length === 0) return Response.json({ account: publicAccount(ident.account) });
+      const profileText = [patch.display_name, patch.bio].filter(part => typeof part === 'string' && part.trim()).join('\n');
+      await ensureTextSafe(profileText, 1, ident);
       const updated = rows(await db.from('accounts').update(patch).eq('id', ident.account.id).select(ACCOUNT_COLS));
       if (!updated?.length) fail('not_found', 404);
       return Response.json({ account: publicAccount(updated[0]) });
@@ -629,6 +816,7 @@ export function application({ db, storage, BackendError, rateLimit } = {}) {
         const profiles = await loadProfiles([previous.creator_id]);
         return Response.json({ room: publicRoom(previous, await coverUrl(previous), ident, profiles), created: false });
       }
+      await ensureTextSafe([base.title, base.tagline, ...tags].join('\n'), 3, ident);
       const slug = `r-${crypto.randomUUID().replace(/-/g, '').slice(0, 10)}`;
       let created = null;
       for (let attempt = 0; attempt < (body.visibility === 'private' ? 14 : 1) && !created; attempt++) {
@@ -782,6 +970,7 @@ export function application({ db, storage, BackendError, rateLimit } = {}) {
       const voterId = requireAccount(ident);
       const room = await roomBySlug(uploadRoute[1]);
       assertAccess(room, ident, roomCode(request));
+      await sweepExpiredPending();
       const body = await input(request);
       const place = typeof body?.place === 'string' ? body.place : '';
       const story = typeof body?.story === 'string' ? body.story.replace(/\r\n?/g, '\n') : '';
@@ -809,6 +998,7 @@ export function application({ db, storage, BackendError, rateLimit } = {}) {
       if (Number(room.moment_count) >= MAX_ROOM_MOMENTS) fail('room_full', 409);
 
       if (hasUnsafeText(`${place} ${story} ${body?.file_name || ''}`)) fail('unsafe_content', 422);
+      await ensureTextSafe([place.trim(), story.trim()].filter(Boolean).join('\n'), 3, ident);
       const aiScore = typeof body?.ai_score === 'number' && body.ai_score >= 1 && body.ai_score <= 100 ? Math.round(body.ai_score) : 0;
       const aiCaption = typeof body?.ai_caption === 'string' && body.ai_caption.trim().length > 0 && clean(body.ai_caption, 80)
         ? body.ai_caption.trim()
@@ -856,6 +1046,21 @@ export function application({ db, storage, BackendError, rateLimit } = {}) {
       await verifyImage(moment.thumb_path, MAX_THUMB);
       if (moment.original_path) {
         await verifyImage(moment.original_path, MAX_ORIGINAL);
+      }
+      if (contentCheckConfig()) {
+        const thumbBytes = await readStoredBytes(moment.thumb_path, 1024 * 1024);
+        try {
+          await postImgSecCheck(thumbBytes);
+        } catch (err) {
+          if (err?.code !== 'content_unsafe') throw err;
+          rows(await db.from('moments').update({ status: 'deleted' }).eq('id', moment.id).eq('status', 'pending').select('id,status'));
+          const paths = [moment.object_path, moment.thumb_path, moment.original_path].filter(Boolean);
+          if (paths.length) {
+            if (typeof storage.deleteObjects === 'function') await storage.deleteObjects(paths);
+            else if (typeof storage.deleteObject === 'function') await Promise.all(paths.map(item => storage.deleteObject(item)));
+          }
+          fail('content_unsafe', 422);
+        }
       }
       // Reserve capacity with the counter's compare-and-set before publishing a pending upload.
       await bump('rooms', room.id, 'moment_count', 1);
@@ -1010,6 +1215,7 @@ export function application({ db, storage, BackendError, rateLimit } = {}) {
       const authorName = ident.account ? ident.account.display_name : (typeof body?.author_name === 'string' ? body.author_name.trim() : '');
       if (!clean(body?.body, 300, true) || !clean(authorName, 24, true)) fail('invalid_input', 400);
       if (hasUnsafeText(body.body)) fail('unsafe_content', 422);
+      await ensureTextSafe(body.body.trim(), 2, ident);
       const mine = rows(await db.from('comments').select('id').eq('moment_id', moment.id).eq('author_id', voterId).limit(101)) || [];
       if (mine.length >= 100) fail('comment_limit_reached', 409);
       if (Number(moment.comment_count) >= 300) fail('comment_limit_reached', 409);

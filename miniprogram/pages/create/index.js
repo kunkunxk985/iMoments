@@ -68,6 +68,7 @@ function aiFallbackMessage(err) {
 function createErrorMessage(err) {
   const code = String(err?.code || '');
   const status = Number(err?.status) || 0;
+  if (code === 'content_unsafe') return '内容包含敏感信息，请修改后重试';
   if (code === 'login_required') return '请先完成微信登录后再创建';
   if (code === 'invalid_input') return '活动信息未通过校验，请检查标题、导语和分栏';
   if (code === 'room_limit_reached') return '创建活动已达 30 个上限，请先整理旧活动';

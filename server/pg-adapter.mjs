@@ -79,6 +79,7 @@ export async function createPgDb(connectionString) {
       ) THEN
         ALTER TABLE app.accounts ALTER COLUMN password_hash DROP NOT NULL;
       END IF;
+      ALTER TABLE app.accounts ADD COLUMN IF NOT EXISTS wx_openid text NOT NULL DEFAULT '';
     END $$;
   `);
 
