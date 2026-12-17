@@ -247,6 +247,22 @@ export function buildAwsSigV4({
   return { authorization, signature, canonicalRequest, stringToSign, payloadHash, headers: signed };
 }
 
+export function inferS3Region(endpoint, explicit = '') {
+  const given = String(explicit || '').trim();
+  if (given) return given;
+  let host = '';
+  try {
+    host = new URL(String(endpoint || '').includes('://') ? endpoint : `https://${endpoint}`).hostname.toLowerCase();
+  } catch {
+    return 'us-east-1';
+  }
+  const cos = host.match(/(?:^|\.)cos\.([a-z0-9-]+)\.myqcloud\.com$/);
+  if (cos) return cos[1];
+  const aws = host.match(/(?:^|\.)s3[.-]([a-z0-9-]+)\.amazonaws\.com$/);
+  if (aws && aws[1] && aws[1] !== 'amazonaws') return aws[1];
+  return 'us-east-1';
+}
+
 export function createConfiguredStorage(env, { dataDir, signingSecret, publicOrigin = '' } = {}) {
   const text = name => {
     const value = env?.[name];
@@ -260,7 +276,7 @@ export function createConfiguredStorage(env, { dataDir, signingSecret, publicOri
     return createS3Storage({
       endpoint,
       bucket,
-      region: text('S3_REGION') || 'us-east-1',
+      region: inferS3Region(endpoint, text('S3_REGION')),
       accessKeyId,
       secretAccessKey,
       signingSecret,
@@ -275,7 +291,7 @@ export function createConfiguredStorage(env, { dataDir, signingSecret, publicOri
 export function createS3Storage({
   endpoint,
   bucket,
-  region = 'us-east-1',
+  region = '',
   accessKeyId,
   secretAccessKey,
   signingSecret,
@@ -291,6 +307,7 @@ export function createS3Storage({
   const originPrefix = String(publicOrigin || '').replace(/\/+$/, '');
   const publicBase = String(publicBaseUrl || '').replace(/\/+$/, '');
   const pathStyle = forcePathStyle !== false;
+  const signingRegion = inferS3Region(endpoint, region);
 
   function signToken(payloadObj) {
     const body = b64urlEncode(JSON.stringify(payloadObj));
@@ -341,7 +358,10 @@ export function createS3Storage({
     const amzDate = amzTimestamp(now());
     const extra = {};
     if (contentType) extra['content-type'] = contentType;
-    if (method === 'PUT' || method === 'POST') extra['content-length'] = String(payload.length);
+    if (method === 'PUT' || method === 'POST') {
+      extra['content-length'] = String(payload.length);
+      extra['if-none-match'] = '*';
+    }
     const signed = buildAwsSigV4({
       method,
       path: target.path,
@@ -350,7 +370,7 @@ export function createS3Storage({
       payload,
       accessKeyId,
       secretAccessKey,
-      region: region || 'us-east-1',
+      region: signingRegion,
       amzDate,
     });
     const headers = {
@@ -365,16 +385,6 @@ export function createS3Storage({
       body: method === 'GET' || method === 'HEAD' || method === 'DELETE' ? undefined : payload,
     });
     return response;
-  }
-
-  async function objectExists(key) {
-    const response = await signedFetch('HEAD', key);
-    await response.arrayBuffer().catch(() => {});
-    if (response.status === 404) return false;
-    if (!response.ok) {
-      throw Object.assign(new Error('storage_unavailable'), { code: 'storage_unavailable', status: 503 });
-    }
-    return true;
   }
 
   const storage = {
@@ -451,12 +461,6 @@ export function createS3Storage({
         let key;
         try { key = cleanObjectKey(verified.path); }
         catch { return Response.json({ error: 'invalid_object_path' }, { status: 400 }); }
-        try {
-          if (await objectExists(key)) return Response.json({ error: 'object_exists' }, { status: 409 });
-        } catch (err) {
-          return Response.json({ error: err?.code || 'storage_unavailable' }, { status: err?.status || 503 });
-        }
-
         let bytes;
         const reqContentType = request.headers.get('content-type') || '';
         let contentType = verified.ct || reqContentType || 'application/octet-stream';
@@ -482,6 +486,7 @@ export function createS3Storage({
         try {
           const put = await signedFetch('PUT', key, { body: bytes, contentType });
           await put.arrayBuffer().catch(() => {});
+          if (put.status === 409 || put.status === 412) return Response.json({ error: 'object_exists' }, { status: 409 });
           if (!put.ok) return Response.json({ error: 'storage_unavailable' }, { status: 503 });
         } catch {
           return Response.json({ error: 'storage_unavailable' }, { status: 503 });

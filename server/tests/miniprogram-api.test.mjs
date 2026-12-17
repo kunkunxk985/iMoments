@@ -30,7 +30,7 @@ function loadMiniprogramApi(wxMock) {
   return { config, api };
 }
 
-function createWxMock({ useCloud = false, compressFails = false } = {}) {
+function createWxMock({ useCloud = false, compressFails = false, fileSize } = {}) {
   const storage = new Map([
     ['im_use_cloud', useCloud],
     ['im_cloud_env', 'prod-env'],
@@ -55,6 +55,10 @@ function createWxMock({ useCloud = false, compressFails = false } = {}) {
     getFileSystemManager() {
       return {
         getFileInfo({ filePath, success }) {
+          if (typeof fileSize === 'function') {
+            success?.({ size: fileSize(filePath) });
+            return;
+          }
           if (filePath.includes('thumb-')) success?.({ size: 80000 });
           else if (filePath.includes('full-')) success?.({ size: 420000 });
           else success?.({ size: 5000000 });
@@ -122,6 +126,18 @@ test('miniprogram api removes login/register and uploads distinct compressed ful
   assert.equal(ticketReq.data.size, 420000);
   assert.equal(ticketReq.data.thumb_size, 80000);
   assert.equal(ticketReq.data.original_size, 5000000);
+});
+
+test('uploadPhoto keeps shrinking the thumb until it is under 1MB', async () => {
+  const { wxMock, calls } = createWxMock({
+    fileSize: filePath => (filePath.includes('thumb-720') ? 1500000 : filePath.includes('thumb-540') ? 900000 : filePath.includes('full-') ? 420000 : 5000000),
+  });
+  const { api } = loadMiniprogramApi(wxMock);
+  await api.uploadPhoto({ slug: 'r-test', filePath: '/tmp/original.jpg', size: 5000000, width: 4000, height: 3000, tag: '人像' });
+  assert.deepEqual(calls.compress.map(call => call.compressedWidth), [undefined, 720, 540]);
+  const ticketReq = calls.requests.find(req => req.url.endsWith('/uploads'));
+  assert.equal(ticketReq.data.thumb_size, 900000);
+  assert.equal(calls.uploads[1].filePath, '/tmp/original.jpg.thumb-540.jpg');
 });
 
 test('miniprogram api falls back safely on compressImage failure and maps PATCH->POST in cloud mode', async () => {

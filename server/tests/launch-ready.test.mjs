@@ -14,6 +14,7 @@ import {
   createConfiguredStorage,
   createDiskStorage,
   createS3Storage,
+  inferS3Region,
 } from '../storage.mjs';
 
 const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -96,6 +97,7 @@ test('S3 storage proxies WeChat upload, signs PUT/GET/DELETE, and can publish a 
     const key = decodeURIComponent(url.pathname.replace(/^\/imoments\//, ''));
     if (entry.method === 'HEAD') return new Response(null, { status: objects.has(key) ? 200 : 404 });
     if (entry.method === 'PUT') {
+      if (objects.has(key)) return new Response(null, { status: 412 });
       const bytes = Buffer.from(entry.body);
       objects.set(key, { bytes, type: entry.headers['content-type'] || 'application/octet-stream' });
       return new Response(null, { status: 200 });
@@ -137,6 +139,8 @@ test('S3 storage proxies WeChat upload, signs PUT/GET/DELETE, and can publish a 
     const put = fetchMock.calls.find(call => call.method === 'PUT');
     assert.ok(put, 'upload must PUT the object with SigV4');
     assert.match(put.headers.authorization, /^AWS4-HMAC-SHA256 /);
+    assert.equal(put.headers['if-none-match'], '*');
+    assert.match(put.headers.authorization, /if-none-match/);
     assert.equal(put.headers['x-amz-content-sha256'], createHash('sha256').update(Buffer.from(jpeg)).digest('hex'));
     assert.match(put.url, /\/imoments\/moments\/m1\/full$/);
 
@@ -185,6 +189,20 @@ test('S3 storage proxies WeChat upload, signs PUT/GET/DELETE, and can publish a 
     await virtual.deleteObject('moments/a');
     const virtualCall = fetchMock.calls.find(call => call.url.includes('demo.s3.amazonaws.com'));
     assert.ok(virtualCall, 'virtual-hosted style uses the bucket host');
+
+    const inferred = createS3Storage({
+      endpoint: 'https://cos.ap-guangzhou.myqcloud.com',
+      bucket: 'imoments',
+      accessKeyId: 'AKIAexample',
+      secretAccessKey: 'secret-example',
+      signingSecret: 'secret-12345678901234',
+      now: fixedNow,
+    });
+    await inferred.deleteObject('moments/region-probe');
+    const probe = fetchMock.calls.find(call => call.url.includes('cos.ap-guangzhou.myqcloud.com'));
+    assert.match(probe.headers.authorization, /\/ap-guangzhou\/s3\//);
+    assert.equal(inferS3Region('https://cos.ap-guangzhou.myqcloud.com', 'ap-beijing'), 'ap-beijing');
+    assert.equal(inferS3Region('https://s3.amazonaws.com'), 'us-east-1');
   } finally {
     fetchMock.restore();
   }
@@ -305,6 +323,23 @@ test('msgSecCheck blocks risky text, retries a stale token once, and fails close
       assert.match(payload.content, /人像/);
     } finally {
       risky.restore();
+    }
+
+    const review = wechatFetch({
+      msg: () => Response.json({ errcode: 0, result: { suggest: 'review', label: 20001 } }),
+    });
+    try {
+      const handle = application({ db: createMemoryDb(), storage: { mode: 'disk' }, BackendError: TestBackendError });
+      const token = await login(handle);
+      const created = await callApi(handle, '/api/rooms', {
+        method: 'POST',
+        headers: { 'x-account-token': token, 'idempotency-key': crypto.randomUUID() },
+        body: ROOM_BODY,
+      });
+      assert.equal(created.status, 422);
+      assert.equal(created.data.error, 'content_unsafe');
+    } finally {
+      review.restore();
     }
 
     const legacy = wechatFetch({ msg: () => Response.json({ errcode: 87014, errmsg: 'risky content' }) });
@@ -466,7 +501,8 @@ test('imgSecCheck publishes a clean thumb and deletes a risky upload without cou
       });
       assert.equal(done.status, 200);
       assert.equal(done.data.status, 'ready');
-      assert.ok(pass.calls.some(call => call.url.includes('/wxa/img_sec_check') && call.body instanceof FormData));
+      const imgCalls = pass.calls.filter(call => call.url.includes('/wxa/img_sec_check') && call.body instanceof FormData);
+      assert.equal(imgCalls.length, 2);
       const comment = await callApi(handle, `/api/moments/${seeded.id}/comments`, {
         method: 'POST',
         headers: { 'x-account-token': token },
@@ -501,6 +537,50 @@ test('imgSecCheck publishes a clean thumb and deletes a risky upload without cou
       await assert.rejects(() => stat(join(dir, 'moments', seeded.id, 'full')), { code: 'ENOENT' });
     } finally {
       blocked.restore();
+    }
+
+    const oversized = wechatFetch({ img: () => { throw new Error('oversized thumb must not be scanned'); } });
+    try {
+      const db = createMemoryDb();
+      const storage = createDiskStorage({ dataDir: dir, signingSecret: 'secret-12345678901234' });
+      const handle = application({ db, storage, BackendError: TestBackendError });
+      const token = await login(handle);
+      const created = await callApi(handle, '/api/rooms', {
+        method: 'POST',
+        headers: { 'x-account-token': token, 'idempotency-key': crypto.randomUUID() },
+        body: ROOM_BODY,
+      });
+      const ticket = await callApi(handle, `/api/rooms/${created.data.room.slug}/uploads`, {
+        method: 'POST',
+        headers: { 'x-account-token': token },
+        body: {
+          tag: '人像', place: '西湖', story: '太大',
+          content_type: 'image/jpeg', size: 4, thumb_size: 1024 * 1024, width: 800, height: 600,
+        },
+      });
+      assert.equal(ticket.status, 201);
+      const big = new Uint8Array(1024 * 1024);
+      big[0] = 0xff;
+      for (const [signedUrl, bytes] of [
+        [ticket.data.full.signedUrl, new Uint8Array([1, 2, 3, 4])],
+        [ticket.data.thumb.signedUrl, big],
+      ]) {
+        const put = await storage.handleHttpTransfer(new Request(`http://127.0.0.1:8000${signedUrl}`, {
+          method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: bytes,
+        }));
+        assert.equal(put.status, 200);
+      }
+      const done = await callApi(handle, `/api/moments/${ticket.data.id}/complete`, {
+        method: 'POST',
+        headers: { 'x-account-token': token },
+      });
+      assert.equal(done.status, 422);
+      assert.equal(done.data.error, 'thumb_too_large');
+      assert.equal((await db.from('moments').select('status').eq('id', ticket.data.id)).data[0].status, 'deleted');
+      assert.equal(oversized.calls.some(call => call.url.includes('/wxa/img_sec_check')), false);
+      await assert.rejects(() => stat(join(dir, 'moments', ticket.data.id, 'thumb')), { code: 'ENOENT' });
+    } finally {
+      oversized.restore();
     }
 
     const down = wechatFetch({ img: () => { throw new Error('timeout'); } });
@@ -573,6 +653,7 @@ test('release hides developer settings until five taps, and other environments k
   const app = { globalData: { account: null, stats: { rooms: 0, moments: 0 } } };
   const api = { peekMe: () => null, me: async () => ({ account: null, stats: { rooms: 0, moments: 0 } }) };
   const page = loadPage('mine', { api, config: loadConfig(wx), wx, app });
+  assert.equal(page.data.showDevSettings, false);
   page.onShow();
   assert.equal(page.data.showDevSettings, true);
 

@@ -578,14 +578,24 @@ module.exports = {
     const safeW = Math.min(Math.max(Number(width) || 1200, 100), 12000);
     const safeH = Math.min(Math.max(Number(height) || 1600, 100), 12000);
 
-    const [fullPath, thumbPath] = await Promise.all([
-      this.compressImageVariant(filePath, { quality: 80 }),
-      this.compressImageVariant(filePath, { quality: 50, compressedWidth: 720 }),
-    ]);
-    const [fullRawSize, thumbRawSize] = await Promise.all([
-      this.measureFileSize(fullPath, origSize),
-      this.measureFileSize(thumbPath, origSize),
-    ]);
+    const fullPromise = this.compressImageVariant(filePath, { quality: 80 });
+    const thumbLimit = 1024 * 1024;
+    const thumbSteps = [
+      { quality: 50, compressedWidth: 720 },
+      { quality: 40, compressedWidth: 540 },
+      { quality: 30, compressedWidth: 360 },
+      { quality: 20, compressedWidth: 240 },
+    ];
+    let thumbPath = filePath;
+    let thumbRawSize = origSize;
+    for (const step of thumbSteps) {
+      if (thumbRawSize > 0 && thumbRawSize < thumbLimit && thumbPath !== filePath) break;
+      thumbPath = await this.compressImageVariant(filePath, step);
+      thumbRawSize = await this.measureFileSize(thumbPath, thumbRawSize);
+    }
+    if (!(thumbRawSize > 0 && thumbRawSize < thumbLimit)) throw uploadError('thumb_too_large');
+    const fullPath = await fullPromise;
+    const fullRawSize = await this.measureFileSize(fullPath, origSize);
     const fullSize = checkPhotoSize(fullRawSize, 12);
     const thumbSize = checkPhotoSize(thumbRawSize, 2);
 

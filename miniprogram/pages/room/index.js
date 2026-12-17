@@ -1339,7 +1339,7 @@ Page({
         });
       } catch (err) {
         failed.push(file);
-        reasons.add(err.code === 'file_too_large' ? '照片过大'
+        reasons.add(err.code === 'file_too_large' || err.code === 'thumb_too_large' ? '照片过大'
           : err.code === 'unsupported_image' ? '不支持的图片格式'
             : err.code === 'content_unsafe' ? '内容包含敏感信息，请修改后重试' : '上传失败');
       }

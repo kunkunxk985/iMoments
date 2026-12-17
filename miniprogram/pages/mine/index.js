@@ -62,7 +62,7 @@ Page({
     savingNick: false,
     loading: false,
     devExpanded: false,
-    showDevSettings: true,
+    showDevSettings: false,
     devUnlocked: false,
     envVersion: '',
     brandVersionLabel: BRAND_VERSION_LABEL,

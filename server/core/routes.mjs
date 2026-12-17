@@ -483,7 +483,8 @@ export function application({
 
   function assertChecked(data) {
     const errcode = Number(data?.errcode) || 0;
-    if (errcode === 87014 || data?.result?.suggest === 'risky') fail('content_unsafe', 422);
+    const suggest = data?.result?.suggest;
+    if (errcode === 87014 || suggest === 'risky' || suggest === 'review') fail('content_unsafe', 422);
     if (errcode !== 0) fail('content_check_unavailable', 503);
   }
 
@@ -522,11 +523,12 @@ export function application({
     return data;
   }
 
-  async function postImgSecCheck(bytes, retried = false) {
+  async function postImgSecCheck(bytes, contentType = 'image/jpeg', retried = false) {
     const token = await wechatAccessForCheck();
     if (!token) return null;
+    const type = String(contentType || '').toLowerCase().includes('png') ? 'image/png' : 'image/jpeg';
     const form = new FormData();
-    form.append('media', new Blob([bytes], { type: 'image/jpeg' }), 'thumb.jpg');
+    form.append('media', new Blob([bytes], { type }), type === 'image/png' ? 'image.png' : 'image.jpg');
     let res;
     try {
       res = await fetch(`https://api.weixin.qq.com/wxa/img_sec_check?access_token=${encodeURIComponent(token)}`, {
@@ -539,7 +541,7 @@ export function application({
     const errcode = Number(data?.errcode) || 0;
     if (!retried && [40001, 40014, 42001].includes(errcode)) {
       wxTokenCache = null;
-      return postImgSecCheck(bytes, true);
+      return postImgSecCheck(bytes, contentType, true);
     }
     if (!res.ok || !data) fail('content_check_unavailable', 503);
     assertChecked(data);
@@ -554,15 +556,24 @@ export function application({
     await postMsgSecCheck({ version: 2, scene, openid, content });
   }
 
-  async function readStoredBytes(objectPath, maxBytes) {
+  async function readCheckImage(objectPath) {
     let response;
     try { response = await storage.download(objectPath); }
     catch { fail('content_check_unavailable', 503); }
     let bytes;
     try { bytes = new Uint8Array(await response.arrayBuffer()); }
     catch { fail('content_check_unavailable', 503); }
-    if (!bytes.byteLength || bytes.byteLength >= maxBytes) fail('content_check_unavailable', 503);
-    return bytes;
+    if (!bytes.byteLength) fail('content_check_unavailable', 503);
+    if (bytes.byteLength >= 1024 * 1024) return null;
+    return { bytes, contentType: response.headers.get('content-type') || 'image/jpeg' };
+  }
+
+  async function discardPendingMoment(moment) {
+    rows(await db.from('moments').update({ status: 'deleted' }).eq('id', moment.id).eq('status', 'pending').select('id,status'));
+    const paths = [moment.object_path, moment.thumb_path, moment.original_path].filter(Boolean);
+    if (!paths.length) return;
+    if (typeof storage.deleteObjects === 'function') await storage.deleteObjects(paths);
+    else if (typeof storage.deleteObject === 'function') await Promise.all(paths.map(item => storage.deleteObject(item)));
   }
 
   async function requestWechatQrcode(scene, appId, appSecret, retried = false, envVersion = wechatEnvVersion()) {
@@ -1048,18 +1059,25 @@ export function application({
         await verifyImage(moment.original_path, MAX_ORIGINAL);
       }
       if (contentCheckConfig()) {
-        const thumbBytes = await readStoredBytes(moment.thumb_path, 1024 * 1024);
+        let failure = null;
         try {
-          await postImgSecCheck(thumbBytes);
+          const thumb = await readCheckImage(moment.thumb_path);
+          if (!thumb) failure = { code: 'thumb_too_large', status: 422 };
+          else {
+            await postImgSecCheck(thumb.bytes, thumb.contentType);
+            for (const extra of [moment.object_path, moment.original_path]) {
+              if (!extra) continue;
+              const image = await readCheckImage(extra);
+              if (image) await postImgSecCheck(image.bytes, image.contentType);
+            }
+          }
         } catch (err) {
           if (err?.code !== 'content_unsafe') throw err;
-          rows(await db.from('moments').update({ status: 'deleted' }).eq('id', moment.id).eq('status', 'pending').select('id,status'));
-          const paths = [moment.object_path, moment.thumb_path, moment.original_path].filter(Boolean);
-          if (paths.length) {
-            if (typeof storage.deleteObjects === 'function') await storage.deleteObjects(paths);
-            else if (typeof storage.deleteObject === 'function') await Promise.all(paths.map(item => storage.deleteObject(item)));
-          }
-          fail('content_unsafe', 422);
+          failure = { code: err.code, status: err.status || 422 };
+        }
+        if (failure) {
+          await discardPendingMoment(moment);
+          fail(failure.code, failure.status);
         }
       }
       // Reserve capacity with the counter's compare-and-set before publishing a pending upload.
