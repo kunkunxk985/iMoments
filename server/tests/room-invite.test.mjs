@@ -312,6 +312,7 @@ function createPageHarness({ theme = 'light', apiOverrides = {}, roomOverrides =
   };
   const icons = loadCjsModule('utils/icons.js', wx);
   const entry = loadCjsModule('utils/room-entry.js', wx);
+  const poster = loadCjsModule('utils/poster.js', wx);
   const code = readMp('pages/room/index.js');
   let page;
   vm.runInNewContext(code, {
@@ -319,6 +320,7 @@ function createPageHarness({ theme = 'light', apiOverrides = {}, roomOverrides =
     require: path => path.endsWith('/api') ? api
       : path.endsWith('/icons') ? icons
       : path.endsWith('/room-entry') ? entry
+      : path.endsWith('/poster') ? poster
       : { vibrateLight() { log.push('vibrate'); } },
   });
   page.data = { ...page.data };
